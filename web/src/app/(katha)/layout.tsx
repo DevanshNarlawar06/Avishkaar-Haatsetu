@@ -21,7 +21,7 @@ const hind = Hind({
 });
 
 export const metadata: Metadata = {
-  title: { default: "हाथ-कथा · Haath-Katha", template: "%s" },
+  title: { absolute: "हाथ-कथा · Haath-Katha", template: "%s" },
 };
 
 export default function KathaLayout({ children }: { children: React.ReactNode }) {
