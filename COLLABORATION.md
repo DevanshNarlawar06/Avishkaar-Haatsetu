@@ -38,7 +38,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Public API: maker page, passport scan, enquiries, follows | Sarthak (with Claude) | `feat/haath-katha-backend` | in progress |
 | Web: public maker page `/m/[slug]`, passport page `/p/[code]` | Sarthak (with Claude) | `feat/haath-katha-backend` | in progress |
 | Web: artisan studio (speak, photos, review, approve, share) | Sarthak (with Claude) | `feat/haath-katha-backend` | in progress |
-| Android app: switch to kits + posts endpoints | _open_ | | |
+| Android app: switch to kits + posts endpoints (built to `docs/backend-strategy.md` §5, stand-in responses until the API lands) | Devansh (with Claude) | `app/kits-flow` | in progress |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
 
