@@ -136,6 +136,8 @@ def generate_kit_content(
     `instruction` and `previous` are for revisions: "make it shorter", with the
     last kit as context, so a change does not lose what she liked.
     """
+    if settings.demo_ai:
+        return demo_kit_content()
     client, types = _client()
 
     prompt = KIT_PROMPT
@@ -190,6 +192,15 @@ field empty if she did not say it. Put what you heard in transcript."""
 
 
 def extract_profile(audio: bytes, audio_mime: str) -> VoiceProfile:
+    if settings.demo_ai:
+        return VoiceProfile(
+            name="Sample Maker",
+            village="Demo village",
+            craft="Handloom",
+            years_experience=10,
+            languages=["hi"],
+            transcript="[demo mode]",
+        )
     client, types = _client()
     try:
         response = gemini_call.generate(
@@ -300,3 +311,43 @@ def transcribe(audio: bytes, audio_mime: str) -> str:
     except Exception as exc:  # noqa: BLE001
         raise ProviderUnavailableError(f"Could not hear the change request: {exc}") from exc
     return response.parsed.text if response.parsed else ""
+
+
+def demo_kit_content() -> KitContent:
+    """Local development only (settings.demo_ai). Labelled as a sample
+    everywhere it appears, so nobody mistakes it for a real listing."""
+    from app.services.ai.schema import GeneratedListing
+
+    return KitContent(
+        listing=GeneratedListing(
+            title_en="Sample: hand-woven cotton stole",
+            title_hi="नमूना: हाथ से बुना सूती दुपट्टा",
+            description_en="Demo mode sample text. Woven on a pit loom in natural cotton.",
+            description_hi="डेमो नमूना। गड्ढा करघे पर प्राकृतिक सूती धागे से बुना।",
+            tags=["handloom", "cotton", "stole"],
+            materials=["cotton"],
+            technique="handloom",
+            category="textiles",
+            estimated_hours=10,
+            transcript="[demo mode: no AI key set]",
+            detected_language="hi",
+        ),
+        story_en="[Sample] I weave on the loom my mother taught me on. This stole took ten hours.",
+        story_hi="[नमूना] मैं उसी करघे पर बुनती हूँ जिस पर माँ ने सिखाया था। यह दुपट्टा दस घंटे में बना।",
+        story_local="[नमूना] मैं उसी करघे पर बुनती हूँ जिस पर माँ ने सिखाया था।",
+        captions=[
+            Caption(
+                channel="page", text="[Sample] Hand-woven cotton stole, ten hours on the loom."
+            ),
+            Caption(channel="whatsapp_status", text="[नमूना] नया दुपट्टा तैयार है"),
+            Caption(channel="whatsapp_chat", text="[नमूना] नमस्ते! नया दुपट्टा बना है, देखिए।"),
+            Caption(
+                channel="instagram",
+                text="[Sample] Ten hours on a pit loom.",
+                hashtags=["handloom", "madeinindia"],
+            ),
+            Caption(channel="facebook", text="[Sample] New on my loom this week."),
+        ],
+        reel_lines=["करघे पर हाथ", "एक-एक धागा", "प्राकृतिक सूत", "आज ही मँगाइए"],
+        prompts_covered=["what", "how", "how_long"],
+    )

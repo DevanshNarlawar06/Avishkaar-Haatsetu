@@ -83,9 +83,19 @@ def _esc(value: str) -> str:
     return value.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
 
+FONT_FALLBACKS = (
+    "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+    "C:/Windows/Fonts/Nirmala.ttc",
+    "/System/Library/Fonts/Supplemental/DevanagariMT.ttc",
+)
+
+
 def _font() -> str | None:
-    path = Path(settings.REEL_FONT_PATH)
-    return str(path) if path.exists() else None
+    """The configured font, else the first Devanagari font this machine has."""
+    for candidate in (settings.REEL_FONT_PATH, *FONT_FALLBACKS):
+        if candidate and Path(candidate).exists():
+            return candidate
+    return None
 
 
 def _caption(

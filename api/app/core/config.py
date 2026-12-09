@@ -98,6 +98,15 @@ class Settings(BaseSettings):
     REEL_FONT_PATH: str = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"
     REEL_MAX_SECONDS: int = 20
 
+    # Local development without an AI key: kit, profile and reply calls return
+    # clearly labelled sample content. Refused outside ENVIRONMENT=local, so a
+    # sample can never be published under a real artisan's name.
+    DEMO_AI: bool = False
+
+    @property
+    def demo_ai(self) -> bool:
+        return self.DEMO_AI and self.ENVIRONMENT == "local"
+
     @property
     def listing_api_key(self) -> str:
         """Key for the voice to listing call. Free tier key when there is one."""
