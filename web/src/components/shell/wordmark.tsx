@@ -2,8 +2,8 @@ import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
 /**
- * The HaatSetu mark: loom threads (the craft) under a saffron bridge (setu),
- * standing on a brick-red ground line (the haat). Same drawing as /public/logo.svg.
+ * The Haath-Katha mark (kept from HaatSetu): loom threads (the craft) under a
+ * saffron arc, standing on a brick-red ground line (the haat). Same drawing as /public/logo.svg.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (

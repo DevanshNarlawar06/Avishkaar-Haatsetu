@@ -39,7 +39,8 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Public API: maker page, passport scan, enquiries, follows | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
 | Web: public maker page `/m/[slug]`, passport page `/p/[id]` | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
 | Web: artisan studio `/studio` (sign in, home, speak, photos, review, price, approve, share, reel, enquiries, profile) | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
-| Rename HaatSetu → Haath-Katha in the rest of the web (landing, console, `brand.ts`) | _open_ | | |
+| Rename HaatSetu → Haath-Katha in the web (landing, console, `brand.ts`) | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
+| Rename HaatSetu → Haath-Katha in the Android app | _open (Devansh)_ | | |
 | Android app: switch to kits + posts endpoints | _open_ | | |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |

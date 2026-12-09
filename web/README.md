@@ -1,6 +1,6 @@
-# HaatSetu web
+# Haath-Katha web
 
-The public landing page and the programme console for HaatSetu.
+The web side of Haath-Katha (formerly HaatSetu): the public landing page, the programme console, and in `src/app/(katha)/` the artisan studio (`/studio`), her public page (`/m/[slug]`) and the craft passport page (`/p/[id]`).
 
 | Route | What it is |
 | --- | --- |

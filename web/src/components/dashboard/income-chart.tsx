@@ -20,7 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { incomeSeries } from "@/lib/data";
 
 const config = {
-  current: { label: "On HaatSetu", color: "var(--chart-1)" },
+  current: { label: "On Haath-Katha", color: "var(--chart-1)" },
   intake: { label: "At intake", color: "var(--chart-5)" },
 } satisfies ChartConfig;
 

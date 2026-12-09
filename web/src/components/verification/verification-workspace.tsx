@@ -108,7 +108,7 @@ export function VerificationWorkspace({ artisanId }: { artisanId: string }) {
           <CloudOff className="size-10 text-brick" aria-hidden />
           <h2 className="mt-3 text-xl font-bold">This record could not be loaded</h2>
           <p className="mt-1 text-base text-muted-foreground">
-            The HaatSetu API did not answer, or no producer has the ID <span className="font-mono">{artisanId}</span>.
+            The Haath-Katha API did not answer, or no producer has the ID <span className="font-mono">{artisanId}</span>.
           </p>
           <Button asChild className="mt-5">
             <Link href={QUEUE}>Back to the queue</Link>
