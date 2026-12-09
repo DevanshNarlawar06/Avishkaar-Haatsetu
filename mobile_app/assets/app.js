@@ -1,4 +1,4 @@
-// HaatSetu artisan app: welcome -> (sign in) -> home -> speak -> photo -> price -> publish -> passport.
+// Haath-Katha artisan app: welcome -> (sign in) -> home -> speak -> photos -> making -> kit -> price -> post (approve) -> passport.
 (function () {
   const $ = (s, r = document) => r.querySelector(s);
   const N = window.HaatSetuNative;
@@ -17,6 +17,7 @@
     tick: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>',
     sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
     send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>',
+    spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>',
     share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>',
   };
 
@@ -85,12 +86,12 @@
     `<div class="bar"><button class="icon-btn" data-back aria-label="${t("back")}">${ICON.back}</button><h1>${esc(title)}</h1>${extra}</div>`;
   const modeBadge = () => live() ? `<span class="badge live dot">${t("live")}</span>` : `<span class="badge demo dot">${t("demo")}</span>`;
   // Each step is an icon AND a word, so the stepper can be followed without reading numbers.
-  const STEP_ICONS = [ICON.mic, ICON.cam, ICON.rupee, ICON.send];
-  const stepOf = (n) => t("stepOf").replace("{n}", n).replace("{total}", 4);
+  const STEP_ICONS = [ICON.mic, ICON.cam, ICON.spark, ICON.rupee, ICON.send];
+  const stepOf = (n) => t("stepOf").replace("{n}", n).replace("{total}", 5);
   const stepHead = (n) => {
     const title = t("s" + n + "t"), sub = t("s" + n + "s");
     return `<ol class="stepper" aria-label="${esc(stepOf(n))}">
-        ${[1, 2, 3, 4].map((i) => `<li class="${i < n ? "done" : i === n ? "now" : ""}"${i === n ? ' aria-current="step"' : ""}><i>${i < n ? ICON.tick : STEP_ICONS[i - 1]}</i>${t("s" + i)}</li>`).join("")}
+        ${[1, 2, 3, 4, 5].map((i) => `<li class="${i < n ? "done" : i === n ? "now" : ""}"${i === n ? ' aria-current="step"' : ""}><i>${i < n ? ICON.tick : STEP_ICONS[i - 1]}</i>${t("s" + i)}</li>`).join("")}
       </ol>
       <div class="step-head"><div>
         <p class="step-label">${esc(stepOf(n))}</p>
@@ -112,7 +113,7 @@
     $("#welcome").innerHTML = `
       <div>
         <div class="welcome-head">
-          <div class="brand"><img src="logo.svg" alt=""><b>HaatSetu</b></div>
+          <div class="brand"><img src="logo.svg" alt=""><b>Haath-Katha</b></div>
           ${listen(t("line1"), t("line2"), t("line3"), ...points.map((p) => p[1]))}
         </div>
         <h1 class="welcome-lines"><span>${t("line1")}</span><span>${t("line2")}</span><span>${t("line3")}</span></h1>
@@ -182,7 +183,7 @@
     $("#home").innerHTML = `
       <div class="hero">
         <div class="hero-top">
-          <div class="brand grow"><img src="logo.svg" alt=""><b>Haat<span>Setu</span></b></div>
+          <div class="brand grow"><img src="logo.svg" alt=""><b>Haath<span>-Katha</span></b></div>
           ${modeBadge()}
           <button class="icon-btn" id="home-gear" aria-label="${t("settings")}">${ICON.gear}</button>
         </div>
@@ -214,14 +215,13 @@
           <h3>${esc(title)}</h3>
           <div class="row between" style="margin-top:6px"><span class="price">${rupee(p.price)}</span>
           <span class="small muted">${p.sold ? p.sold + " " + t("sold") : ""}</span></div>
-          <div class="chips" style="margin-top:6px">${(p.channels || []).map((c) => `<span class="chip on">${chName(c)}</span>`).join("")}</div>
+          <div class="chips" style="margin-top:6px">${(p.channels || []).map((c) => `<span class="chip on">${chLabel(c)}</span>`).join("")}</div>
         </div>`;
       el.onclick = () => { draft = productToDraft(p); show("passport"); };
       list.appendChild(el);
     });
   };
 
-  const chName = (c) => ({ store: "HaatSetu", ondc: "ONDC", wa: "WhatsApp", b2b: "B2B" }[c] || c);
 
   // ---------------------------------------------------------------- step 1: speak
   let rec = null;
@@ -229,21 +229,23 @@
   function startDraft() {
     draft = {
       client_id: "c-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-      listing: null, photo: null, studio: null, hours: null, material_cost: null, pricing: null,
-      price: null, channels: ["store", "ondc", "wa"], productId: null, passport: null, notes: [],
+      wav: null, recorded: false, secs: 0, sampleListing: null, photos: [], kit: null, making: false,
+      listing: null, studio: null, hours: null, material_cost: null, pricing: null, price: null,
+      channels: ["page", "whatsapp_status", "instagram"], posts: null, productId: null, passport: null, notes: [],
     };
     show("speak");
   }
 
   RENDER.speak = function () {
     const d = draft;
+    const ready = !!(d.wav || d.sampleListing);
     $("#speak").innerHTML = `${bar(t("newProduct"), modeBadge())}${stepHead(1)}
       <div class="pad stack" id="speak-body"></div>
-      <div class="foot"><button class="btn primary" id="speak-next" ${d.listing ? "" : "disabled"}>${t("next")}</button></div>`;
+      <div class="foot"><button class="btn primary" id="speak-next" ${ready ? "" : "disabled"}>${t("next")}</button></div>`;
     $("#speak-next").onclick = () => show("photo");
-    if (d.listing) return renderHeard();
+    if (ready) return renderRecorded();
     $("#speak-body").innerHTML = `
-      <div class="card"><ul class="prompt-list"><li>${t("say1")}</li><li>${t("say2")}</li><li>${t("say3")}</li></ul></div>
+      <div class="card"><ul class="prompt-list"><li>${t("say1")}</li><li>${t("say2")}</li><li>${t("say3")}</li><li>${t("say4")}</li></ul></div>
       <div class="mic-wrap">
         <button class="mic" id="mic" aria-label="${t("tapToSpeak")}">${ICON.mic}</button>
         <div class="mic-time" id="mic-time">${t("tapToSpeak")}</div>
@@ -253,7 +255,11 @@
       <button class="btn link" id="use-sample">${t("sample")}</button>
       <div class="error" id="speak-err"></div>`;
     $("#mic").onclick = () => rec ? stopRecording(false) : startRecording();
-    $("#use-sample").onclick = () => makeListing(null);
+    $("#use-sample").onclick = () => {
+      draft.sampleListing = Object.assign({}, DEMO.listings[sampleIdx++ % DEMO.listings.length]);
+      draft.wav = null; draft.recorded = false;
+      RENDER.speak();
+    };
   };
 
   async function startRecording() {
@@ -284,156 +290,203 @@
     const wav = Recorder.stop();
     if (cancel) return;
     if (secs < 1.5) { RENDER.speak(); return; }
-    makeListing(wav);
+    draft.wav = wav; draft.recorded = true; draft.secs = Math.round(secs); draft.sampleListing = null;
+    draft.kit = null;                                   // a new voice note means a new kit
+    RENDER.speak();
   }
 
-  async function makeListing(wav) {
-    $("#speak-body").innerHTML = `<div class="busy"><div class="spinner"></div><p>${t("listening")}</p></div>`;
-    const sample = DEMO.listings[sampleIdx++ % DEMO.listings.length];
-    let listing = null;
-    if (live() && wav) {
-      try {
-        const r = await Api.generateListing(wav, S.lang);
-        listing = Object.assign({ kind: kindOf(r.listing.category) }, r.listing);
-        draft.provider = r.provider;
-      } catch (e) {
-        draft.notes.push(t("liveFailed") + " (" + e.message + ")");
-      }
-    } else {
-      await new Promise((ok) => setTimeout(ok, 1800));
-    }
-    draft.listing = listing || Object.assign({}, sample);
-    draft.kind = draft.listing.kind || kindOf(draft.listing.category);
-    draft.hours = draft.listing.estimated_hours || 8;
-    draft.material_cost = draft.listing.material_cost || 200;
-    draft.recorded = !!wav;
-    RENDER.speak();
+  function renderRecorded() {
+    const d = draft;
+    const body = d.wav
+      ? `<div class="row" style="gap:10px"><span class="tick-dot">${ICON.tick}</span><b>${t("recorded")}</b><span class="muted">0:${String(d.secs).padStart(2, "0")}</span></div>`
+      : `<div class="small muted">${t("sampleUsed")}</div><div class="transcript">“${esc(d.sampleListing.transcript)}”</div>`;
+    $("#speak-body").innerHTML = `
+      <div class="card stack">${body}</div>
+      <div class="note small">${t("nextPhotos")}</div>
+      <button class="btn ghost" id="again">${ICON.mic} ${t("again")}</button>`;
+    $("#again").onclick = () => { draft.wav = null; draft.sampleListing = null; draft.kit = null; RENDER.speak(); };
   }
 
   const kindOf = (cat) => ({ leather: "bag", painting: "painting", pottery: "pottery", bamboo_cane: "basket", food_products: "jar", forest_produce: "jar", agri_produce: "jar" }[cat] || "painting");
 
-  function renderHeard() {
-    const l = draft.listing;
-    $("#speak-body").innerHTML = `
-      ${draft.notes.length ? `<div class="note small">${esc(draft.notes[draft.notes.length - 1])}</div>` : ""}
-      <div class="card stack">
-        <div class="small muted">${t("heard")}${l.detected_language ? " · " + esc(l.detected_language.toUpperCase()) : ""}</div>
-        <div class="transcript">“${esc(l.transcript)}”</div>
-      </div>
-      <div class="card stack">
-        <h3>${esc(l.title_en)}</h3>
-        <div style="font-weight:600">${esc(l.title_hi)}</div>
-        <div class="chips">${(l.tags || []).map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div>
-        <div class="small muted">${esc(l.technique)} · ${esc((l.materials || []).join(", "))}</div>
-      </div>
-      <button class="btn ghost" id="again">${ICON.mic} ${t("again")}</button>`;
-    $("#again").onclick = () => { draft.listing = null; draft.notes = []; RENDER.speak(); };
-    $("#speak-next").disabled = false;
-  }
-
-  // ---------------------------------------------------------------- step 2: photo
+  // ---------------------------------------------------------------- step 2: photos (up to 3)
   RENDER.photo = function () {
+    const d = draft;
     $("#photo").innerHTML = `${bar(t("newProduct"), modeBadge())}${stepHead(2)}
-      <div class="pad stack" id="photo-body"></div>
-      <div class="foot"><button class="btn primary" id="photo-next" ${draft.studio ? "" : "disabled"}>${t("next")}</button></div>`;
-    $("#photo-next").onclick = () => show("price");
-    if (draft.studio) return renderCompare();
-    $("#photo-body").innerHTML = `
-      <div class="photo-pick">${ICON.cam}<p class="muted" style="margin:10px 0 16px">${t("s2s")}</p>
-        <button class="btn primary" id="pick">${ICON.cam} ${t("takePhoto")}</button></div>
-      <button class="btn link" id="sample-photo">${t("samplePhoto")}</button>
-      <div class="error" id="photo-err"></div>`;
-    $("#pick").onclick = () => { const f = $("#file"); f.value = ""; f.click(); };
-    $("#sample-photo").onclick = () => runStudio(DEMO.samplePhoto(draft.kind));
+      <div class="pad stack">
+        <div class="photo-grid">
+          ${d.photos.map((p, i) => `<div class="photo-slot"><img src="${p}" alt=""><button class="photo-x" data-rm="${i}" aria-label="${t("remove")}">×</button></div>`).join("")}
+          ${d.photos.length < 3 ? `<button class="photo-slot add" id="pick">${ICON.cam}<span>${t("addPhoto")}</span></button>` : ""}
+        </div>
+        <div class="small muted">${t("photosOf").replace("{n}", d.photos.length)}</div>
+        ${d.photos.length < 3 ? `<button class="btn link" id="sample-photo">${t("samplePhoto")}</button>` : ""}
+      </div>
+      <div class="foot"><button class="btn primary" id="photo-next" ${d.photos.length ? "" : "disabled"}>${t("makeKit")}</button></div>`;
+    const pick = $("#pick");
+    if (pick) pick.onclick = () => { const f = $("#file"); f.value = ""; f.click(); };
+    const sp = $("#sample-photo");
+    if (sp) sp.onclick = () => addPhoto(DEMO.samplePhoto(kindOf((d.sampleListing || DEMO.listings[0]).category)));
+    document.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => { d.photos.splice(Number(b.dataset.rm), 1); d.kit = null; RENDER.photo(); });
+    $("#photo-next").onclick = () => { if (!d.kit) d.making = false; show("making"); };
   };
+
+  async function addPhoto(src) {
+    if (draft.photos.length >= 3) return;
+    draft.photos.push(await Studio.shrink(src));
+    draft.kit = null;
+    RENDER.photo();
+  }
 
   $("#file").addEventListener("change", (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const r = new FileReader();
-    r.onload = () => runStudio(r.result);
+    r.onload = () => addPhoto(r.result);
     r.readAsDataURL(file);
   });
 
-  async function runStudio(src) {
-    $("#photo-body").innerHTML = `<div class="busy"><div class="spinner"></div><p>${t("studioWorking")}</p></div>`;
-    draft.photo = await Studio.shrink(src);
-    draft.before = await Studio.before(draft.photo);
-    draft.lifestyle = null;
-    let out = null;
-    const show = await DEMO.matchShowcase(draft.photo);
-    if (show) {
-      await new Promise((ok) => setTimeout(ok, 2200));
-      // A sample voice note does not describe this product: use the product's own listing.
-      if (!draft.recorded) {
-        draft.listing = Object.assign({}, show.listing);
-        draft.kind = show.listing.kind;
-        draft.hours = show.listing.estimated_hours;
-        draft.material_cost = show.listing.material_cost;
-      }
-      if (live()) { try { await ensureProduct(); } catch (e) { /* listing still works offline */ } }
-      draft.studio = show.studio;
-      draft.lifestyle = show.model;
-      draft.studioMethod = "generative";
-      RENDER.photo();
-      return;
-    }
-    if (live()) {
-      try {
-        await ensureProduct();
-        const r = await Api.enhance(draft.before, draft.listing.title_en, draft.productId);
-        out = r.enhanced_url || r.original_url;
-        draft.studioMethod = r.method;
-      } catch (e) {
-        draft.notes.push(t("liveFailed") + " (" + e.message + ")");
-      }
-    } else {
-      await new Promise((ok) => setTimeout(ok, 900));
-    }
-    draft.studio = out || await Studio.enhance(draft.photo);
-    draft.studioMethod = draft.studioMethod || "on-device";
-    RENDER.photo();
+  // ---------------------------------------------------------------- making (job progress)
+  const STEP_LABEL = { listen: "stepListen", studio: "stepStudio", story: "stepStory", price: "stepPrice", reel: "stepReel", passport: "stepPassport" };
+
+  RENDER.making = function () {
+    $("#making").innerHTML = `${bar(t("newProduct"), modeBadge())}
+      <div class="pad stack">
+        <div class="busy" style="padding-top:8px"><div class="spinner"></div><h2 style="margin:6px 0 0">${t("making")}</h2><p class="muted" style="margin:0">${t("makingSub")}</p></div>
+        <ol class="job-steps" id="job-steps"></ol>
+        <div class="error" id="make-err"></div>
+      </div>`;
+    paintSteps(Kits.STEPS.map((key) => ({ key, state: "pending" })));
+    if (draft.kit) { show("kit", false); return; }
+    if (draft.making) return;
+    draft.making = true;
+    runKit();
+  };
+
+  function paintSteps(steps) {
+    const el = $("#job-steps");
+    if (!el) return;
+    el.innerHTML = steps.map((s) => `<li class="${esc(s.state)}"><i>${s.state === "done" ? ICON.tick : ""}</i>${esc(STEP_LABEL[s.key] ? t(STEP_LABEL[s.key]) : s.key)}</li>`).join("");
   }
 
-  function renderCompare() {
-    $("#photo-body").innerHTML = `
-      ${draft.notes.length && live() ? `<div class="note small">${esc(draft.notes[draft.notes.length - 1])}</div>` : ""}
-      <div class="compare" id="cmp">
-        <img src="${draft.before || draft.photo}" alt="">
-        <img class="after" id="after" src="${esc(draft.studio)}" alt="">
-        <div class="handle" id="handle"></div>
-        <span class="tag l">${t("before")}</span><span class="tag r">${t("after")}</span>
-        <input type="range" min="0" max="100" value="50" id="cmp-range" aria-label="${t("dragCompare")}">
+  async function runKit() {
+    const d = draft;
+    try {
+      const kit = await Kits.make({
+        live: live(), wav: d.wav, photos: d.photos, lang: S.lang, clientId: d.client_id,
+        sampleListing: d.sampleListing || DEMO.listings[sampleIdx % DEMO.listings.length],
+        maker: makerOf(), onSteps: paintSteps, onNote: (m) => d.notes.push(t("liveFailed") + " (" + m + ")"),
+      });
+      if (draft !== d) return;                          // she left and started another product
+      d.kit = kit;
+      d.listing = kit.listing;
+      d.kind = kit.listing.kind || kindOf(kit.listing.category);
+      d.studio = kit.images[0];
+      d.lifestyle = kit.lifestyle || null;
+      d.hours = kit.listing.estimated_hours || 8;
+      d.material_cost = kit.listing.material_cost || 200;
+      d.pricing = kit.pricing;
+      d.productId = kit.productId;
+      d.making = false;
+      if ($("#making").classList.contains("on")) { history = history.filter((v) => v !== "making"); show("kit", false); }
+    } catch (e) {
+      d.making = false;
+      const el = $("#make-err"); if (el) el.textContent = t("failed") + ": " + e.message;
+    }
+  }
+
+  function makerOf() {
+    const a = DEMO.artisan;
+    if (live()) return { name: (S.user && S.user.name && S.user.name !== "New artisan") ? S.user.name : (S.lang === "hi" ? "कारीगर" : "the artisan"), place: "" };
+    return { name: S.lang === "hi" ? a.nameHi : a.name, place: S.lang === "hi" ? a.placeHi : a.place };
+  }
+
+  // ---------------------------------------------------------------- step 3: the kit
+  let kitLang = null, storyLang = null;
+  const CH_NAME = { page: "chPage", whatsapp_status: "chWaStatus", whatsapp_catalog: "chWaCatalog", instagram: "chInsta", facebook: "chFb", store: "chStore", ondc: "chOndc", wa: "chWa", b2b: "chB2b" };
+  const chLabel = (c) => t(CH_NAME[c] || c);
+
+  RENDER.kit = function () {
+    const d = draft, k = d.kit, l = d.listing;
+    kitLang = kitLang || (S.lang === "hi" ? "hi" : "en");
+    storyLang = storyLang || kitLang;
+    const stories = [["hi", "हिंदी"], ["en", "English"]].concat(k.story.local ? [["local", t("myLanguage")]] : []);
+    const reel = k.reel || { shots: [] };
+    $("#kit").innerHTML = `${bar(t("newProduct"), modeBadge())}${stepHead(3)}
+      <div class="pad stack">
+        ${k.source === "standin" && live() ? `<div class="note small">${t("standinNote")}</div>` : ""}
+        ${d.notes.length && live() ? `<div class="note small">${esc(d.notes[d.notes.length - 1])}</div>` : ""}
+        <div class="card stack">
+          <div class="row between"><h3>${t("reel")}</h3><span class="chip">≤ 20 s</span></div>
+          ${reel.url
+            ? `<video class="reel" src="${esc(reel.url)}" controls playsinline poster="${esc(k.images[0])}"></video>`
+            : `<div class="reel" id="reel">${k.images.map((src, i) => `<img src="${esc(src)}" alt="" class="${i === 0 ? "on" : ""}">`).join("")}
+                 <div class="reel-text" id="reel-text">${esc((reel.shots[0] || {}).text || "")}</div></div>
+               <div class="small muted">${t("reelPlan")}</div>`}
+          ${reel.end ? `<div class="small"><b>${t("endCard")}:</b> ${esc(reel.end)}</div>` : ""}
+        </div>
+        <div class="compare" id="cmp">
+          <img src="${esc(k.before[0])}" alt="">
+          <img class="after" id="after" src="${esc(k.images[0])}" alt="">
+          <div class="handle" id="handle"></div>
+          <span class="tag l">${t("before")}</span><span class="tag r">${t("after")}</span>
+          <input type="range" min="0" max="100" value="50" id="cmp-range" aria-label="${t("dragCompare")}">
+        </div>
+        ${d.lifestyle ? `<div class="card stack"><div class="row between"><h3>${t("modelShot")}</h3><span class="chip on">AI</span></div><img src="${esc(d.lifestyle)}" alt="" style="border-radius:12px;width:100%"></div>` : ""}
+        <div class="card stack">
+          <div class="row between"><h3>${t("story")}</h3>${listen(k.story[storyLang])}</div>
+          <div class="tabs">${stories.map(([c, n]) => `<button data-sl="${c}" class="${storyLang === c ? "on" : ""}">${n}</button>`).join("")}</div>
+          <p style="margin:0">${esc(k.story[storyLang] || "")}</p>
+        </div>
+        <div class="card stack"><h3>${t("captions")}</h3>
+          ${Kits.CHANNELS.filter((c) => k.captions[c]).map((c) => `<div class="caption">
+              <div class="row between"><b>${chLabel(c)}</b><button class="btn link small" data-copy="${c}">${t("copy")}</button></div>
+              <div class="small">${esc(k.captions[c].text)}${k.captions[c].hashtags.length ? "<br><span class=\"muted\">" + esc(k.captions[c].hashtags.join(" ")) + "</span>" : ""}</div>
+            </div>`).join("")}
+        </div>
+        <div class="card stack">
+          <div class="tabs"><button data-rl="en" class="${kitLang === "en" ? "on" : ""}">English</button><button data-rl="hi" class="${kitLang === "hi" ? "on" : ""}">हिंदी</button></div>
+          <label class="field"><span>${t("title")}</span><input class="input" id="r-title" value="${esc(l["title_" + kitLang])}"></label>
+          <label class="field"><span>${t("desc")}</span><textarea class="input" id="r-desc">${esc(l["description_" + kitLang])}</textarea></label>
+        </div>
       </div>
-      <div class="row between small muted"><span>${t("dragCompare")}</span><span>${esc({ generative: "AI studio", cutout: "Background removed", auto: "Auto-enhance", "on-device": "On-device enhance" }[draft.studioMethod] || draft.studioMethod)}</span></div>
-      ${draft.lifestyle ? `<div class="card stack"><div class="row between"><h3>${t("modelShot")}</h3><span class="chip on">AI</span></div>
-        <img src="${esc(draft.lifestyle)}" alt="" style="border-radius:12px;width:100%"></div>` : ""}
-      <button class="btn ghost" id="retake">${ICON.cam} ${t("retake")}</button>`;
-    $("#cmp-range").oninput = (e) => {
-      const v = e.target.value;
-      $("#after").style.clipPath = `inset(0 0 0 ${v}%)`;
-      $("#handle").style.left = v + "%";
-    };
-    $("#retake").onclick = () => { draft.studio = null; draft.photo = null; draft.lifestyle = null; RENDER.photo(); };
-  }
-
-  // Live mode: the product row exists before its photo, so the enhanced image is attached to it.
-  async function ensureProduct() {
-    if (draft.productId) return draft.productId;
-    const l = draft.listing;
-    const p = await Api.saveProduct({
-      client_id: draft.client_id, title_en: l.title_en, title_hi: l.title_hi,
-      description_en: l.description_en, description_hi: l.description_hi,
-      category: l.category, material: (l.materials || [])[0] || null, technique: l.technique || null,
-      hours_of_work: draft.hours, material_cost: draft.material_cost,
+      <div class="foot"><button class="btn primary" id="kit-next">${t("next")}</button></div>`;
+    $("#cmp-range").oninput = (e) => { const v = e.target.value; $("#after").style.clipPath = `inset(0 0 0 ${v}%)`; $("#handle").style.left = v + "%"; };
+    $("#r-title").oninput = (e) => { l["title_" + kitLang] = e.target.value; };
+    $("#r-desc").oninput = (e) => { l["description_" + kitLang] = e.target.value; };
+    document.querySelectorAll("[data-rl]").forEach((b) => b.onclick = () => { kitLang = b.dataset.rl; RENDER.kit(); });
+    document.querySelectorAll("[data-sl]").forEach((b) => b.onclick = () => { storyLang = b.dataset.sl; RENDER.kit(); });
+    document.querySelectorAll("[data-copy]").forEach((b) => b.onclick = () => {
+      const c = k.captions[b.dataset.copy];
+      copyText([c.text, c.hashtags.join(" ")].filter(Boolean).join("\n"));
     });
-    draft.productId = p.id;
-    return p.id;
+    $("#kit-next").onclick = () => show("price");
+    playReel(reel);
+  };
+
+  // Preview the reel plan: step through the shots with their on-screen text.
+  let reelTimer;
+  function playReel(reel) {
+    clearInterval(reelTimer);
+    const imgs = [...document.querySelectorAll("#reel img")];
+    if (imgs.length < 1) return;
+    let i = 0;
+    reelTimer = setInterval(() => {
+      if (!document.getElementById("reel")) return clearInterval(reelTimer);
+      i = (i + 1) % imgs.length;
+      imgs.forEach((im, j) => im.classList.toggle("on", j === i));
+      const s = reel.shots[i]; const tx = $("#reel-text"); if (tx) tx.textContent = (s && s.text) || "";
+    }, 2200);
   }
 
-  // ---------------------------------------------------------------- step 3: price
+  function copyText(text) {
+    const fail = () => toast(text.slice(0, 60));
+    try { navigator.clipboard.writeText(text).then(() => toast(t("copied")), fail); }
+    catch (e) { fail(); }
+  }
+
+  // ---------------------------------------------------------------- step 4: price
   RENDER.price = function () {
-    $("#price").innerHTML = `${bar(t("newProduct"), modeBadge())}${stepHead(3)}
+    $("#price").innerHTML = `${bar(t("newProduct"), modeBadge())}${stepHead(4)}
       <div class="pad stack">
         <div class="card stack">
           <label class="field"><span>${t("hours")}</span>
@@ -519,69 +572,107 @@
     };
   }
 
-  // ---------------------------------------------------------------- step 4: review + publish
-  let reviewLang = "en";
+  // ---------------------------------------------------------------- step 5: where to post + approval
+  const CH_STYLE = { page: ["#1E2A78", "#fff", "HK"], whatsapp_status: ["#2F7A6B", "#fff", "WS"], whatsapp_catalog: ["#2F7A6B", "#fff", "WA"], instagram: ["#C13584", "#fff", "IG"], facebook: ["#1877F2", "#fff", "FB"] };
+
   RENDER.review = function () {
-    const l = draft.listing;
-    const chs = [["store", t("chStore"), "#1E2A78", "#fff", "HS"], ["ondc", t("chOndc"), "#DCE0FF", "#15163F", "ON"], ["wa", t("chWa"), "#2F7A6B", "#fff", "WA"], ["b2b", t("chB2b"), "#F4A81E", "#15163F", "B2B"]];
-    $("#review").innerHTML = `${bar(t("newProduct"), modeBadge())}${stepHead(4)}
+    const d = draft;
+    $("#review").innerHTML = `${bar(t("newProduct"), modeBadge())}${stepHead(5)}
       <div class="pad stack">
-        <div class="card product"><img src="${esc(draft.studio)}" alt=""><div class="grow"><div class="price">${rupee(draft.price)}</div><div class="small muted">${t("floor")} ${rupee(draft.pricing.floor)}</div></div></div>
-        <div class="tabs"><button data-rl="en" class="${reviewLang === "en" ? "on" : ""}">English</button><button data-rl="hi" class="${reviewLang === "hi" ? "on" : ""}">हिंदी</button></div>
-        <label class="field"><span>${t("title")}</span><input class="input" id="r-title" value="${esc(l["title_" + reviewLang])}"></label>
-        <label class="field"><span>${t("desc")}</span><textarea class="input" id="r-desc">${esc(l["description_" + reviewLang])}</textarea></label>
+        <div class="card product"><img src="${esc(d.studio)}" alt=""><div class="grow"><h3>${esc(S.lang === "hi" ? d.listing.title_hi : d.listing.title_en)}</h3><div class="price">${rupee(d.price)}</div><div class="small muted">${t("floor")} ${rupee(d.pricing.floor)}</div></div></div>
         <div class="card"><h3 style="margin-bottom:4px">${t("channels")}</h3>
-          ${chs.map(([k, name, bg, fg, ab]) => `<label class="channel"><i style="background:${bg};color:${fg}" aria-hidden="true">${ab}</i><span class="grow">${name}</span>
-            <span class="switch"><input type="checkbox" data-ch="${k}" ${draft.channels.includes(k) ? "checked" : ""}><span></span></span></label>`).join("")}
+          ${Kits.CHANNELS.map((k) => { const [bg, fg, ab] = CH_STYLE[k]; return `<label class="channel"><i style="background:${bg};color:${fg}" aria-hidden="true">${ab}</i><span class="grow">${chLabel(k)}</span>
+            <span class="switch"><input type="checkbox" data-ch="${k}" ${d.channels.includes(k) ? "checked" : ""}><span></span></span></label>`; }).join("")}
         </div>
+        <div id="ask"></div>
         <div class="error" id="pub-err"></div>
       </div>
-      <div class="foot"><button class="btn accent" id="publish">${ICON.shield} ${t("publish")}</button></div>`;
-    $("#r-title").oninput = (e) => { l["title_" + reviewLang] = e.target.value; };
-    $("#r-desc").oninput = (e) => { l["description_" + reviewLang] = e.target.value; };
-    document.querySelectorAll("[data-rl]").forEach((b) => b.onclick = () => { reviewLang = b.dataset.rl; RENDER.review(); });
+      <div class="foot"><button class="btn accent" id="publish" ${d.channels.length ? "" : "disabled"}>${ICON.send} ${t("postIt")}</button></div>`;
     document.querySelectorAll("[data-ch]").forEach((c) => c.onchange = () => {
-      draft.channels = [...document.querySelectorAll("[data-ch]:checked")].map((x) => x.dataset.ch);
-      $("#publish").disabled = !draft.channels.length;
+      d.channels = [...document.querySelectorAll("[data-ch]:checked")].map((x) => x.dataset.ch);
+      $("#publish").disabled = !d.channels.length;
+      $("#ask").innerHTML = "";
     });
-    $("#publish").onclick = publish;
+    $("#publish").onclick = askApproval;
   };
 
+  // The approval gate: she sees exactly what goes where, and nothing leaves the phone until she taps Yes.
+  function askApproval() {
+    const d = draft;
+    const q = t("askYes").replace("{n}", d.channels.length).replace("{price}", rupee(d.price));
+    $("#ask").innerHTML = `<div class="card stack ask">
+        <div class="row between"><h3 style="margin:0">${esc(q)}</h3>${listen(q, t("askYesSub"))}</div>
+        <div class="chips">${d.channels.map((c) => `<span class="chip on">${chLabel(c)}</span>`).join("")}</div>
+        <p class="small muted" style="margin:0">${t("askYesSub")}</p>
+        <div class="row" style="gap:10px"><button class="btn accent grow" id="yes">${ICON.tick} ${t("yes")}</button><button class="btn ghost grow" id="no">${t("notNow")}</button></div>
+      </div>`;
+    $("#publish").disabled = true;
+    $("#yes").onclick = publish;
+    $("#no").onclick = () => { $("#ask").innerHTML = ""; $("#publish").disabled = false; };
+    $("#ask").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   async function publish() {
-    const btn = $("#publish");
-    btn.disabled = true; btn.innerHTML = `<span class="spinner" style="width:22px;height:22px;border-width:3px;margin:0"></span> ${t("publishing")}`;
-    const l = draft.listing;
+    const d = draft, kit = d.kit, l = d.listing;
+    $("#ask").innerHTML = `<div class="busy"><div class="spinner"></div><p>${t("publishing")}</p></div>`;
+    $("#pub-err").textContent = "";
+    let posts;
+    try {
+      try { posts = await Kits.createPosts(kit, d.channels, d.price); }
+      catch (e) { if (!Kits.notDeployed(e)) throw e; kit.source = "standin"; posts = await Kits.createPosts(kit, d.channels, d.price); }
+      await Kits.approve(kit, posts, d.price, d.pricing.floor);
+    } catch (e) {
+      $("#ask").innerHTML = "";
+      $("#publish").disabled = false;
+      $("#pub-err").textContent = e.code === "below_floor" ? t("belowFloor") : t("failed") + ": " + e.message;
+      return;
+    }
+    d.posts = posts;
+
     let passport = null;
-    if (live()) {
+    if (kit.passport) {
+      const p = kit.passport;
+      passport = { qr: p.qr_content || p.qr || p.url, signed: true, id: String(p.id || p.code || kit.id || "").slice(0, 8).toUpperCase(), key: p.public_key_hex };
+    } else if (live()) {
+      // Stand-in on a live server: today's product + passport endpoints sign it for real.
       try {
         await ensureProduct();
-        await Api.saveProduct({
-          client_id: draft.client_id, title_en: l.title_en, title_hi: l.title_hi,
-          description_en: l.description_en, description_hi: l.description_hi, category: l.category,
-          material: (l.materials || [])[0] || null, technique: l.technique || null,
-          hours_of_work: draft.hours, material_cost: draft.material_cost, price: draft.price,
-        });
-        await Api.updateProduct(draft.productId, { status: "published", price: draft.price });
-        const pp = await Api.issuePassport(draft.productId);
-        passport = { qr: pp.qr_content, signed: true, id: String(draft.productId).slice(0, 8).toUpperCase(), key: pp.public_key_hex };
+        await Api.updateProduct(d.productId, { status: "published", price: d.price, title_en: l.title_en, title_hi: l.title_hi, description_en: l.description_en, description_hi: l.description_hi });
+        const pp = await Api.issuePassport(d.productId);
+        passport = { qr: pp.qr_content, signed: true, id: String(d.productId).slice(0, 8).toUpperCase(), key: pp.public_key_hex };
       } catch (e) {
-        $("#pub-err").textContent = t("liveFailed") + " (" + e.message + ")";
+        d.notes.push(t("liveFailed") + " (" + e.message + ")");
       }
     } else {
-      await new Promise((ok) => setTimeout(ok, 1400));
+      await new Promise((ok) => setTimeout(ok, 900));
     }
-    draft.passport = passport || await demoPassport();
+    d.passport = passport || await demoPassport();
 
-    const thumb = await thumbOf(draft.studio);
+    const thumb = await thumbOf(d.studio);
     S.products.push({
-      id: draft.productId || draft.client_id, live: live() && !!draft.productId, created: Date.now(), kind: draft.kind,
-      listing: l, hours: draft.hours, material_cost: draft.material_cost, price: draft.price, floor: draft.pricing.floor,
-      channels: draft.channels, status: "published", sold: 0, thumb, passport: draft.passport, lifestyle: draft.lifestyle || null,
+      id: d.productId || d.client_id, live: live() && !!(d.productId || kit.source === "api"), created: Date.now(), kind: d.kind,
+      listing: l, hours: d.hours, material_cost: d.material_cost, price: d.price, floor: d.pricing.floor,
+      channels: d.channels, status: "published", sold: 0, thumb, passport: d.passport, lifestyle: d.lifestyle || null,
+      posts, captions: kit.captions, kitId: kit.id, kitSource: kit.source,
     });
     save();
-    draft.justPublished = true;
+    d.justPublished = true;
     history = [];
     show("passport", false);
+  }
+
+  // Live mode: the product row exists before its photo, so the enhanced image is attached to it.
+  async function ensureProduct() {
+    if (draft.productId) return draft.productId;
+    const l = draft.listing;
+    const p = await Api.saveProduct({
+      client_id: draft.client_id, title_en: l.title_en, title_hi: l.title_hi,
+      description_en: l.description_en, description_hi: l.description_hi,
+      category: l.category, material: (l.materials || [])[0] || null, technique: l.technique || null,
+      hours_of_work: draft.hours, material_cost: draft.material_cost, price: draft.price,
+    });
+    draft.productId = p.id;
+    return p.id;
   }
 
   async function demoPassport() {
@@ -611,6 +702,7 @@
     return {
       listing: p.listing, kind: p.kind, hours: p.hours, price: p.price, pricing: { floor: p.floor }, channels: p.channels,
       studio: p.thumb || DEMO.cleanPhoto(p.kind), passport: p.passport || null, client_id: p.id, live: p.live, lifestyle: p.lifestyle || null,
+      posts: p.posts || null, kit: { id: p.kitId || null, source: p.kitSource || "standin", captions: p.captions || {} },
     };
   }
 
@@ -642,18 +734,36 @@
         ${pp.signed ? "" : `<div class="note small">${t("demoSignNote")}</div>`}
         <div class="card product"><img src="${esc(d.studio)}" alt=""><div class="grow"><h3>${esc(S.lang === "hi" ? l.title_hi : l.title_en)}</h3>
           <div class="price" style="margin-top:4px">${rupee(d.price)}</div>
-          <div class="chips" style="margin-top:6px">${(d.channels || []).map((c) => `<span class="chip on">${chName(c)}</span>`).join("")}</div></div></div>
+          <div class="chips" style="margin-top:6px">${(d.channels || []).map((c) => `<span class="chip on">${chLabel(c)}</span>`).join("")}</div></div></div>
         ${d.lifestyle ? `<img src="${esc(d.lifestyle)}" alt="" style="border-radius:16px;width:100%">` : ""}
-        <button class="btn primary" id="share">${ICON.share} ${t("share")}</button>
+        ${(d.posts || []).length ? `<div class="card stack"><h3>${t("whereShared")}</h3>
+          ${d.posts.map((p, i) => `<div class="channel"><span class="grow">${chLabel(p.channel)}</span>
+            <span class="chip ${p.state === "published" ? "on" : ""}">${t("st_" + p.state)}</span>
+            ${p.state === "approved" ? `<button class="btn primary small" data-sh="${i}">${ICON.share} ${t("shareNow")}</button>` : ""}</div>`).join("")}
+        </div>` : ""}
+        <button class="btn ghost" id="share">${ICON.share} ${t("share")}</button>
         <button class="btn ghost" id="go-home">${t("home")}</button>
       </div>`;
     $("#share").onclick = () => {
-      const text = `${l.title_en}\n${l.title_hi}\n\n${l.description_en}\n\n${rupee(d.price)} · HaatSetu\n${t("passport")}: ${pp.id}`;
+      const text = `${l.title_en}\n${l.title_hi}\n\n${l.description_en}\n\n${rupee(d.price)} · Haath-Katha\n${t("passport")}: ${pp.id}`;
       if (N) N.share(text);
       else if (navigator.share) navigator.share({ text }).catch(() => {});
       else { navigator.clipboard && navigator.clipboard.writeText(text); toast(t("copied")); }
     };
     $("#go-home").onclick = () => { draft = null; history = []; show("home", false); };
+    document.querySelectorAll("[data-sh]").forEach((b) => b.onclick = async () => {
+      const p = d.posts[Number(b.dataset.sh)];
+      const cap = ((d.kit && d.kit.captions) || {})[p.channel] || { text: l.title_en, hashtags: [] };
+      const text = [cap.text, cap.hashtags.join(" "), p.link || "", rupee(d.price) + " | Haath-Katha"].filter(Boolean).join("\n");
+      if (N && N.shareTo) N.shareTo(text, Kits.PACKAGE[p.channel] || "");
+      else if (N) N.share(text);
+      else if (navigator.share) navigator.share({ text }).catch(() => {});
+      else copyText(text);
+      await Kits.confirmShared(d.kit || { source: "standin" }, p);   // she came back from the share sheet
+      const saved = S.products.find((x) => x.id === d.client_id || x.id === d.productId);
+      if (saved) { saved.posts = d.posts; save(); }
+      RENDER.passport();
+    });
   };
 
   // ---------------------------------------------------------------- settings
@@ -673,7 +783,7 @@
         </div>
         <button class="btn ghost" id="reset">${t("reset")}</button>
         <button class="btn danger" id="signout">${t("signOut")}</button>
-        <p class="small muted" style="text-align:center">HaatSetu 1.4</p>
+        <p class="small muted" style="text-align:center">Haath-Katha 2.0</p>
       </div>`;
     const msg = (cls, m) => { $("#srv-msg").innerHTML = m ? `<div class="note ${cls} small">${esc(m)}</div>` : ""; };
     $("#srv-save").onclick = () => {

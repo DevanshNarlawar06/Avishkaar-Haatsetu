@@ -44,7 +44,9 @@ window.Api = (function () {
       try { data = text ? JSON.parse(text) : null; } catch (e) { data = { detail: text }; }
       if (!r.ok) {
         const d = data && data.detail;
-        throw new Error(typeof d === "string" ? d : (d && d.message) || ("HTTP " + r.status));
+        const err = new Error(typeof d === "string" ? d : (d && d.message) || ("HTTP " + r.status));
+        err.status = r.status;                       // 404/405: endpoint not deployed yet (see kits.js)
+        throw err;
       }
       return data;
     } finally {
@@ -77,5 +79,22 @@ window.Api = (function () {
     },
     suggestPrice: (body) => call("/pricing/suggest", { method: "POST", json: body, timeout: 45000 }),
     issuePassport: (id) => call("/passports/" + id + "/issue", { method: "POST" }),
+
+    // Haath-Katha (docs/backend-strategy.md §5). One multipart call starts a background job.
+    async createKit({ wav, photos, clientId, language }) {
+      const f = new FormData();
+      if (wav) f.append("audio", wav, "voice.wav");
+      for (let i = 0; i < photos.length; i++) f.append("photos", await dataUrlToBlob(photos[i]), "photo" + (i + 1) + ".jpg");
+      f.append("client_id", clientId);
+      if (language) f.append("language", language);
+      return call("/kits", { method: "POST", form: f, timeout: 120000 });   // -> {kit_id, job_id}
+    },
+    getJob: (id) => call("/jobs/" + id, { timeout: 30000 }),               // -> {status, steps:[{key,state}], result_ref, error}
+    getKit: (id) => call("/kits/" + id),
+    createPosts: (body) => call("/posts", { method: "POST", json: body }), // {kit_id, channels[], scheduled_for, price}
+    approvePost: (id) => call("/posts/" + id + "/approve", { method: "POST" }),
+    rejectPost: (id) => call("/posts/" + id + "/reject", { method: "POST" }),
+    confirmShared: (id) => call("/posts/" + id + "/confirm-shared", { method: "POST" }),
+    home: () => call("/home", { timeout: 30000 }),
   };
 })();

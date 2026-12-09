@@ -256,6 +256,18 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Share straight into one app (WhatsApp, Instagram, Facebook); the normal chooser if it is not installed. */
+        @JavascriptInterface
+        public void shareTo(String text, String pkg) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+                if (pkg != null && !pkg.isEmpty()) {
+                    try { startActivity(new Intent(i).setPackage(pkg)); return; } catch (ActivityNotFoundException ignored) { }
+                }
+                try { startActivity(Intent.createChooser(i, "Share")); } catch (ActivityNotFoundException ignored) { }
+            });
+        }
+
         /** True once the phone's text-to-speech engine is ready. */
         @JavascriptInterface
         public boolean canSpeak() { return ttsReady; }
