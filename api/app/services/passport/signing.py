@@ -71,7 +71,21 @@ def sign_passport(
     craft: str,
     state_code: str,
     hours_of_work: float | None,
+    *,
+    title: str | None = None,
+    materials: str | None = None,
+    maker: str | None = None,
+    village: str | None = None,
+    district: str | None = None,
+    gi_craft: bool | None = None,
 ) -> SignedPassport:
+    """Sign the origin record.
+
+    v1 carries the ids, craft, state and hours. v2 adds what a buyer actually
+    wants to read on the tag (what it is, what it is made of, who made it and
+    where), so the passport stands on its own even with no network: the signed
+    bytes are the record. Verification is identical for both versions.
+    """
     if not settings.PASSPORT_PRIVATE_KEY_HEX:
         raise AppError("PASSPORT_PRIVATE_KEY_HEX is not set. Run python scripts/generate_keys.py")
 
@@ -85,6 +99,18 @@ def sign_passport(
         "hours": hours_of_work,
         "iat": datetime.now(UTC).isoformat(timespec="seconds"),
     }
+    extra = {
+        "title": title,
+        "mat": materials,
+        "maker": maker,
+        "vill": village,
+        "dist": district,
+        "gi": gi_craft,
+    }
+    extra = {k: v for k, v in extra.items() if v not in (None, "")}
+    if extra:
+        payload["v"] = 2
+        payload.update(extra)
 
     # Canonical form, so the bytes are reproducible on this side at least.
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()

@@ -1,0 +1,302 @@
+"""The marketing kit: one multimodal call from voice note and photos.
+
+Photo-first. A kit is complete without a reel; the reel is a separate,
+optional engine (services/reels) that works from short making-of clips.
+
+The listing part is the existing GeneratedListing, unchanged, so everything
+that already reads a listing keeps working. On top of it the same call writes
+her story, one caption per channel and a shot list for the reel.
+
+Same rules as the listing prompt: only her facts, never invented ones. A
+marketing tool that makes things up publishes lies under a real person's name.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.core.config import settings
+from app.core.errors import ProviderUnavailableError
+from app.core.logging import get_logger
+from app.services.ai import gemini_call
+from app.services.ai.schema import GeneratedListing
+
+log = get_logger(__name__)
+
+CHANNELS = ("page", "whatsapp_status", "whatsapp_chat", "instagram", "facebook")
+PROMPT_KEYS = ("what", "how", "how_long", "special")
+
+
+class Caption(BaseModel):
+    channel: Literal["page", "whatsapp_status", "whatsapp_chat", "instagram", "facebook"]
+    text: str
+    hashtags: list[str] = Field(default_factory=list)
+
+    @field_validator("text")
+    @classmethod
+    def _trim(cls, v: str) -> str:
+        v = v.strip()
+        # WhatsApp Status caption and Instagram first lines are cut short in
+        # the feed. Keep every caption readable in one glance.
+        return v if len(v) <= 600 else v[:600].rsplit(" ", 1)[0]
+
+    @field_validator("hashtags")
+    @classmethod
+    def _tags(cls, v: list[str]) -> list[str]:
+        cleaned = ["#" + t.strip().lstrip("#").replace(" ", "") for t in v if t.strip().lstrip("#")]
+        return list(dict.fromkeys(cleaned))[:12]
+
+
+class KitContent(BaseModel):
+    listing: GeneratedListing
+    story_en: str = ""
+    story_hi: str = ""
+    story_local: str = ""
+    captions: list[Caption] = Field(default_factory=list)
+    reel_lines: list[str] = Field(default_factory=list)
+    prompts_covered: list[Literal["what", "how", "how_long", "special"]] = Field(
+        default_factory=list
+    )
+
+    @field_validator("story_en", "story_hi", "story_local")
+    @classmethod
+    def _story(cls, v: str) -> str:
+        v = v.strip()
+        return v if len(v) <= 900 else v[:900].rsplit(" ", 1)[0]
+
+    @field_validator("reel_lines")
+    @classmethod
+    def _lines(cls, v: list[str]) -> list[str]:
+        out = []
+        for line in v:
+            line = line.strip()
+            if line:
+                out.append(line if len(line) <= 48 else line[:48].rsplit(" ", 1)[0])
+        return out[:6]
+
+    def caption_map(self) -> dict[str, dict]:
+        return {c.channel: {"text": c.text, "hashtags": c.hashtags} for c in self.captions}
+
+
+KIT_PROMPT = """You are the marketing helper for an Indian rural artisan or producer.
+
+You get her voice note, in her own language, and up to three photos of one
+piece she made. Make everything she needs to sell it.
+
+Rules:
+1. Use only facts she says or that are plainly visible in the photos. Never
+   invent a material, a size, a place, a price, an award or a story.
+2. listing: title and description in English and Hindi, as for a marketplace.
+   Put what you heard, in her language, in listing.transcript.
+3. story_en / story_hi / story_local: three or four sentences in first person,
+   in her voice, about her and this piece. story_local is in the language she
+   spoke (same as story_hi if she spoke Hindi).
+4. captions: one for each channel: page, whatsapp_status, whatsapp_chat,
+   instagram, facebook. whatsapp_status is one short line. whatsapp_chat is a
+   warm message to people who bought from her before. instagram may carry
+   hashtags. Write captions in Hindi with a short English line where it helps
+   a city buyer.
+5. reel_lines: four very short lines (at most six words each) in her
+   language, in the order of her making story: what it is, how she makes it,
+   a detail, and an invitation to buy. These become reel captions if she
+   later films making-of clips.
+6. prompts_covered: which of these she talked about: what (what it is),
+   how (how she made it), how_long (how long it took), special (what makes it
+   special). Only include ones she actually covered.
+
+If the audio has no real description of a product, return empty titles and
+empty stories. An empty result is correct; an invented one is not.
+"""
+
+
+def _client():
+    if not settings.listing_api_key:
+        raise ProviderUnavailableError("No Gemini key is set for kit generation")
+    try:
+        from google import genai
+        from google.genai import types
+    except ImportError as exc:
+        raise ProviderUnavailableError("google-genai is not installed") from exc
+    return genai.Client(api_key=settings.listing_api_key), types
+
+
+def generate_kit_content(
+    audio: bytes,
+    audio_mime: str,
+    images: list[tuple[bytes, str]],
+    profile: dict | None = None,
+    language_hint: str | None = None,
+    instruction: str | None = None,
+    previous: dict | None = None,
+) -> KitContent:
+    """Voice note + photos -> validated KitContent.
+
+    `instruction` and `previous` are for revisions: "make it shorter", with the
+    last kit as context, so a change does not lose what she liked.
+    """
+    client, types = _client()
+
+    prompt = KIT_PROMPT
+    if profile:
+        known = ", ".join(f"{k}: {v}" for k, v in profile.items() if v)
+        if known:
+            prompt += f"\nWhat we already know about her (true, may be used): {known}."
+    if language_hint:
+        prompt += f"\nShe most likely speaks {language_hint}."
+    if previous:
+        prompt += f"\nThis is a revision. The previous kit was: {previous}"
+    if instruction:
+        prompt += f"\nShe asked for this change: {instruction}"
+
+    parts = [types.Part.from_bytes(data=audio, mime_type=audio_mime)]
+    parts += [types.Part.from_bytes(data=data, mime_type=mime) for data, mime in images[:3]]
+    parts.append(prompt)
+
+    try:
+        response = gemini_call.generate(
+            client,
+            contents=parts,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=KitContent,
+            ),
+        )
+    except Exception as exc:  # noqa: BLE001 - upstream raises many types
+        log.error("kit_generation_failed", error=str(exc)[:300])
+        raise ProviderUnavailableError(f"Kit generation failed: {exc}") from exc
+
+    parsed = response.parsed
+    if parsed is None:
+        raise ProviderUnavailableError("Gemini returned no parsable kit")
+    return parsed
+
+
+class VoiceProfile(BaseModel):
+    name: str = ""
+    village: str = ""
+    district: str = ""
+    craft: str = ""
+    years_experience: int | None = None
+    languages: list[str] = Field(default_factory=list)
+    transcript: str = ""
+
+
+PROFILE_PROMPT = """An Indian artisan is introducing herself in her own language.
+Pull out only what she says: name, village, district, craft, how many years she
+has done it, and the languages she speaks (ISO codes like hi, mr, bn). Leave a
+field empty if she did not say it. Put what you heard in transcript."""
+
+
+def extract_profile(audio: bytes, audio_mime: str) -> VoiceProfile:
+    client, types = _client()
+    try:
+        response = gemini_call.generate(
+            client,
+            contents=[types.Part.from_bytes(data=audio, mime_type=audio_mime), PROFILE_PROMPT],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=VoiceProfile,
+            ),
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise ProviderUnavailableError(f"Profile extraction failed: {exc}") from exc
+    if response.parsed is None:
+        raise ProviderUnavailableError("Gemini returned no parsable profile")
+    return response.parsed
+
+
+class Translation(BaseModel):
+    text: str
+    detected_language: str = ""
+
+
+def translate(text: str, target_language: str) -> Translation:
+    """Short message translation. Falls back to the original text, never fails
+    the request: an untranslated enquiry is still an enquiry."""
+    try:
+        client, types = _client()
+        response = gemini_call.generate(
+            client,
+            contents=[
+                f"Translate this message into the language with ISO code "
+                f"'{target_language}'. Keep it plain and polite. Report the "
+                f"source language code in detected_language.\n\n{text}"
+            ],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=Translation,
+            ),
+        )
+        if response.parsed is not None:
+            return response.parsed
+    except Exception as exc:  # noqa: BLE001
+        log.warning("translate_failed", error=str(exc)[:200])
+    return Translation(text=text, detected_language="")
+
+
+class ReplyDraft(BaseModel):
+    for_buyer: str  # in the buyer's language
+    for_artisan: str  # the same reply in her language, so she knows what she is sending
+
+
+def draft_reply(
+    buyer_message: str,
+    buyer_language: str,
+    artisan_language: str,
+    intent: str,
+    product: dict | None = None,
+) -> ReplyDraft:
+    """Turn her choice (yes / no / a short spoken answer) into a reply.
+
+    Falls back to a plain template when the model is unavailable, so the reply
+    helper never leaves her with nothing to send.
+    """
+    try:
+        client, types = _client()
+        response = gemini_call.generate(
+            client,
+            contents=[
+                "Write a short, warm WhatsApp reply from an Indian artisan to a buyer.\n"
+                f"Buyer wrote: {buyer_message}\n"
+                f"Her answer, in brief: {intent}\n"
+                f"Product facts (only use these): {product or {}}\n"
+                f"Write for_buyer in language '{buyer_language}' and the same reply "
+                f"for_artisan in language '{artisan_language}'. Never promise a price, "
+                "date or discount she did not state."
+            ],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=ReplyDraft,
+            ),
+        )
+        if response.parsed is not None:
+            return response.parsed
+    except Exception as exc:  # noqa: BLE001
+        log.warning("draft_reply_failed", error=str(exc)[:200])
+    return ReplyDraft(for_buyer=intent, for_artisan=intent)
+
+
+class Heard(BaseModel):
+    text: str = ""
+
+
+def transcribe(audio: bytes, audio_mime: str) -> str:
+    """Short spoken instruction to text, for "change it" requests."""
+    client, types = _client()
+    try:
+        response = gemini_call.generate(
+            client,
+            contents=[
+                types.Part.from_bytes(data=audio, mime_type=audio_mime),
+                "Write down exactly what this person asks to change, in English, in one sentence.",
+            ],
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=Heard,
+            ),
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise ProviderUnavailableError(f"Could not hear the change request: {exc}") from exc
+    return response.parsed.text if response.parsed else ""

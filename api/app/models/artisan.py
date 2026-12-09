@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import String
+from sqlalchemy import JSON, String
 from sqlmodel import Field, SQLModel
 
 from app.models.base import new_id, utcnow
@@ -14,6 +14,9 @@ class Role(StrEnum):
     ARTISAN = "artisan"
     BUYER = "buyer"
     OFFICER = "officer"
+    # Family member or Sathi who prepares posts for an artisan. Can draft,
+    # never approve. See models/marketing.py HelperLink.
+    HELPER = "helper"
 
 
 class Scheme(StrEnum):
@@ -71,6 +74,18 @@ class ArtisanProfile(SQLModel, table=True):
     intake_monthly_income: int | None = Field(default=None)
     bio: str | None = Field(default=None)
     profile_image_path: str | None = Field(default=None)
+
+    # Haath-Katha maker page. `slug` is the public address: /m/<slug>.
+    slug: str | None = Field(default=None, max_length=80, index=True, unique=True)
+    village: str | None = Field(default=None, max_length=80)
+    years_experience: int | None = Field(default=None)
+    story_en: str | None = Field(default=None)
+    story_hi: str | None = Field(default=None)
+    story_local: str | None = Field(default=None)
+    gi_craft: bool = Field(default=False)
+    languages: list = Field(default_factory=list, sa_type=JSON)
+    # Her own hourly wage, if she sets one. Otherwise FAIR_WAGE_PER_HOUR.
+    wage_per_hour: int | None = Field(default=None)
 
     # Identity / Artisan Verification
     is_verified: bool = Field(default=False, index=True)

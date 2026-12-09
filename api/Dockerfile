@@ -10,8 +10,10 @@ WORKDIR /app
 
 # libgomp is LightGBM's OpenMP runtime. Without it `import lightgbm` fails at
 # load time with an error that does not mention LightGBM.
+# ffmpeg and fonts-noto-core are for the optional reel engine: without a font
+# that covers Devanagari, Hindi captions render as empty boxes.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential libgomp1 curl \
+        build-essential libgomp1 curl ffmpeg fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
 
 COPY pyproject.toml ./

@@ -38,3 +38,12 @@ def get_session() -> Generator[Session, None, None]:
     """
     with Session(engine) as session:
         yield session
+
+
+def new_session() -> Session:
+    """A session for work outside a request, such as a background job.
+
+    Looked up through this module at call time, so tests can point it at their
+    own database.
+    """
+    return Session(engine)

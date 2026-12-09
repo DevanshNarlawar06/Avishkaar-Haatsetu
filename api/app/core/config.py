@@ -15,7 +15,7 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8", extra="ignore")
 
-    PROJECT_NAME: str = "HaatSetu API"
+    PROJECT_NAME: str = "Haath-Katha API"
     API_V1_PREFIX: str = "/api/v1"
     ENVIRONMENT: Literal["local", "staging", "production"] = "local"
     LOG_LEVEL: str = "INFO"
@@ -83,6 +83,20 @@ class Settings(BaseSettings):
 
     PASSPORT_PRIVATE_KEY_HEX: str = ""
     PASSPORT_PUBLIC_KEY_HEX: str = ""
+
+    # Haath-Katha. Where the public web app lives, so tracked links and QR
+    # codes can point at the maker page and passport page.
+    PUBLIC_WEB_URL: str = "http://localhost:3000"
+    # This API's own public address, used for media URLs when Supabase is not
+    # configured and files are served from MEDIA_DIR instead.
+    PUBLIC_API_URL: str = "http://localhost:8000"
+    MEDIA_DIR: str = "data/media"
+
+    # Reel rendering. ffmpeg must be on PATH (it is in the Docker image). The
+    # font must cover Devanagari or captions render as boxes.
+    FFMPEG_BIN: str = "ffmpeg"
+    REEL_FONT_PATH: str = "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"
+    REEL_MAX_SECONDS: int = 20
 
     @property
     def listing_api_key(self) -> str:
