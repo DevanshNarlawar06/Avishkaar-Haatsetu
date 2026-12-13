@@ -402,7 +402,7 @@
 
   // ---------------------------------------------------------------- step 3: the kit
   let kitLang = null, storyLang = null;
-  const CH_NAME = { page: "chPage", whatsapp_status: "chWaStatus", whatsapp_catalog: "chWaCatalog", instagram: "chInsta", facebook: "chFb", store: "chStore", ondc: "chOndc", wa: "chWa", b2b: "chB2b" };
+  const CH_NAME = { page: "chPage", whatsapp_status: "chWaStatus", whatsapp_chat: "chWaCatalog", instagram: "chInsta", facebook: "chFb", store: "chStore", ondc: "chOndc", wa: "chWa", b2b: "chB2b" };
   const chLabel = (c) => t(CH_NAME[c] || c);
 
   RENDER.kit = function () {
@@ -573,7 +573,7 @@
   }
 
   // ---------------------------------------------------------------- step 5: where to post + approval
-  const CH_STYLE = { page: ["#1E2A78", "#fff", "HK"], whatsapp_status: ["#2F7A6B", "#fff", "WS"], whatsapp_catalog: ["#2F7A6B", "#fff", "WA"], instagram: ["#C13584", "#fff", "IG"], facebook: ["#1877F2", "#fff", "FB"] };
+  const CH_STYLE = { page: ["#1E2A78", "#fff", "HK"], whatsapp_status: ["#2F7A6B", "#fff", "WS"], whatsapp_chat: ["#2F7A6B", "#fff", "WA"], instagram: ["#C13584", "#fff", "IG"], facebook: ["#1877F2", "#fff", "FB"] };
 
   RENDER.review = function () {
     const d = draft;
@@ -754,7 +754,9 @@
     document.querySelectorAll("[data-sh]").forEach((b) => b.onclick = async () => {
       const p = d.posts[Number(b.dataset.sh)];
       const cap = ((d.kit && d.kit.captions) || {})[p.channel] || { text: l.title_en, hashtags: [] };
-      const text = [cap.text, cap.hashtags.join(" "), p.link || "", rupee(d.price) + " | Haath-Katha"].filter(Boolean).join("\n");
+      const pl = p.payload || {};
+      const text = pl.text ? [pl.text, pl.link && !pl.text.includes(pl.link) ? pl.link : ""].filter(Boolean).join("\n")
+        : [cap.text, cap.hashtags.join(" "), p.link || "", rupee(d.price) + " | Haath-Katha"].filter(Boolean).join("\n");
       if (N && N.shareTo) N.shareTo(text, Kits.PACKAGE[p.channel] || "");
       else if (N) N.share(text);
       else if (navigator.share) navigator.share({ text }).catch(() => {});

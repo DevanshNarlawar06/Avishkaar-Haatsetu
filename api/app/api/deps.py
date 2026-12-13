@@ -1,5 +1,6 @@
 """Shared dependencies."""
 
+import uuid
 from typing import Annotated
 
 from fastapi import Depends, Header
@@ -24,7 +25,12 @@ def get_current_user(
     if payload is None:
         raise UnauthorizedError("Token is invalid or expired").as_http()
 
-    user = session.exec(select(User).where(User.id == payload.get("sub"))).first()
+    try:
+        user_id = uuid.UUID(str(payload.get("sub")))
+    except ValueError:
+        raise UnauthorizedError("Token is invalid or expired").as_http() from None
+
+    user = session.exec(select(User).where(User.id == user_id)).first()
     if user is None or not user.is_active:
         raise UnauthorizedError("User no longer exists").as_http()
 

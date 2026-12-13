@@ -115,6 +115,19 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 
+# Short links in posts must be short: /r/<code> at the root as well.
+from app.api.v1.routes.public import links as _links  # noqa: E402
+
+app.include_router(_links)
+
+# Kit media when Supabase is not configured (local development and demos).
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+from app.services.marketing.media import media_root  # noqa: E402
+
+media_root().mkdir(parents=True, exist_ok=True)
+app.mount("/media", StaticFiles(directory=str(media_root())), name="media")
+
 
 @app.get("/", include_in_schema=False)
 def root() -> dict:

@@ -182,14 +182,14 @@ const en: LandingCopy = {
     foot: "The supervisor decides who runs next, retries failures, and always stops at the gate before anything goes public.",
   },
   market: {
-    eyebrow: "HaatSetu marketplace",
+    eyebrow: "Her Haath-Katha page",
     title: "Buyers don’t just buy a bag. They meet the maker.",
     rows: [
       { title: "Her story, in her voice", body: "Play her 30-second voice note beside the product, with her name and village." },
       { title: "A passport you can scan", body: "A signed Origin Passport proves who made it and where, in one scan." },
       { title: "Where your money goes", body: "Materials, her hours, overhead, platform fee and her margin, line by line." },
     ],
-    imageAlt: "A customer wearing an olive leather backpack made by a HaatSetu artisan.",
+    imageAlt: "A customer wearing an olive leather backpack made by a Haath-Katha artisan.",
   },
   roadmap: {
     eyebrow: "Roadmap",
@@ -320,14 +320,14 @@ const hi: LandingCopy = {
     foot: "सुपरवाइज़र तय करता है कि आगे कौन चलेगा, ग़लती पर दोबारा कोशिश करता है, और कुछ भी सार्वजनिक होने से पहले हमेशा दरवाज़े पर रुकता है।",
   },
   market: {
-    eyebrow: "HaatSetu बाज़ार",
+    eyebrow: "उसका हाथ-कथा पेज",
     title: "ख़रीदार सिर्फ़ थैला नहीं ख़रीदते। वे बनाने वाले से मिलते हैं।",
     rows: [
       { title: "उसकी कहानी, उसकी आवाज़ में", body: "सामान के पास उसका 30 सेकंड का वॉइस नोट, उसके नाम और गाँव के साथ।" },
       { title: "स्कैन करने वाला पासपोर्ट", body: "हस्ताक्षरित मूल पासपोर्ट एक स्कैन में बताता है किसने और कहाँ बनाया।" },
       { title: "आपका पैसा कहाँ जाता है", body: "सामग्री, उसके घंटे, ख़र्च, प्लेटफ़ॉर्म शुल्क और उसका मुनाफ़ा, एक-एक लाइन में।" },
     ],
-    imageAlt: "HaatSetu कारीगर का बनाया जैतूनी चमड़े का बैग पहने एक ग्राहक।",
+    imageAlt: "हाथ-कथा कारीगर का बनाया जैतूनी चमड़े का बैग पहने एक ग्राहक।",
   },
   roadmap: {
     eyebrow: "आगे की योजना",

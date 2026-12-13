@@ -1,0 +1,267 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { Check, Clapperboard, Download, Film, Image as ImageIcon, Info, Loader2, Mic, Music, Video, X } from "lucide-react";
+
+import { ErrorNote, Shell, Skeleton, StepList, useToast, vars } from "@/components/katha/ui";
+import { api, type Reel } from "@/lib/katha/api";
+
+/* The reel is optional and separate from the kit. A photo already makes a
+   good listing; a reel is for artisans who want to show the making. She films
+   short clips to a shot list, we cut them into a 9:16 reel with her captions,
+   her voice and her passport QR at the end. Three photos never make a reel. */
+
+type Templates = Awaited<ReturnType<typeof api.reelTemplates>>;
+const AUDIO = [
+  { id: "mix", icon: Music, hi: "आवाज़ + माहौल", en: "Voice and workshop sound" },
+  { id: "voice", icon: Mic, hi: "सिर्फ़ आवाज़", en: "Only your voice" },
+  { id: "ambient", icon: Video, hi: "सिर्फ़ माहौल", en: "Only the workshop sound" },
+];
+
+export default function ReelStudio() {
+  const { id } = useParams<{ id: string }>();
+  const toast = useToast();
+  const [templates, setTemplates] = useState<Templates | null>(null);
+  const [template, setTemplate] = useState("making_of");
+  const [audio, setAudio] = useState("mix");
+  const [reel, setReel] = useState<Reel | null>(null);
+  const [clips, setClips] = useState<Record<string, File>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([api.reelTemplates(), api.reels(id).catch(() => [] as Reel[])])
+      .then(async ([t, rs]) => {
+        const latest = rs[0];
+        if (latest && latest.status !== "failed") {
+          setReel(latest);
+          setTemplate(latest.template);
+          setAudio(latest.audio_mode);
+        } else {
+          setReel(await api.planReel(id, "making_of", "mix"));
+        }
+        setTemplates(t);
+      })
+      .catch((e) => setError(e.message));
+  }, [id]);
+
+  // Poll the render job.
+  useEffect(() => {
+    if (reel?.status !== "rendering") return;
+    const t = setTimeout(() => api.reel(reel.id).then(setReel).catch(() => {}), 1300);
+    return () => clearTimeout(t);
+  }, [reel]);
+
+  const shots = useMemo(
+    () => reel?.plan.shots ?? templates?.templates[template]?.shots.map((s) => ({ ...s, caption: "" })) ?? [],
+    [reel, templates, template],
+  );
+  const videoCount = Object.values(clips).filter((f) => f.type.startsWith("video/")).length;
+  const ready = videoCount >= 2;
+
+  async function plan(t: string) {
+    setTemplate(t);
+    setClips({});
+    setError(null);
+    try {
+      setReel(await api.planReel(id, t, audio));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+
+  async function render() {
+    if (!reel) return;
+    setBusy(true);
+    setError(null);
+    const fd = new FormData();
+    for (const s of shots) {
+      const f = clips[s.key];
+      if (!f) continue;
+      fd.append("clips", f, f.name);
+      fd.append("shot_keys", s.key);
+    }
+    fd.append("audio_mode", audio);
+    try {
+      setReel(await api.renderReel(reel.id, fd));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!templates)
+    return (
+      <Shell back={`/studio/kit/${id}`} title="रील · Reel">
+        {error ? <ErrorNote message={error} /> : <Skeleton className="h-96" />}
+      </Shell>
+    );
+
+  /* ---------- Finished ---------- */
+  if (reel?.status === "ready" && reel.video_url)
+    return (
+      <Shell back={`/studio/kit/${id}`} title="रील तैयार! · Reel ready" subtitle={`${reel.seconds?.toFixed(0) ?? ""} seconds · 9:16`}>
+        <div className="kh-pop mx-auto mt-2 w-[260px] overflow-hidden rounded-[28px] border-[6px] border-[var(--kajal)] bg-black shadow-2xl">
+          <video src={reel.video_url} poster={reel.poster_url} controls autoPlay playsInline loop className="aspect-[9/16] w-full" />
+        </div>
+        <div className="mt-5 space-y-2">
+          <a href={reel.video_url} download className="kh-btn kh-btn-haldi kh-btn-lg w-full">
+            <Download size={20} /> फ़ोन में रखें · Save to phone
+          </a>
+          <Link href={`/studio/kit/${id}#share`} className="kh-btn kh-btn-neel w-full" onClick={() => toast("Reel added to your posts")}>
+            <Check size={18} /> पोस्ट में लगाएँ · Use in my posts
+          </Link>
+          <button className="kh-btn kh-btn-ghost w-full" onClick={() => { setReel(null); setClips({}); plan(template); }}>
+            <Clapperboard size={18} /> दूसरी रील · Make another
+          </button>
+        </div>
+      </Shell>
+    );
+
+  /* ---------- Rendering ---------- */
+  if (reel?.status === "rendering")
+    return (
+      <Shell back={`/studio/kit/${id}`} title="रील बन रही है…" subtitle="About half a minute">
+        <div className="kh-rise relative mx-auto my-4 grid h-40 w-24 place-items-center overflow-hidden rounded-2xl bg-[var(--kajal)]">
+          <Film size={40} className="text-[var(--haldi)]" />
+          <span className="kh-shimmer absolute inset-0 opacity-20" />
+        </div>
+        {reel.job ? <StepList steps={reel.job.steps} /> : <Skeleton className="h-48" />}
+      </Shell>
+    );
+
+  /* ---------- Plan and film ---------- */
+  return (
+    <Shell back={`/studio/kit/${id}`} title="रील बनाइए · Make a reel" subtitle="Optional · your photo listing is already done">
+      {!templates.available && (
+        <div className="kh-rise kh-card mb-4 flex gap-3 bg-[#fff8e6] p-4 text-[0.95rem]">
+          <Info size={20} className="shrink-0 text-[#8a5a00]" />
+          Reel making is switched off on this server right now. You can still plan the shots.
+        </div>
+      )}
+      {reel?.status === "failed" && <ErrorNote message={reel.error || "The reel could not be made. Try other clips."} />}
+
+      <p className="mb-2 mt-1 font-semibold">कैसी रील? · Choose a story</p>
+      <div className="mb-5 grid grid-cols-3 gap-2">
+        {Object.entries(templates.templates).map(([key, t], i) => (
+          <button
+            key={key}
+            onClick={() => plan(key)}
+            aria-pressed={template === key}
+            className={`kh-pop rounded-2xl border-2 p-3 text-left transition ${
+              template === key ? "border-[var(--neel)] bg-[var(--neel)] text-white" : "border-[var(--line)] bg-[var(--card)]"
+            }`}
+            style={vars({ "--i": i })}
+          >
+            <span className="display block text-[1.05rem] font-bold leading-tight">{t.title_hi}</span>
+            <span className="block text-xs opacity-75">{t.title_en}</span>
+            <span className="mt-1 block text-xs opacity-75">{t.shots.length} shots</span>
+          </button>
+        ))}
+      </div>
+
+      <p className="mb-2 font-semibold">ये शॉट लीजिए · Film these shots</p>
+      <ol className="space-y-3">
+        {shots.map((s, i) => {
+          const f = clips[s.key];
+          return (
+            <li key={`${template}-${s.key}`} className="kh-rise kh-card overflow-hidden" style={vars({ "--i": i })}>
+              <div className="flex gap-3 p-3">
+                <span className="display grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--haldi-soft)] text-lg font-extrabold text-[#5c3a00]">
+                  {i + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold leading-tight">{s.prompt_hi}</p>
+                  <p className="text-sm text-[var(--muted)]">{s.prompt_en} · ~{Math.round(s.seconds)}s</p>
+                  {s.caption && <p className="mt-1 text-sm italic text-[var(--neel)]">“{s.caption}”</p>}
+                </div>
+              </div>
+              {f ? (
+                <ClipPreview file={f} onRemove={() => setClips((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== s.key)))} />
+              ) : (
+                <div className="grid grid-cols-2 border-t border-[var(--line)]">
+                  <label className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 font-semibold text-[var(--neel)] hover:bg-[var(--khadi)]">
+                    <Video size={18} /> वीडियो
+                    <input
+                      type="file"
+                      accept="video/*"
+                      capture="environment"
+                      className="sr-only"
+                      onChange={(e) => e.target.files?.[0] && setClips({ ...clips, [s.key]: e.target.files[0] })}
+                    />
+                  </label>
+                  <label className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 border-l border-[var(--line)] text-sm text-[var(--muted)] hover:bg-[var(--khadi)]">
+                    <ImageIcon size={16} /> or a photo
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(e) => e.target.files?.[0] && setClips({ ...clips, [s.key]: e.target.files[0] })}
+                    />
+                  </label>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+
+      <p className="mb-2 mt-5 font-semibold">आवाज़ · Sound</p>
+      <div className="space-y-2">
+        {AUDIO.map((a) => (
+          <button
+            key={a.id}
+            onClick={() => setAudio(a.id)}
+            aria-pressed={audio === a.id}
+            className={`flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-2.5 text-left transition ${
+              audio === a.id ? "border-[var(--neel)] bg-[#eef0f8]" : "border-[var(--line)]"
+            }`}
+          >
+            <a.icon size={20} className="text-[var(--neel)]" />
+            <span className="flex-1 leading-tight">
+              <span className="block font-semibold">{a.hi}</span>
+              <span className="text-sm text-[var(--muted)]">{a.en}</span>
+            </span>
+            {audio === a.id && <Check size={18} className="kh-pop text-[var(--neel)]" />}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-5 rounded-2xl bg-[var(--khadi)] p-3 text-sm text-[var(--muted)]">
+        <b className="text-[var(--kajal)]">{videoCount} / 2</b> video clips. A reel needs at least two real clips; photos can fill the
+        other shots. It ends with your name, price and passport QR.
+      </div>
+      {error && <div className="mt-3"><ErrorNote message={error} /></div>}
+      <button className="kh-btn kh-btn-haldi kh-btn-lg mt-4 w-full" disabled={!ready || busy || !templates.available} onClick={render}>
+        {busy ? <Loader2 className="kh-spin" /> : <Clapperboard />} रील बनाओ · Make the reel
+      </button>
+    </Shell>
+  );
+}
+
+function ClipPreview({ file, onRemove }: { file: File; onRemove: () => void }) {
+  const url = useMemo(() => URL.createObjectURL(file), [file]);
+  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  const isVideo = file.type.startsWith("video/");
+  return (
+    <div className="kh-pop relative flex items-center gap-3 border-t border-[var(--line)] bg-[#f1f5ea] p-2.5">
+      {url &&
+        (isVideo ? (
+          <video src={url} muted playsInline className="h-16 w-12 rounded-lg bg-black object-cover" />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt="" className="h-16 w-12 rounded-lg object-cover" />
+        ))}
+      <span className="flex-1 text-sm font-semibold text-[var(--mehndi)]">
+        <Check size={14} className="inline" /> {isVideo ? "Clip added" : "Photo added (slow zoom)"}
+      </span>
+      <button aria-label="Remove" className="grid h-10 w-10 place-items-center rounded-full hover:bg-white" onClick={onRemove}>
+        <X size={18} />
+      </button>
+    </div>
+  );
+}

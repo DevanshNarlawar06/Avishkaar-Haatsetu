@@ -33,12 +33,14 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 | Work | Who | Branch | Status |
 | --- | --- | --- | --- |
-| Phase 0: jobs, events + tracked links, audit log, helper role | Sarthak (with Claude) | `feat/haath-katha-backend` | in progress |
-| Phase 1: voice profile, marketing kits, reel renderer, posts + approval | Sarthak (with Claude) | `feat/haath-katha-backend` | in progress |
-| Public API: maker page, passport scan, enquiries, follows | Sarthak (with Claude) | `feat/haath-katha-backend` | in progress |
-| Web: public maker page `/m/[slug]`, passport page `/p/[code]` | Sarthak (with Claude) | `feat/haath-katha-backend` | in progress |
-| Web: artisan studio (speak, photos, review, approve, share) | Sarthak (with Claude) | `feat/haath-katha-backend` | in progress |
-| Android app: switch to kits + posts endpoints (built to `docs/backend-strategy.md` §5, stand-in until the API lands) | Devansh (with Claude) | `app/kits-flow` | in review (draft PR; needs the real endpoints to test) |
+| Phase 0: jobs, events + tracked links, audit log, helper role | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
+| Phase 1: voice profile, marketing kits (photo-first), posts + approval | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
+| Reel engine (separate, optional): guided clips, render, passport QR end card | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
+| Public API: maker page, passport scan, enquiries, follows | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
+| Web: public maker page `/m/[slug]`, passport page `/p/[id]` | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
+| Web: artisan studio `/studio` (sign in, home, speak, photos, review, price, approve, share, reel, enquiries, profile) | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
+| Rename HaatSetu → Haath-Katha in the web (landing, console, `brand.ts`) | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
+| Android app: Haath-Katha rename + kits/posts endpoints | Devansh (with Claude) | `app/kits-flow` | in review (draft PR #1) |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
 
@@ -46,11 +48,21 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
-- 2026-12-09 · Sarthak · New: `/jobs`, `/r/{code}`, `/profile`, `/home`, `/kits`, `/posts`, `/enquiries`, `/orders`, `/helpers`, `/public/*`. Nothing existing changed or removed; old app keeps working. New role `helper`.
+- 2026-12-09 · Sarthak · New setting `DEMO_AI` (only honoured when `ENVIRONMENT=local`): AI steps return content labelled "[Sample]" so the web can be tried without a Gemini key. New `api/scripts/dev_local.py` runs the API on SQLite with generated passport keys. No API shape changes.
+
+- 2026-12-09 · Sarthak · New: `/jobs`, `/r/{code}`, `/profile`, `/profile/voice`, `/home`, `/kits`, `/reels`, `/posts`, `/enquiries`, `/orders`, `/helpers`, `/public/*`, `/passports/{id}/qr.svg`. New role `helper`. Nothing removed; the old app keeps working.
+- 2026-12-09 · Sarthak · Changed (additive): `POST /passports/{id}/issue` response gains `url` (the link the QR should encode). New passports are payload v2 with `title`, `mat`, `maker`, `vill`, `dist`, `gi`; verification is unchanged for v1 and v2.
+- 2026-12-09 · Sarthak · Migration `a1c0_haath_katha` (adds tables and nullable profile columns only). Not yet run against Supabase.
 
 ## Handoff notes
 
 Newest first.
+
+### 2026-12-13 · Devansh (Claude) · `app/kits-flow`
+- Merged `feat/haath-katha-backend` into `app/kits-flow` and matched the app to the real shapes: `POST /kits` → `{kit, job, reused}`, step `upload`, listing and price band from `kit.product`, channel `whatsapp_chat` (was `whatsapp_catalog`), price set with `PATCH /kits/{id}`, then `POST /posts {kit_id, channels, approve:false}`, and sharing uses the post's `share_payload`.
+- Tested against `dev_local.py`: kit, job polling, posts, approve, confirm-shared and `/home` all work.
+- **Bug for Sarthak:** `POST /posts/{id}/approve` returns 500 for every share channel (WhatsApp, Instagram, Facebook). `publisher_for()` hands `ShareIntentPublisher` a plain string, so `self.channel.value` fails at `posts.py:187`. Fix: `ShareIntentPublisher(Channel(channel))` at line 206. Not changed here, since it's your file.
+- Not checked: the server refusing a below-floor approve (the test kit had no floor because the demo AI skipped pricing). The `/kits` endpoints are still not deployed on Render, so the APK uses the stand-in until they are.
 
 ### 2026-12-09 · Devansh (Claude) · `app/kits-flow`
 - **Done:** the Android app now runs the Haath-Katha flow: Speak → Photos (up to 3) → Making (job steps) → Kit (reel preview, story EN/HI, captions per channel, editable listing) → Price → Post. Posting asks "Post this to N places at ₹X?" and nothing goes out until she taps Yes. The maker page goes live on approval; WhatsApp Status, WhatsApp catalogue, Instagram and Facebook open that app's share sheet (new `shareTo` bridge), then the app calls `confirm-shared`. App renamed to Haath-Katha 2.0 (package name unchanged).
@@ -58,7 +70,14 @@ Newest first.
 - **Shapes the app expects (Sarthak, please check):** kit `id`, `product_id`, `listing`, `story_en/hi/local`, `captions` (object keyed by channel or a list of `{channel, text, hashtags}`), `reel_url`, `reel_spec {shots, voice_over, end_card}`, `studio_images` (or `post_image_url`), `price {floor, p10, p50, p90, breakdown}`, `passport {qr_content, id}`. Job `status` done/succeeded/failed with `steps [{key, state}]`, keys `listen, studio, story, price, reel, passport`. Post `{id, channel, state, short_url}`. Channel keys: `page, whatsapp_status, whatsapp_catalog, instagram, facebook`. Anything different is a one-line change in `normalize()`.
 - **Half-done:** `GET /home` is wired in `api.js` but Home still uses local data; the floor is checked on the phone before approve, and the server must re-check it.
 - **Next:** test against the real endpoints once they're deployed, switch Home to `/home`, share the reel MP4 file itself (needs a FileProvider), then the supervisor agent.
-
+### 2026-12-09 (later) · Sarthak (Claude)
+- Web for Haath-Katha is in `web/src/app/(katha)/` with its own Chhaap styles (`katha.css`, Baloo 2 + Hind). The console and landing page are untouched.
+  - `/studio`: artisan web app. `/m/[slug]`: public maker page. `/p/[id]`: passport page that checks the Ed25519 signature in the browser from the QR link's `#fragment`.
+  - API client: `web/src/lib/katha/api.ts`. Types mirror `api/app/schemas/marketing.py`; change both together.
+- Run it locally: `api/.venv/Scripts/python api/scripts/dev_local.py` and `npm --prefix web run dev`, with `web/.env.local` = `NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1`. Sign in with any number and code 123456.
+- Set `NEXT_PUBLIC_PASSPORT_PUBLIC_KEY` on the web deploy to pin the passport key; without it the page falls back to the key the API serves and says so.
+- Checked in a browser: sign in, home counts, kit review, price, share and confirm, reel render and playback, enquiry reply draft, maker page, passport page (valid and tampered). Not checked: real Gemini output, mic recording on a phone, Supabase storage.
+- Devansh: the Android app can move to the same endpoints (`/kits`, `/posts`, `/home`). The web studio shows the flow to copy.
 ### 2026-12-09 · Sarthak (Claude)
 - Started `feat/haath-katha-backend` from `redesign/deck-theme` (which contains all of `main`).
 - Added this file, the backend strategy, the market research and the kickoff prompt.

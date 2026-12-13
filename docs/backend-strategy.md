@@ -64,12 +64,13 @@ Kit generation (LLM + image studio + reel render) takes 20–90 s, which is too 
 - **Phase 2:** move to a separate worker process that claims jobs with `SELECT … FOR UPDATE SKIP LOCKED` from the same table, so there is no Redis to run. Put the code in `app/workers/`.
 - Jobs are idempotent on the kit's `client_id`. Re-running a step overwrites, never duplicates.
 
-### 3.3 Reel rendering
-Render the reel on the server with `ffmpeg`, added to the Dockerfile:
+### 3.3 Reels: a separate, optional engine (revised)
+A slideshow of three photos does not read as a reel, so kits are now **photo-first**: a kit (listing, story, captions, price, passport) is complete without any video. The reel engine lives on its own in `api/app/services/reels/` with its own endpoints (`/reels`) and its own job.
 
-- Ken Burns pans across the three studio images, her voice note as audio, burnt-in captions (Noto Sans Devanagari), and an end card with name, village, price and the block-print pattern.
-- Output: 720×1280 H.264, ≤20 s, ≤4 MB, stored in Supabase Storage at `reels/{kit_id}.mp4`.
-- Render free tier has 0.1 CPU, so one reel takes roughly 30–60 s. That is acceptable for a demo; a paid instance or the Phase 2 worker is needed at scale. Keep a fallback of a 3-image slideshow GIF if `ffmpeg` fails.
+- **Guided capture.** She picks a template (*making of*, *before and after*, *meet the maker*). The app shows a shot list, one card per clip, in her language ("film your hands at the loom for 5 seconds"). Captions are already written from her story.
+- **Clips, not stills.** 2 to 5 clips of 2 to 30 seconds. A photo may fill one gap with a slow zoom, but at least two shots must be real video, otherwise the API refuses rather than faking motion.
+- **Render.** For each clip: skip the shaky start, crop to 9:16, warm the colour, fade in the caption. Short cross-fades between shots. Sound: her voice note, the craft's own sound, or both mixed. The end card carries her name, village, price and the **passport QR**, so a screenshot of the reel still leads back to her.
+- **Output.** 720x1280 H.264, 10 to 20 seconds, under 4 MB, plus a poster frame. About 7 seconds to render a 13 second reel on a laptop; slower on Render's free CPU, which is fine for a background job.
 
 ### 3.4 Approval gate is a state machine, not a flag
 Every outward action is a `post` row:

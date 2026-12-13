@@ -3,6 +3,7 @@ import { Menu } from "lucide-react";
 
 import { Wordmark } from "@/components/shell/wordmark";
 import { LOCALES, type LandingCopy, type Locale } from "@/content/landing";
+import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
 /**
@@ -39,7 +40,7 @@ export function LandingHeader({ t, locale }: { t: LandingCopy; locale: Locale })
   return (
     <header className="bg-indigo text-cream">
       <div className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-4 sm:px-6">
-        <Link href={locale === "en" ? "/" : `/?lang=${locale}`} aria-label="HaatSetu home" className="rounded-lg">
+        <Link href={locale === "en" ? "/" : `/?lang=${locale}`} aria-label={`${BRAND.name} home`} className="rounded-lg">
           <Wordmark onDark />
         </Link>
 

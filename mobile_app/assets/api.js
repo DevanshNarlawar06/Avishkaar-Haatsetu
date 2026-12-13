@@ -87,11 +87,12 @@ window.Api = (function () {
       for (let i = 0; i < photos.length; i++) f.append("photos", await dataUrlToBlob(photos[i]), "photo" + (i + 1) + ".jpg");
       f.append("client_id", clientId);
       if (language) f.append("language", language);
-      return call("/kits", { method: "POST", form: f, timeout: 120000 });   // -> {kit_id, job_id}
+      return call("/kits", { method: "POST", form: f, timeout: 120000 });   // -> {kit, job, reused}
     },
     getJob: (id) => call("/jobs/" + id, { timeout: 30000 }),               // -> {status, steps:[{key,state}], result_ref, error}
     getKit: (id) => call("/kits/" + id),
-    createPosts: (body) => call("/posts", { method: "POST", json: body }), // {kit_id, channels[], scheduled_for, price}
+    updateKit: (id, body) => call("/kits/" + id, { method: "PATCH", json: body }),
+    createPosts: (body) => call("/posts", { method: "POST", json: body }), // {kit_id, channels[], approve}
     approvePost: (id) => call("/posts/" + id + "/approve", { method: "POST" }),
     rejectPost: (id) => call("/posts/" + id + "/reject", { method: "POST" }),
     confirmShared: (id) => call("/posts/" + id + "/confirm-shared", { method: "POST" }),
