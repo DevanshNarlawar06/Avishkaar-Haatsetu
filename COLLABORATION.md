@@ -40,7 +40,11 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Web: public maker page `/m/[slug]`, passport page `/p/[id]` | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
 | Web: artisan studio `/studio` (sign in, home, speak, photos, review, price, approve, share, reel, enquiries, profile) | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
 | Rename HaatSetu → Haath-Katha in the web (landing, console, `brand.ts`) | Sarthak (with Claude) | `feat/haath-katha-backend` | done, needs review |
-| Rename HaatSetu → Haath-Katha in the Android app | _open (Devansh)_ | | |
+| Web rebrand back to **HaatSetu**: new logo, Mitti design system, minimal studio, passport-first landing (see `BRAND.md`) | Sarthak (with Claude) | `web/haatsetu-rebrand` | pushed, needs review |
+| Web deploy on Vercel (`haathsetu.vercel.app`): app at `/`, landing at `/landing`, hidden `/status` page | Sarthak (with Claude) | `web/haatsetu-rebrand` | live, needs review |
+| Web restyle after the launch film: Geist + Instrument Serif type, film wordmark, new landing with the demo film | Sarthak (with Claude) | `web/haatsetu-rebrand` | live, needs review |
+| One-click local backend (`Start-Backend.cmd`) | Sarthak (with Claude) | `web/haatsetu-rebrand` | done |
+| Android app: adopt Mitti tokens + new `logo.svg` (see `DESIGN.md`) | _open (Devansh)_ | | |
 | Android app: switch to kits + posts endpoints | _open_ | | |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
@@ -48,6 +52,11 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 ## API changes
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
+
+- 2026-12-14 · Sarthak · `GET /health` gains two optional fields, `ai_mode` (`live`, `demo (...)` or `no key`) and `ffmpeg` (`found` or `missing`). Additive; old clients are unaffected. Only `dev_local.py` (not production) now answers Chrome's private-network preflight, so the deployed site can reach a backend on `localhost`.
+- 2026-12-12 · Sarthak · **Breaking for anything calling `/ministry/*` without a token:** every `/ministry` route now needs an officer's bearer token (401 without one, 403 for other roles). The web console sends it. The Android app does not call these routes.
+- 2026-12-12 · Sarthak · `POST /auth/firebase` now refuses `role: "officer"` or `"helper"` (422): self sign-up is artisan or buyer only. `POST /auth/otp/verify` takes an optional `require_role`; when set, the sign-in is refused with 403 and no account is created unless the number already has that role. Old clients are unaffected.
+- 2026-12-12 · Sarthak · Passport QR colours (PNG and SVG) changed to ink `#2A1611` on white to match the new brand. Only the colours changed; the URL, size and response format are the same. Nothing breaks.
 
 - 2026-12-09 · Sarthak · New setting `DEMO_AI` (only honoured when `ENVIRONMENT=local`): AI steps return content labelled "[Sample]" so the web can be tried without a Gemini key. New `api/scripts/dev_local.py` runs the API on SQLite with generated passport keys. No API shape changes.
 
@@ -58,6 +67,80 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 ## Handoff notes
 
 Newest first.
+
+### 2026-12-14 · Sarthak (Claude) · `web/haatsetu-rebrand`
+Everything on this branch is now committed and pushed. It includes the 2026-12-12 rebrand work below, which was uncommitted until today.
+
+**The web app is live at https://haathsetu.vercel.app**
+- `/` is the artisan app: sign-in, then the studio. It's a rewrite in `web/next.config.ts`, so `/studio/...` links still work.
+- `/landing` is the marketing page. Home links on the maker page, the passport page and the console go there, so buyers never land on the artisan sign-in.
+- `/console` is the programme console, `/m/[slug]` the maker page and `/p/[id]` the passport page, all as before.
+- It's deployed from `web/` with the Vercel CLI (`npx vercel deploy --prod --yes`). It isn't connected to git yet, so a push does not redeploy. `web/vercel.json` pins the Next.js framework.
+
+**The backend runs on Sarthak's PC, not a server**
+- Double-click `Start-Backend.cmd` in the repo root. It sets up the Python venv on first run, starts `api/scripts/dev_local.py` on `localhost:8000` and opens the status page.
+- The deployed site calls `http://localhost:8000/api/v1` from the browser, so testing only works on the PC that runs the backend. Chrome may ask once to allow local network access.
+- To point a browser at another backend (Render, a tunnel), open `/status?api=<url>`; `/status?api=reset` goes back. The address is read in `web/src/lib/api-base.ts` and kept in localStorage.
+- Phones can't reach it until there's a tunnel or the API is on Render.
+
+**Status check**
+- `/status` is hidden: nothing links to it and it's marked noindex. It checks the frontend, backend, database, AI mode, price model, ffmpeg, catalogue, reel templates, the auth guard and the API docs, and refreshes every 15 s.
+- `/api/status` is the frontend's own JSON check.
+
+**New look, matched to the launch film and pixel8paper.vercel.app**
+- **Fonts:** Geist for all Latin text (large, light, tight tracking on headings), Instrument Serif italic for accent words, Mukta for Devanagari (Geist has none) and Geist Mono for code.
+  - These are set in `web/src/app/layout.tsx`. `globals.css` and `katha.css` only read the variables, so the console and studio changed too.
+- **Logo:** the film's "haatsetu" wordmark, stored as SVG outlines (`web/src/components/brand-wordmark*.ts(x)`, `public/wordmark.svg`) and used in both wordmark components.
+  - The source font is Samarkan, usually free for personal use only. Check its license before any commercial use.
+- **Landing** (`web/src/app/(katha)/landing/`), top to bottom:
+  - floating pill nav and a big headline with floating craft cards
+  - the demo film (`public/media/haatsetu-film.mp4`, 4.3 MB, with a "Watch with sound" button)
+  - three steps
+  - an orange "reel" section with a phone mock
+  - an indigo Craft Passport section
+  - the promises, and a closing section with the wordmark
+- English and Hindi copy for it are in `web/src/content/home.ts`.
+- Craft photos are Wikimedia Commons images from the film's assets. Credits are in `web/src/content/crafts.ts` and listed in the landing footer; keep them if you reuse the photos.
+
+**Checked**
+- `npm run build` passes.
+- In the browser, at desktop and phone widths: the landing in English, `/` (studio sign-in), the console sign-in and `/status` against a running backend.
+- Every live route returns 200, and the film plays on the live site.
+
+**Not checked**
+- The live site reaching `localhost` from a real Chrome. The in-app browser blocks it, so it was checked from a local copy of the frontend instead.
+
+**Devansh**
+- Your `app/kits-flow` notes are read. The `POST /posts/{id}/approve` 500 (`ShareIntentPublisher` getting a plain string, `posts.py:206`) is **not fixed yet**. It's next on my side.
+- To try the app against the web flow: run `Start-Backend.cmd` (or `dev_local.py`) and open https://haathsetu.vercel.app on the same PC. Sign in with any number and code 123456.
+
+Earlier the same day:
+- `api/scripts/dev_local.py` now finds the Gemini key in `api/.env` too, not just the environment. Before, a key in `.env` still left `DEMO_AI` on. No API changes.
+
+### 2026-12-12 · Sarthak (Claude)
+- Branch `web/haatsetu-rebrand` (cut from `feat/haath-katha-backend`). Nothing is committed yet.
+- The name is **HaatSetu** again, with a new arch-and-dot mark and the "Mitti" palette (clay, kattha, haldi).
+  - Brand rules: `BRAND.md`. Design system: `DESIGN.md`. Name and colours live in `web/src/lib/brand.ts`.
+- Studio cut down to three tabs (Home, Questions, Me) with one main action per screen.
+  - The new-piece flow is: speak, photos, hours and material, then making.
+  - The piece screen has one "Share it" button. The passport card sits there too.
+- New landing page at `/` built around the Craft Passport; the old one is removed. Branded 404 and error pages, and a PWA manifest.
+- Removed `public/img/bag-*.webp`, because they show a commercial brand's logo, and the deck illustration.
+- Checked in the browser on phone and desktop sizes:
+  - Sign-in, new-piece flow, piece screen, sharing (create, then "I sent it"), question reply, and profile save.
+  - Maker page, passport page, landing page in English and Hindi, 404, reel, and the console.
+  - `npm run lint` and `npm run build` pass.
+- The Android app still uses the old theme (see the board).
+- The console (`/console`) now needs an officer sign-in (phone + OTP). Officers are never created by signing up; make one with `api/scripts/create_officer.py --phone +91XXXXXXXXXX --name "..."`. Locally, `dev_local.py` seeds `+919999900000` (code 123456).
+- Brought the Android app's features into the web studio, using the kit API, with no API changes:
+  - "Listen" read-aloud on every studio screen (sign-in, home, each new-piece step, piece, questions, profile).
+  - On the piece screen:
+    - a before/after slider comparing her photo with the studio photo
+    - a "What we heard" sheet with her transcript and recording, where she can edit the name (Hindi and English) and the story
+    - the fair-price working (materials + hours × wage + 12%), with −/+ hours
+    - a Share button for the passport
+    - a "ready" banner after a new piece is made
+  - Not ported: the Android app's offline demo mode, its server-address setting, and its ONDC/B2B switches. The kit API has no ONDC or B2B channel yet.
 
 ### 2026-12-09 (later) · Sarthak (Claude)
 - Web for Haath-Katha is in `web/src/app/(katha)/` with its own Chhaap styles (`katha.css`, Baloo 2 + Hind). The console and landing page are untouched.
