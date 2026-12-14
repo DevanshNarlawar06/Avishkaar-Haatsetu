@@ -21,6 +21,7 @@ type Health = {
   price_model: string;
   ai_mode?: string;
   ffmpeg?: string;
+  voice?: string;
 };
 
 async function timed(url: string, init?: RequestInit) {
@@ -58,7 +59,7 @@ async function runChecks(api: string): Promise<Check[]> {
   }
 
   if (!health) {
-    for (const name of ["Database", "AI (listings)", "Price model", "ffmpeg (reels)", "Catalogue", "Reel templates", "Auth guard"]) {
+    for (const name of ["Database", "AI (listings)", "Voice", "Price model", "ffmpeg (reels)", "Catalogue", "Reel templates", "Auth guard"]) {
       checks.push({ name, state: "down", detail: "skipped: backend not reachable" });
     }
     return checks;
@@ -73,6 +74,12 @@ async function runChecks(api: string): Promise<Check[]> {
     name: "AI (listings)",
     state: health.ai_mode === "live" ? "ok" : health.ai_mode ? "warn" : "warn",
     detail: `${health.listing_provider}: ${health.ai_mode ?? "unknown"}`,
+  });
+  checks.push({
+    name: "Voice",
+    // Gemini alone still works, so no Groq key is a warning, not an outage.
+    state: health.voice?.startsWith("groq") ? "ok" : "warn",
+    detail: health.voice ?? "unknown (older API)",
   });
   checks.push({
     name: "Price model",

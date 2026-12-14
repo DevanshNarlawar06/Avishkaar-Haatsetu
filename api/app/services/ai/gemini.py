@@ -66,6 +66,8 @@ class GeminiProvider(ListingProvider):
                 "google-genai is not installed. pip install '.[ai]'"
             ) from exc
 
+        from app.services.ai.kit import voice_part
+
         client = genai.Client(api_key=settings.listing_api_key)
         prompt = PROMPT
         if language_hint:
@@ -74,10 +76,7 @@ class GeminiProvider(ListingProvider):
         try:
             response = gemini_call.generate(
                 client,
-                contents=[
-                    types.Part.from_bytes(data=audio, mime_type=mime_type),
-                    prompt,
-                ],
+                contents=[voice_part(types, audio, mime_type, language_hint), prompt],
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=GeneratedListing,

@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.core.config import settings
 from app.core.errors import ProviderUnavailableError
 from app.core.logging import get_logger
-from app.services.ai import gemini_call
+from app.services.ai import gemini_call, groq
 from app.services.ai.schema import GeneratedListing
 
 log = get_logger(__name__)
@@ -122,6 +122,20 @@ def _client():
     return genai.Client(api_key=settings.listing_api_key), types
 
 
+def voice_part(types, audio: bytes, audio_mime: str, language_hint: str | None = None):
+    """Her voice note for a Gemini prompt: Groq's transcript when Groq can hear
+    the language, else the audio itself. Gemini then spends its allowance on
+    writing, not listening, and a Groq outage only costs us that saving."""
+    if groq.hears(language_hint):
+        try:
+            heard = groq.transcribe(audio, audio_mime, language_hint)
+            if heard:
+                return f"Her voice note, word for word (transcribed): {heard}"
+        except ProviderUnavailableError as exc:
+            log.warning("groq_fell_back_to_gemini", error=str(exc)[:200])
+    return types.Part.from_bytes(data=audio, mime_type=audio_mime)
+
+
 def generate_kit_content(
     audio: bytes,
     audio_mime: str,
@@ -152,7 +166,7 @@ def generate_kit_content(
     if instruction:
         prompt += f"\nShe asked for this change: {instruction}"
 
-    parts = [types.Part.from_bytes(data=audio, mime_type=audio_mime)]
+    parts = [voice_part(types, audio, audio_mime, language_hint)]
     parts += [types.Part.from_bytes(data=data, mime_type=mime) for data, mime in images[:3]]
     parts.append(prompt)
 
@@ -194,6 +208,15 @@ has done it, and the languages she speaks (ISO codes like hi, mr, bn). Leave a
 field empty if she did not say it. Put what you heard in transcript."""
 
 
+PROFILE_JSON = (
+    "An Indian artisan introduced herself; you get the transcript. Reply with JSON only: "
+    '{"name": "", "village": "", "district": "", "craft": "", "years_experience": null, '
+    '"languages": []}. Use only what she said; leave a field empty or null if she did not '
+    "say it. Write names and places in Latin letters as they sound. languages are ISO "
+    "codes such as hi, mr, bn, ta. years_experience is a whole number."
+)
+
+
 def extract_profile(audio: bytes, audio_mime: str) -> VoiceProfile:
     if settings.demo_ai:
         return VoiceProfile(
@@ -204,6 +227,16 @@ def extract_profile(audio: bytes, audio_mime: str) -> VoiceProfile:
             languages=["hi"],
             transcript="[demo mode]",
         )
+    if groq.hears(None):
+        try:
+            heard = groq.transcribe(audio, audio_mime)
+            if heard:
+                fields = groq.json_answer(PROFILE_JSON, heard)
+                fields.pop("transcript", None)
+                return VoiceProfile.model_validate({**fields, "transcript": heard})
+        except (ProviderUnavailableError, ValueError) as exc:
+            log.warning("groq_profile_fell_back_to_gemini", error=str(exc)[:200])
+
     _, types = _client()
     from google import genai
 
@@ -310,6 +343,13 @@ class Heard(BaseModel):
 
 def transcribe(audio: bytes, audio_mime: str) -> str:
     """Short spoken instruction to text, for "change it" requests."""
+    if groq.hears(None):
+        try:
+            heard = groq.transcribe(audio, audio_mime)
+            if heard:
+                return heard  # any language: the kit prompt reads it as is
+        except ProviderUnavailableError as exc:
+            log.warning("groq_fell_back_to_gemini", error=str(exc)[:200])
     client, types = _client()
     try:
         response = gemini_call.generate(
