@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 /* Record her voice and hand the API a 16 kHz mono WAV.
 
    Browsers record WebM/Opus, which Gemini does not take, so the recording is
@@ -93,4 +95,13 @@ export async function toWav(blob: Blob, rate = 16000): Promise<Blob> {
     out.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
   }
   return new Blob([out], { type: "audio/wav" });
+}
+
+/** Release the microphone if the screen goes away mid-recording. */
+export function useReleaseMic(rec: Recorder | null) {
+  const current = useRef(rec);
+  useEffect(() => {
+    current.current = rec;
+  }, [rec]);
+  useEffect(() => () => current.current?.cancel(), []);
 }

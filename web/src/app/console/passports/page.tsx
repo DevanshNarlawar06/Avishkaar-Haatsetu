@@ -27,7 +27,7 @@ export default function PassportsPage() {
             <CardContent>
               <ol className="grid gap-4 md:grid-cols-3">
                 {steps.map((s, i) => (
-                  <li key={s.title} className="rounded-xl border-2 border-ink/15 bg-paper p-4">
+                  <li key={s.title} className="rounded-xl border border-border bg-paper p-4">
                     <s.icon className="size-6 text-brick" aria-hidden />
                     <h3 className="mt-2 text-base font-bold">
                       {i + 1}. {s.title}

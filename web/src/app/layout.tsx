@@ -1,63 +1,83 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Lexend, Mukta, Noto_Sans } from "next/font/google";
+import { Geist, Geist_Mono, Instrument_Serif, Mukta, Noto_Serif_Devanagari } from "next/font/google";
 import "./globals.css";
 
-import { BRAND } from "@/lib/brand";
+import { BRAND, COLORS } from "@/lib/brand";
 
-/* Lexend for headings: it was designed to improve reading fluency, which
-   matters for first-time and low-literacy readers. Noto Sans for body text,
-   because the Noto family covers every Indian script we will add next.
-   Mukta carries Devanagari at a matching weight. */
-const display = Lexend({
+/* HaatSetu type, matched to the launch film:
+   - Geist for everything Latin: a clean, neutral sans, set large and light
+     with tight tracking for display lines.
+   - Instrument Serif italic for the odd accent word inside a headline.
+   - Mukta carries Devanagari (Geist has none), so Hindi falls through to it.
+   - Noto Serif Devanagari stays for the few serif Hindi display lines. */
+const display = Geist({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
   display: "swap",
 });
 
-const body = Noto_Sans({
+const body = Geist({
   variable: "--font-body",
   subsets: ["latin"],
+  display: "swap",
+});
+
+const accent = Instrument_Serif({
+  variable: "--font-accent",
+  subsets: ["latin"],
+  weight: "400",
+  style: ["italic", "normal"],
+  display: "swap",
+});
+
+const devaSans = Mukta({
+  variable: "--font-deva-sans",
+  subsets: ["devanagari"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
-const deva = Mukta({
-  variable: "--font-deva",
+const serifDeva = Noto_Serif_Devanagari({
+  variable: "--font-serif-deva",
   subsets: ["devanagari"],
-  weight: ["400", "600", "700"],
+  weight: ["500", "600", "700"],
   display: "swap",
 });
 
-const code = JetBrains_Mono({
+const code = Geist_Mono({
   variable: "--font-code",
   subsets: ["latin"],
-  weight: ["400", "500"],
   display: "swap",
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   title: {
     default: `${BRAND.name} · ${BRAND.headline}`,
     template: `%s · ${BRAND.name}`,
   },
   description: BRAND.description,
-  icons: { icon: "/logo.svg" },
+  applicationName: BRAND.name,
+  icons: { icon: "/logo.svg", apple: "/logo.svg" },
+  openGraph: {
+    siteName: BRAND.name,
+    title: `${BRAND.name} · ${BRAND.headline}`,
+    description: BRAND.description,
+    type: "website",
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1E2A78",
+  themeColor: COLORS.paper,
+  width: "device-width",
+  initialScale: 1,
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${display.variable} ${body.variable} ${deva.variable} ${code.variable} h-full antialiased`}
+      className={`${display.variable} ${body.variable} ${accent.variable} ${devaSans.variable} ${serifDeva.variable} ${code.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">{children}</body>
     </html>

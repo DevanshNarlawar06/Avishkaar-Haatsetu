@@ -35,7 +35,7 @@ export function KpiCard({ kpi }: { kpi: Kpi }) {
       <CardContent>
         <div className="flex items-start justify-between gap-3">
           <p className="text-sm font-semibold text-muted-foreground">{kpi.label}</p>
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl border-2 border-ink bg-saffron text-ink">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-saffron text-ink">
             <KpiIcon className="size-5" aria-hidden />
           </span>
         </div>

@@ -9,10 +9,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-body), var(--font-deva), system-ui, sans-serif;
-  --font-heading: var(--font-display), var(--font-deva), system-ui, sans-serif;
+  --font-sans: var(--font-body), var(--font-deva-sans), system-ui, sans-serif;
+  --font-heading: var(--font-display), var(--font-deva-sans), system-ui, sans-serif;
   --font-mono: var(--font-code), ui-monospace, monospace;
-  --font-deva: var(--font-deva);
+  --font-deva: var(--font-deva-sans), var(--font-body), system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -64,25 +64,24 @@
 }
 
 /*
- * Haath-Katha (formerly HaatSetu) console and landing design tokens. Source of truth: /DESIGN.md.
- * The mobile app (mobile_app/assets/app.css) uses the same values.
- *
- * Palette comes from the pitch deck: indigo night sky, saffron marigold,
- * brick-red clay, cream paper. Every text/background pair used in the UI
- * meets WCAG 2.2 AA (4.5:1 for body text) — see DESIGN.md for the table.
+ * HaatSetu console and landing tokens. Source of truth: /BRAND.md.
+ * The "Mitti" palette: terracotta clay, kattha maroon, haldi mustard on warm
+ * paper. The console keeps its old token names (--hs-indigo and friends) so
+ * its components need no edits; the values now carry the HaatSetu brand.
+ * Every text/background pair used meets WCAG 2.2 AA (see BRAND.md).
  */
 :root {
-  --hs-indigo: #1E2A78;
-  --hs-ink: #15163F;
-  --hs-saffron: #F4A81E;
-  --hs-brick: #B9362C;
-  --hs-teal: #2F7A6B;
-  --hs-cream: #FFFAF0;
-  --hs-paper: #FAF3E1;
-  --hs-peach: #F6D5C4;
-  --hs-lavender: #DCE0FF;
+  --hs-indigo: #5A1E14;   /* kattha: deep surfaces (sidebar, primary) */
+  --hs-ink: #2A1611;      /* text */
+  --hs-saffron: #E9A23B;  /* haldi: accent */
+  --hs-brick: #C2491A;    /* clay: eyebrows, alerts */
+  --hs-teal: #3F6B45;     /* sage: success */
+  --hs-cream: #FFFFFF;    /* card surface */
+  --hs-paper: #FBF7F2;    /* page */
+  --hs-peach: #FBE3D6;    /* blush section */
+  --hs-lavender: #F5EDE4; /* sand: neutral chips */
 
-  --radius: 0.875rem;
+  --radius: 1rem;
 
   --background: var(--hs-paper);
   --foreground: var(--hs-ink);
@@ -92,42 +91,42 @@
   --popover: var(--hs-cream);
   --popover-foreground: var(--hs-ink);
 
-  --primary: var(--hs-indigo);
+  --primary: #C2491A;
   --primary-foreground: #FFFFFF;
 
-  --secondary: #F1E6CC;
+  --secondary: #F5EDE4;
   --secondary-foreground: var(--hs-ink);
 
-  --muted: #F1E6CC;
-  --muted-foreground: #4F5175;
+  --muted: #F5EDE4;
+  --muted-foreground: #6E5B53;
 
-  --accent: #FDE7BB;
-  --accent-foreground: #5C3A00;
+  --accent: #FBE3D6;
+  --accent-foreground: #8A3A12;
 
-  --destructive: var(--hs-brick);
+  --destructive: #B3261E;
 
-  --border: #DED1B2;
-  --input: #CDBF9E;
-  --ring: var(--hs-saffron);
+  --border: #EFE6DD;
+  --input: #E2D6CB;
+  --ring: #E9A23B;
 
-  /* Primary series, comparison, positive, negative, neutral remainder. */
-  --chart-1: #E0901A;
-  --chart-2: var(--hs-indigo);
-  --chart-3: var(--hs-teal);
-  --chart-4: var(--hs-brick);
-  --chart-5: #A39B85;
+  --chart-1: #C2491A;
+  --chart-2: #5A1E14;
+  --chart-3: #3F6B45;
+  --chart-4: #E9A23B;
+  --chart-5: #B9AAA0;
 
   --sidebar: var(--hs-indigo);
-  --sidebar-foreground: var(--hs-cream);
+  --sidebar-foreground: #FBF7F2;
   --sidebar-primary: var(--hs-saffron);
   --sidebar-primary-foreground: var(--hs-ink);
-  --sidebar-accent: rgba(244, 168, 30, 0.16);
+  --sidebar-accent: rgba(233, 162, 59, 0.16);
   --sidebar-accent-foreground: var(--hs-saffron);
-  --sidebar-border: rgba(255, 250, 240, 0.14);
+  --sidebar-border: rgba(251, 247, 242, 0.14);
   --sidebar-ring: var(--hs-saffron);
 
-  --shadow-block: 4px 4px 0 0 var(--hs-ink);
-  --shadow-block-sm: 3px 3px 0 0 var(--hs-ink);
+  /* Soft, warm elevation replaces the old hard offset shadow. */
+  --shadow-block: 0 1px 2px rgba(42, 22, 17, 0.05), 0 12px 32px -18px rgba(90, 30, 20, 0.35);
+  --shadow-block-sm: 0 1px 2px rgba(42, 22, 17, 0.05), 0 8px 20px -14px rgba(90, 30, 20, 0.3);
 }
 
 @layer base {
@@ -144,6 +143,16 @@
   }
   h1, h2, h3, h4 {
     font-family: var(--font-heading);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+  /* One italic serif word inside a sans headline, as in the launch film. */
+  .accent,
+  em.accent {
+    font-family: var(--font-accent), Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
     letter-spacing: -0.01em;
   }
   /* A focus ring you can see from across the room, on every interactive element. */
@@ -171,18 +180,19 @@
   .hs-card {
     background: var(--hs-cream);
     color: var(--hs-ink);
-    border: 2px solid var(--hs-ink);
-    border-radius: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 1.25rem;
     box-shadow: var(--shadow-block);
   }
   .hs-card-saffron {
-    box-shadow: 5px 5px 0 0 var(--hs-saffron);
+    box-shadow: var(--shadow-block);
+    border-color: transparent;
   }
   .hs-eyebrow {
-    font-family: var(--font-heading);
-    font-size: 0.8125rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
+    font-family: var(--font-body), var(--font-deva-sans), sans-serif;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
   }
   .hs-pill {

@@ -4,29 +4,33 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Camera,
   Check,
+  ChevronDown,
   ChevronRight,
   Clapperboard,
   Copy,
   Download,
   ExternalLink,
-  Camera,
   Globe,
   Loader2,
   MessageCircle,
+  PartyPopper,
   Pencil,
+  Quote,
   Send,
+  Share2,
   ShieldCheck,
   Store,
   Volume2,
   Wand2,
 } from "lucide-react";
 
-import { ErrorNote, Seal, Shell, Sheet, Skeleton, StepList, useToast, vars } from "@/components/katha/ui";
-import { api, type Channel, type Job, type Kit, passportQrUrl, type Post, rupees } from "@/lib/katha/api";
+import { Compare, ErrorNote, Listen, PassportCover, Shell, Sheet, Skeleton, StepList, useToast, vars } from "@/components/katha/ui";
+import { api, type Channel, type Job, type Kit, passportQrUrl, type Post, type Profile, rupees } from "@/lib/katha/api";
 
 const CHANNELS: { id: Channel; hi: string; en: string; icon: typeof Store; note: string }[] = [
-  { id: "page", hi: "मेरा पेज", en: "My Haath-Katha page", icon: Store, note: "Goes live right away" },
+  { id: "page", hi: "मेरा पेज", en: "My HaatSetu page", icon: Store, note: "Goes live right away" },
   { id: "whatsapp_status", hi: "व्हाट्सऐप स्टेटस", en: "WhatsApp Status", icon: MessageCircle, note: "You tap Share on your phone" },
   { id: "whatsapp_chat", hi: "पुराने ग्राहक", en: "Past buyers on WhatsApp", icon: Send, note: "Sent from your own number" },
   { id: "instagram", hi: "इंस्टाग्राम", en: "Instagram", icon: Camera, note: "Caption is copied for you" },
@@ -39,14 +43,29 @@ export default function KitPage() {
   const [kit, setKit] = useState<Kit | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [job, setJob] = useState<Job | null>(null);
+  const [me, setMe] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<null | "share" | "price" | "revise" | "words">(null);
+  // Arriving straight from the new-piece flow: say it is done, as the app does.
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (new URLSearchParams(window.location.search).get("new") === "1") {
+        setFresh(true);
+        window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   const load = useCallback(async () => {
+    setError(null);
     try {
       const k = await api.kit(id);
       setKit(k);
       if (k.status === "processing" && k.job_id) setJob(await api.job(k.job_id));
       setPosts(await api.posts(id));
+      api.profile().then(setMe).catch(() => {});
     } catch (e) {
       setError((e as Error).message);
     }
@@ -56,6 +75,13 @@ export default function KitPage() {
     return () => clearTimeout(t);
   }, [load]);
 
+  // Home links here with #share when a post waits for her yes.
+  useEffect(() => {
+    if (kit?.status === "ready" && window.location.hash === "#share") {
+      document.getElementById("share")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [kit?.status]);
+
   useEffect(() => {
     if (!job || job.status === "failed") return;
     if (job.status === "done") {
@@ -63,80 +89,293 @@ export default function KitPage() {
       const t = setTimeout(load, 300);
       return () => clearTimeout(t);
     }
-    const t = setTimeout(() => api.job(job.id).then(setJob), 1100);
+    const t = setTimeout(() => api.job(job.id).then(setJob).catch(() => {}), 1100);
     return () => clearTimeout(t);
   }, [job, kit?.status, load]);
 
-  if (error) return <Shell back="/studio" title="किट · Kit"><ErrorNote message={error} onRetry={load} /></Shell>;
+  const closeSheet = useCallback(() => setSheet(null), []);
+
+  if (error)
+    return (
+      <Shell back="/studio" title="आपकी चीज़">
+        <ErrorNote message={error} onRetry={load} />
+      </Shell>
+    );
   if (!kit)
     return (
-      <Shell back="/studio" title="किट · Kit">
-        <Skeleton className="mb-3 aspect-square w-full" />
-        <Skeleton className="mb-3 h-28" />
+      <Shell back="/studio">
+        <Skeleton className="mb-4 mt-2 aspect-square w-full" />
+        <Skeleton className="mb-3 h-10 w-2/3" />
         <Skeleton className="h-40" />
       </Shell>
     );
 
   if (kit.status === "processing")
     return (
-      <Shell back="/studio" title="बन रहा है…" subtitle="Your kit is being made">
-        {job ? <StepList steps={job.steps} /> : <Skeleton className="h-60" />}
+      <Shell glow back="/studio" title="बन रहा है…" subtitle="This takes about a minute">
+        <div className="pt-4">{job ? <StepList steps={job.steps} /> : <Skeleton className="h-60" />}</div>
+        {job?.status === "failed" && (
+          <div className="mt-4">
+            <ErrorNote message={job.error || "This piece could not be finished."} />
+          </div>
+        )}
       </Shell>
     );
 
   const p = kit.product;
   const title = p?.title_hi || p?.title_en || "आपकी चीज़";
-  const pagePublished = posts.some((x) => x.channel === "page" && x.state === "published");
+  const live = posts.filter((x) => x.state !== "rejected");
+  const pagePublished = live.some((x) => x.channel === "page" && x.state === "published");
+  const img = kit.post_image_url || kit.image_urls[0];
+  const original = kit.image_urls[0];
+  const studioShot = !!kit.post_image_url && !!original && kit.post_image_url !== original;
+  const spoken = [
+    title,
+    p?.price_floor != null ? `दाम ${p.price} रुपये।` : "",
+    live.length === 0 ? "सबको दिखाने के लिए नीचे का बटन दबाइए।" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  async function sharePassport() {
+    if (!p) return;
+    const url = `${window.location.origin}/p/${p.id}`;
+    const text = `${p.title_en || title} · Handmade by ${me?.name && me.name !== "New artisan" ? me.name : "the maker"} · HaatSetu Craft Passport`;
+    try {
+      if (navigator.share) await navigator.share({ title: "Craft Passport", text, url });
+      else {
+        await navigator.clipboard.writeText(`${text}\n${url}`);
+        toast("लिंक कॉपी हुआ · Link copied");
+      }
+    } catch {
+      /* she closed the share sheet */
+    }
+  }
 
   return (
-    <Shell back="/studio" title={title} subtitle={p?.title_en && p?.title_hi ? p.title_en : undefined}>
-      {kit.status === "failed" && <ErrorNote message="This kit could not be finished. Record again from Home." />}
+    <Shell glow back="/studio" listen={spoken}>
+      {fresh && kit.status === "ready" && (
+        <div className="kh-pop mb-4 flex items-center gap-3 rounded-[22px] bg-[var(--sage-soft)] p-4 text-[var(--sage)]">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[var(--sage)] text-white">
+            <PartyPopper size={20} />
+          </span>
+          <span className="leading-tight">
+            <b className="block text-[1.1rem]">तैयार है! · It&apos;s ready</b>
+            <span className="text-sm">
+              {kit.has_passport ? "Story, fair price and Craft Passport are done. Now share it." : "Story and price are done. Now share it."}
+            </span>
+          </span>
+        </div>
+      )}
+      {kit.status === "failed" && (
+        <div className="mb-4">
+          <ErrorNote message="This piece could not be finished. Go back and record it again." />
+        </div>
+      )}
 
-      <Hero kit={kit} />
-      <Story kit={kit} onChange={setKit} />
-      {p && <Price key={`${p.price}-${p.price_floor}`} kit={kit} onChange={setKit} />}
-      <ReelCard kit={kit} />
-      <Share kit={kit} posts={posts} setPosts={setPosts} onToast={toast} />
-      {kit.has_passport && p && <PassportCard productId={p.id} live={pagePublished} />}
-      <Revise kit={kit} onJob={(j, k) => { setKit(k); setJob(j); }} />
-    </Shell>
-  );
-}
-
-/* ---------- Hero: the post image, with her other photos fanned behind ---------- */
-
-function Hero({ kit }: { kit: Kit }) {
-  const main = kit.post_image_url || kit.image_urls[0];
-  const rest = kit.image_urls.filter((u) => u !== main).slice(0, 2);
-  return (
-    <section className="relative mb-5 mt-2">
-      <div className="relative mx-auto aspect-square w-full max-w-[380px]">
-        {rest.map((u, i) => (
-          <div
-            key={u}
-            className="kh-deal absolute inset-4 overflow-hidden rounded-3xl border-4 border-[var(--card)] shadow-lg"
-            style={vars({ "--i": i, transform: `rotate(${i ? 6 : -6}deg) translateX(${i ? 18 : -18}px)` })}
-          >
+      {/* Photo: drag to compare with her own shot when the studio made a new one */}
+      {img && studioShot ? (
+        <div className="kh-rise mt-1">
+          <Compare before={original} after={kit.post_image_url!} alt={title}>
+            {kit.has_passport && (
+              <span className="kh-tag pointer-events-none absolute left-3 top-3 bg-white/90 text-[var(--sage)] backdrop-blur">
+                <ShieldCheck size={14} /> Passport
+              </span>
+            )}
+          </Compare>
+          <p className="mt-2 text-center text-sm text-[var(--muted)]">खींचकर देखिए · Drag to see your photo and the studio photo</p>
+        </div>
+      ) : (
+        img && (
+          <div className="kh-rise relative mx-auto mt-1 aspect-square w-full overflow-hidden rounded-[30px] shadow-[var(--shadow-lg)]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={u} alt="" className="h-full w-full object-cover" />
+            <img src={img} alt={title} className="h-full w-full object-cover" />
+            {kit.has_passport && (
+              <span className="kh-tag absolute left-3 top-3 bg-white/90 text-[var(--sage)] backdrop-blur">
+                <ShieldCheck size={14} /> Passport
+              </span>
+            )}
           </div>
-        ))}
-        {main && (
-          <div className="kh-deal absolute inset-0 overflow-hidden rounded-3xl border-4 border-[var(--card)] shadow-2xl" style={vars({ "--i": 2 })}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={main} alt="Your piece" className="h-full w-full object-cover" />
+        )
+      )}
+      {kit.image_urls.length > 1 && (
+        <div className="mt-3 flex justify-center gap-2">
+          {kit.image_urls.slice(0, 3).map((u) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={u} src={u} alt="" className="h-12 w-12 rounded-xl object-cover opacity-90" />
+          ))}
+        </div>
+      )}
+
+      {/* Title and price */}
+      <section className="kh-rise mt-5" style={vars({ "--i": 1 })}>
+        <h1 className="text-[2rem]">{title}</h1>
+        {p?.title_en && p.title_hi && <p className="text-[var(--muted)]">{p.title_en}</p>}
+        {p && (
+          <button
+            onClick={() => setSheet("price")}
+            className="mt-4 flex w-full items-center justify-between rounded-[22px] bg-[var(--surface)] p-4 text-left shadow-[var(--shadow)]"
+          >
+            <span>
+              <span className="num block text-[2.2rem] leading-none">{p.price_floor != null ? rupees(p.price) : "—"}</span>
+              <span className="mt-1.5 flex items-center gap-1.5 text-sm text-[var(--sage)]">
+                {p.price_floor != null ? (
+                  <>
+                    <ShieldCheck size={15} /> सही दाम · Fair price, never below {rupees(p.price_floor)}
+                  </>
+                ) : (
+                  <span className="text-[var(--clay)]">Add hours and cost to set a fair price</span>
+                )}
+              </span>
+            </span>
+            <span className="kh-chip">
+              <Pencil size={14} /> बदलें
+            </span>
+          </button>
+        )}
+      </section>
+
+      {/* Share: the one main action */}
+      <section id="share" className="kh-rise mt-4 scroll-mt-24" style={vars({ "--i": 2 })}>
+        {live.length === 0 ? (
+          <button className="kh-btn kh-btn-primary kh-btn-lg w-full" onClick={() => setSheet("share")} disabled={kit.status !== "ready"}>
+            <Send size={20} /> सबको दिखाइए · Share it
+          </button>
+        ) : (
+          <div className="kh-card p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-[1.2rem]">कहाँ डाला · Shared on</h2>
+              {CHANNELS.some((c) => !live.find((x) => x.channel === c.id)) && (
+                <button className="kh-chip" onClick={() => setSheet("share")}>
+                  + और जगह
+                </button>
+              )}
+            </div>
+            <div className="space-y-2">
+              {live.map((post) => (
+                <PostRow
+                  key={post.id}
+                  post={post}
+                  onChange={(u) => setPosts(posts.map((x) => (x.id === u.id ? u : x)))}
+                  onToast={toast}
+                />
+              ))}
+            </div>
           </div>
         )}
-      </div>
-      <div className="mt-3 flex flex-wrap justify-center gap-2">
-        {kit.prompts_covered.map((c, i) => (
-          <span key={c} className="kh-pop kh-chip" style={vars({ "--i": i + 3 })}>
-            <Check size={14} />
-            {{ what: "क्या है", how: "कैसे बना", how_long: "कितना समय", special: "क्या ख़ास" }[c] ?? c}
+      </section>
+
+      {/* Passport */}
+      {kit.has_passport && p && (
+        <section className="kh-rise mt-8" style={vars({ "--i": 3 })}>
+          <h2 className="mb-1 text-[1.35rem]">असली होने का सबूत</h2>
+          <p className="mb-4 text-[0.95rem] text-[var(--muted)]">
+            Your Craft Passport. Print the QR on the tag: a buyer scans it and sees your name, your village and where the money goes.
+          </p>
+          <PassportCover
+            id={p.id}
+            title={p.title_en || title}
+            maker={me?.name && me.name !== "New artisan" ? me.name : "आप · You"}
+            place={[me?.village, me?.district].filter(Boolean).join(", ") || undefined}
+            hours={p.hours_of_work}
+            craft={me?.craft || p.category || p.material}
+            issued={kit.created_at}
+          >
+            <div className="flex items-center gap-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={passportQrUrl(p.id)} alt="Passport QR code" className="h-[104px] w-[104px] rounded-2xl bg-white p-1.5" />
+              <div className="flex flex-1 flex-col gap-2">
+                <a href={`/p/${p.id}`} target="_blank" rel="noreferrer" className="kh-btn kh-btn-gold kh-btn-sm">
+                  <ExternalLink size={15} /> {pagePublished ? "देखें · View" : "Preview"}
+                </a>
+                <div className="grid grid-cols-2 gap-2">
+                  <button onClick={sharePassport} className="kh-btn kh-btn-sm border border-[var(--gold)]/40 text-[var(--gold)]">
+                    <Share2 size={15} /> भेजें
+                  </button>
+                  <a href={passportQrUrl(p.id)} download={`passport-${p.id.slice(0, 8)}.svg`} className="kh-btn kh-btn-sm border border-[var(--gold)]/40 text-[var(--gold)]">
+                    <Download size={15} /> QR
+                  </a>
+                </div>
+              </div>
+            </div>
+          </PassportCover>
+        </section>
+      )}
+
+      {/* Story */}
+      <Story kit={kit} onChange={setKit} />
+
+      {/* Quieter things */}
+      <section className="kh-card mt-4 divide-y divide-[var(--line)] overflow-hidden">
+        <button onClick={() => setSheet("words")} className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-[var(--sand)]">
+          <span className="grid h-11 w-11 place-items-center rounded-full bg-[var(--sand)]">
+            <Quote size={19} />
           </span>
-        ))}
-      </div>
-    </section>
+          <span className="flex-1 leading-tight">
+            <span className="block font-semibold">आपने क्या कहा · What we heard</span>
+            <span className="text-sm text-[var(--muted)]">Your words, the name and the story. Fix anything</span>
+          </span>
+          <ChevronRight size={18} className="text-[var(--muted)]" />
+        </button>
+        <Link href={`/studio/kit/${kit.id}/reel`} className="flex items-center gap-3 p-4 transition hover:bg-[var(--sand)]">
+          <span className="grid h-11 w-11 place-items-center rounded-full bg-[var(--sand)]">
+            <Clapperboard size={20} />
+          </span>
+          <span className="flex-1 leading-tight">
+            <span className="block font-semibold">{kit.reel_url ? "आपकी रील · Your reel" : "रील बनाइए · Make a reel"}</span>
+            <span className="text-sm text-[var(--muted)]">{kit.reel_url ? "Ready. Tap to see or make another" : "Optional · from short clips of your hands at work"}</span>
+          </span>
+          <ChevronRight size={18} className="text-[var(--muted)]" />
+        </Link>
+        <button onClick={() => setSheet("revise")} className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-[var(--sand)]">
+          <span className="grid h-11 w-11 place-items-center rounded-full bg-[var(--sand)]">
+            <Wand2 size={20} />
+          </span>
+          <span className="flex-1 leading-tight">
+            <span className="block font-semibold">बदलाव चाहिए · Change something</span>
+            <span className="text-sm text-[var(--muted)]">Say what to change; we remake the story</span>
+          </span>
+          <ChevronRight size={18} className="text-[var(--muted)]" />
+        </button>
+      </section>
+
+      {p && (
+        <Sheet open={sheet === "price"} onClose={closeSheet} title="सही दाम · Fair price">
+          <Price key={`${p.price}-${p.price_floor}`} kit={kit} wage={me?.wage_per_hour} onChange={(k) => { setKit(k); closeSheet(); }} />
+        </Sheet>
+      )}
+      <Sheet open={sheet === "share"} onClose={closeSheet} title="कहाँ दिखाएँ? · Where to share">
+        <ShareChoices
+          kit={kit}
+          posts={posts}
+          onDone={(created) => {
+            setPosts([...created, ...posts]);
+            closeSheet();
+            toast("हो गया · Shared");
+          }}
+        />
+      </Sheet>
+      <Sheet open={sheet === "words"} onClose={closeSheet} title="आपने क्या कहा · What we heard">
+        <Words
+          kit={kit}
+          onChange={(k) => {
+            setKit(k);
+            closeSheet();
+            toast("रख लिया · Saved");
+          }}
+        />
+      </Sheet>
+      <Sheet open={sheet === "revise"} onClose={closeSheet} title="क्या बदलें? · What to change?">
+        <Revise
+          kit={kit}
+          onJob={(j, k) => {
+            setKit(k);
+            setJob(j);
+            closeSheet();
+          }}
+        />
+      </Sheet>
+    </Shell>
   );
 }
 
@@ -147,107 +386,160 @@ function Story({ kit, onChange }: { kit: Kit; onChange: (k: Kit) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [speaking, setSpeaking] = useState(false);
   const story = lang === "hi" ? kit.story_local || kit.story_hi : kit.story_en;
+  const captions = CHANNELS.filter((c) => kit.captions[c.id]);
+
+  useEffect(() => () => {
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+  }, []);
 
   function speak(text?: string) {
     if (!text || !("speechSynthesis" in window)) return;
+    if (speaking) {
+      speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang === "hi" ? "hi-IN" : "en-IN";
     u.rate = 0.95;
+    u.onend = u.onerror = () => setSpeaking(false);
+    setSpeaking(true);
     speechSynthesis.speak(u);
   }
 
   async function save(channel: string) {
     setSaving(true);
+    setError(null);
     try {
       onChange(await api.updateKit(kit.id, { captions: { [channel]: { text: draft } } }));
       setEditing(null);
+    } catch (e) {
+      setError((e as Error).message);
     } finally {
       setSaving(false);
     }
   }
 
+  if (!story && captions.length === 0) return null;
+
   return (
-    <section className="kh-rise kh-card mb-4 p-5" style={vars({ "--i": 2 })}>
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xl font-extrabold">आपकी कहानी · Your story</h2>
-        <div className="flex rounded-full bg-[var(--khadi)] p-1 text-sm font-bold">
+    <section className="kh-rise kh-card mt-8 p-5" style={vars({ "--i": 4 })}>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-[1.3rem]">आपकी कहानी</h2>
+        <div className="flex rounded-full bg-[var(--sand)] p-1 text-sm font-semibold" role="group" aria-label="Language">
           {(["hi", "en"] as const).map((l) => (
             <button
               key={l}
+              aria-pressed={lang === l}
               onClick={() => setLang(l)}
-              className={`rounded-full px-3 py-1 transition ${lang === l ? "bg-[var(--neel)] text-white" : ""}`}
+              className={`rounded-full px-3 py-1 transition ${lang === l ? "bg-[var(--surface)] shadow-sm" : "text-[var(--muted)]"}`}
             >
               {l === "hi" ? "हिंदी" : "English"}
             </button>
           ))}
         </div>
       </div>
-      <p key={lang} className="kh-fade text-[1.12rem] leading-relaxed">{story || "—"}</p>
-      <button className="kh-btn kh-btn-ghost mt-3 min-h-[46px] text-base" onClick={() => speak(story)}>
-        <Volume2 size={18} /> सुनिए · Listen
-      </button>
+      <p key={lang} className="kh-fade text-[1.08rem] leading-relaxed">
+        {story || "—"}
+      </p>
+      {story && (
+        <button className="kh-btn kh-btn-ghost kh-btn-sm mt-4" onClick={() => speak(story)}>
+          <Volume2 size={16} /> {speaking ? "रोकें · Stop" : "सुनिए · Listen"}
+        </button>
+      )}
 
-      <div className="mt-5 space-y-2">
-        <p className="text-sm font-semibold text-[var(--muted)]">हर जगह के लिए लिखा · Written for each place</p>
-        {CHANNELS.filter((c) => kit.captions[c.id]).map((c) => (
-          <div key={c.id} className="rounded-2xl border border-[var(--line)] p-3">
-            <div className="mb-1 flex items-center justify-between">
-              <span className="flex items-center gap-2 text-sm font-bold">
-                <c.icon size={16} className="text-[var(--neel)]" /> {c.en}
-              </span>
-              {editing !== c.id && (
-                <button
-                  aria-label={`Edit ${c.en} caption`}
-                  className="grid h-9 w-9 place-items-center rounded-full hover:bg-[var(--khadi)]"
-                  onClick={() => {
-                    setEditing(c.id);
-                    setDraft(kit.captions[c.id].text);
-                  }}
-                >
-                  <Pencil size={15} />
-                </button>
-              )}
-            </div>
-            {editing === c.id ? (
-              <div className="space-y-2">
-                <textarea className="kh-input min-h-24" value={draft} onChange={(e) => setDraft(e.target.value)} />
-                <div className="flex gap-2">
-                  <button className="kh-btn kh-btn-neel min-h-[44px] flex-1 text-base" disabled={saving} onClick={() => save(c.id)}>
-                    {saving ? <Loader2 size={16} className="kh-spin" /> : <Check size={16} />} रखें · Save
-                  </button>
-                  <button className="kh-btn kh-btn-ghost min-h-[44px] text-base" onClick={() => setEditing(null)}>
-                    Cancel
-                  </button>
+      {captions.length > 0 && (
+        <details className="group mt-5 border-t border-[var(--line)] pt-4">
+          <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">
+            <span>
+              हर जगह के लिए लिखा <span className="font-normal text-[var(--muted)]">· Captions</span>
+            </span>
+            <ChevronDown size={18} className="transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-3 space-y-2">
+            {captions.map((c) => (
+              <div key={c.id} className="kh-well p-3">
+                <div className="mb-1 flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-sm font-semibold">
+                    <c.icon size={15} /> {c.en}
+                  </span>
+                  {editing !== c.id && (
+                    <button
+                      aria-label={`Edit ${c.en} caption`}
+                      className="grid h-9 w-9 place-items-center rounded-full hover:bg-[var(--surface)]"
+                      onClick={() => {
+                        setEditing(c.id);
+                        setDraft(kit.captions[c.id].text);
+                      }}
+                    >
+                      <Pencil size={15} />
+                    </button>
+                  )}
                 </div>
+                {editing === c.id ? (
+                  <div className="space-y-2">
+                    <textarea className="kh-input min-h-24" value={draft} onChange={(e) => setDraft(e.target.value)} />
+                    <div className="flex gap-2">
+                      <button className="kh-btn kh-btn-dark kh-btn-sm flex-1" disabled={saving || !draft.trim()} onClick={() => save(c.id)}>
+                        {saving ? <Loader2 size={16} className="kh-spin" /> : <Check size={16} />} रखें · Save
+                      </button>
+                      <button className="kh-btn kh-btn-ghost kh-btn-sm" onClick={() => setEditing(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[0.96rem]">
+                    {kit.captions[c.id].text}{" "}
+                    {kit.captions[c.id].hashtags?.length ? (
+                      <span className="text-[var(--clay)]">{kit.captions[c.id].hashtags!.join(" ")}</span>
+                    ) : null}
+                  </p>
+                )}
               </div>
-            ) : (
-              <p className="text-[0.98rem]">
-                {kit.captions[c.id].text}{" "}
-                {kit.captions[c.id].hashtags?.length ? (
-                  <span className="text-[var(--neel)]">{kit.captions[c.id].hashtags!.join(" ")}</span>
-                ) : null}
-              </p>
-            )}
+            ))}
+            {error && <ErrorNote message={error} />}
           </div>
-        ))}
-      </div>
+        </details>
+      )}
     </section>
   );
 }
 
 /* ---------- Fair price ---------- */
 
-function Price({ kit, onChange }: { kit: Kit; onChange: (k: Kit) => void }) {
+/* The floor is arithmetic on the API side (api/app/services/pricing/floor.py):
+   materials + hours × wage, plus 12% for wear, wastage and packing. Show that working. */
+const OVERHEAD = 0.12;
+function floorWorking(p: NonNullable<Kit["product"]>, wage?: number) {
+  const m = p.material_cost ?? 0;
+  const h = p.hours_of_work ?? 0;
+  const floor = p.price_floor ?? 0;
+  let w = wage || 60;
+  let labour = Math.round(h * w);
+  let over = Math.round((m + labour) * OVERHEAD);
+  if (m + labour + over !== floor && h > 0) {
+    // Her wage changed after this piece was priced: work back from the stored floor.
+    labour = Math.max(0, Math.round(floor / (1 + OVERHEAD) - m));
+    over = floor - m - labour;
+    w = Math.round(labour / h);
+  }
+  return { m, h, w, labour, over, floor };
+}
+
+function Price({ kit, wage, onChange }: { kit: Kit; wage?: number; onChange: (k: Kit) => void }) {
   const p = kit.product!;
   const toast = useToast();
-  const [price, setPrice] = useState(p.price ?? p.price_p50 ?? 0);
+  const [editInputs, setEditInputs] = useState(false);
+  const [price, setPrice] = useState(p.price ?? p.price_p50 ?? p.price_floor ?? 0);
   const [hours, setHours] = useState(p.hours_of_work?.toString() ?? "");
   const [material, setMaterial] = useState(p.material_cost?.toString() ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
 
   const priced = p.price_floor != null;
   const floor = p.price_floor ?? 0;
@@ -267,193 +559,166 @@ function Price({ kit, onChange }: { kit: Kit; onChange: (k: Kit) => void }) {
     }
   }
 
-  if (!priced)
+  if (!priced || editInputs)
     return (
-      <section className="kh-rise kh-card mb-4 p-5" style={vars({ "--i": 3 })}>
-        <h2 className="text-xl font-extrabold">सही दाम · Fair price</h2>
-        <p className="mb-3 text-[var(--muted)]">Tell us the hours and material cost, and we work out a price that pays your wage.</p>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="text-sm font-semibold">
-            घंटे · Hours
-            <input className="kh-input mt-1" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} />
-          </label>
-          <label className="text-sm font-semibold">
-            लागत ₹ · Material
-            <input className="kh-input mt-1" inputMode="numeric" value={material} onChange={(e) => setMaterial(e.target.value)} />
-          </label>
+      <div className="space-y-4">
+        <p className="text-[var(--muted)]">Tell us the hours and material cost, and we work out a price that pays your wage.</p>
+        <div className="flex items-center gap-3">
+          <span className="kh-label mb-0 w-24 shrink-0">घंटे · Hours</span>
+          <button
+            type="button"
+            aria-label="One hour less"
+            className="kh-icon-btn"
+            onClick={() => setHours(String(Math.max(0, (Number(hours) || 0) - 1)))}
+          >
+            −
+          </button>
+          <span className="num flex-1 text-center text-[1.8rem]">{hours || "0"}</span>
+          <button type="button" aria-label="One hour more" className="kh-icon-btn" onClick={() => setHours(String((Number(hours) || 0) + 1))}>
+            +
+          </button>
         </div>
+        <label className="block">
+          <span className="kh-label">सामान की लागत ₹ · Material cost</span>
+          <input className="kh-input" inputMode="numeric" value={material} onChange={(e) => setMaterial(e.target.value.replace(/\D/g, ""))} />
+        </label>
+        {error && <ErrorNote message={error} />}
         <button
-          className="kh-btn kh-btn-neel mt-3 w-full"
-          disabled={!hours || !material || saving}
+          className="kh-btn kh-btn-primary kh-btn-lg w-full"
+          disabled={!Number(hours) || material === "" || saving}
           onClick={() => save({ hours_of_work: Number(hours), material_cost: Number(material) })}
         >
-          {saving ? <Loader2 size={18} className="kh-spin" /> : null} दाम निकालें · Work out the price
+          {saving && <Loader2 size={18} className="kh-spin" />} दाम निकालें · Work out the price
         </button>
-        {error && <div className="mt-3"><ErrorNote message={error} /></div>}
-      </section>
+        {editInputs && (
+          <button className="kh-btn kh-btn-quiet w-full" onClick={() => setEditInputs(false)}>
+            Cancel
+          </button>
+        )}
+      </div>
     );
 
+  const work = floorWorking(p, wage);
+
   return (
-    <section className="kh-rise kh-card mb-4 overflow-hidden" style={vars({ "--i": 3 })}>
-      <div className="p-5">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-xl font-extrabold">सही दाम · Fair price</h2>
-          <span className="text-sm text-[var(--muted)]">{p.hours_of_work} घंटे</span>
-        </div>
-        <div className="display my-2 text-center text-[3.2rem] font-extrabold leading-none text-[var(--neel)] tabular-nums">
-          {rupees(price)}
-        </div>
+    <div>
+      <div className="num text-center text-[3.4rem] leading-none">{rupees(price)}</div>
+      <p className="mt-1 text-center text-sm text-[var(--muted)]">{p.hours_of_work} घंटे का काम · hours of work</p>
 
-        <div className="relative mt-6 h-14">
-          {/* Market band */}
-          {p.price_p10 != null && p.price_p90 != null && (
-            <span
-              className="kh-fade absolute top-3 h-4 rounded-full bg-[var(--haldi-soft)]"
-              style={{ left: pct(p.price_p10), width: `calc(${pct(p.price_p90)} - ${pct(p.price_p10)})` }}
-              title="Where similar pieces sell"
-            />
-          )}
-          <span className="absolute left-0 top-3 h-4 w-1.5 rounded-full bg-[var(--mehndi)]" />
-          <input
-            type="range"
-            aria-label="Price"
-            min={floor}
-            max={Math.round(max)}
-            step={10}
-            value={price}
-            onChange={(e) => setPrice(Number(e.target.value))}
-            className="kh-range absolute inset-x-0 top-1 w-full"
+      <div className="relative mt-8 h-16">
+        {p.price_p10 != null && p.price_p90 != null && (
+          <span
+            className="absolute top-[2px] h-7 rounded-full bg-[var(--haldi-soft)]"
+            style={{ left: pct(p.price_p10), width: `calc(${pct(p.price_p90)} - ${pct(p.price_p10)})` }}
+            title="Where similar pieces sell"
           />
-          <span className="absolute left-0 top-9 text-xs font-semibold text-[var(--mehndi)]">न्यूनतम {rupees(floor)}</span>
-          {p.price_p50 != null && (
-            <span
-              className="absolute top-9 -translate-x-1/2 whitespace-nowrap text-xs font-semibold text-[#8a5a00]"
-              style={{ left: `clamp(4.5rem, ${pct(p.price_p50)}, calc(100% - 3.5rem))` }}
-            >
-              बाज़ार ~{rupees(p.price_p50)}
-            </span>
-          )}
-        </div>
-
-        <div className="mt-4 rounded-2xl bg-[#f1f5ea] p-3 text-[0.95rem] text-[var(--mehndi)]">
-          <ShieldCheck size={18} className="mb-1 inline" /> <b>आपकी मज़दूरी पक्की।</b> The price cannot go below {rupees(floor)}: your
-          hours at a fair wage, plus materials and a little for wear and tear.
-        </div>
-        {error && <div className="mt-3"><ErrorNote message={error} /></div>}
+        )}
+        <input
+          type="range"
+          aria-label="Price"
+          min={floor}
+          max={Math.round(max)}
+          step={10}
+          value={price}
+          onChange={(e) => setPrice(Number(e.target.value))}
+          className="kh-range absolute inset-x-0 top-0"
+        />
+        <span className="absolute left-0 top-10 text-xs font-semibold text-[var(--sage)]">न्यूनतम {rupees(floor)}</span>
+        {p.price_p50 != null && (
+          <span
+            className="absolute top-10 -translate-x-1/2 whitespace-nowrap text-xs font-semibold text-[#7a4b05]"
+            style={{ left: `clamp(4.5rem, ${pct(p.price_p50)}, calc(100% - 3.5rem))` }}
+          >
+            बाज़ार ~{rupees(p.price_p50)}
+          </span>
+        )}
       </div>
-      <button
-        className="kh-btn kh-btn-haldi w-full rounded-none"
-        disabled={saving || price === p.price}
-        onClick={() => save({ price })}
-      >
+
+      <div className="mt-3 flex gap-3 rounded-[20px] bg-[var(--sage-soft)] p-4 text-[0.95rem] text-[var(--sage)]">
+        <ShieldCheck size={20} className="shrink-0" />
+        <p>
+          <b>आपकी मज़दूरी पक्की।</b> The price cannot go below {rupees(floor)}: your hours at a fair wage, plus materials and a
+          little for wear and tear.
+        </p>
+      </div>
+
+      <details className="group mt-3 rounded-[20px] border border-[var(--line)] p-4">
+        <summary className="flex cursor-pointer list-none items-center justify-between font-semibold">
+          <span>
+            हिसाब देखें <span className="font-normal text-[var(--muted)]">· How we got {rupees(floor)}</span>
+          </span>
+          <ChevronDown size={18} className="transition-transform group-open:rotate-180" />
+        </summary>
+        <dl className="mt-3 space-y-2 text-[0.98rem]">
+          <div className="flex justify-between gap-3">
+            <dt>सामान · Materials</dt>
+            <dd className="num">{rupees(work.m)}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt>
+              मज़दूरी · Your wage{" "}
+              <span className="text-sm text-[var(--muted)]">
+                ({work.h} h × {rupees(work.w)})
+              </span>
+            </dt>
+            <dd className="num">{rupees(work.labour)}</dd>
+          </div>
+          <div className="flex justify-between gap-3">
+            <dt>
+              घिसाई, पैकिंग · Wear, packing <span className="text-sm text-[var(--muted)]">(12%)</span>
+            </dt>
+            <dd className="num">{rupees(work.over)}</dd>
+          </div>
+          <div className="flex justify-between gap-3 border-t border-[var(--line)] pt-2 font-semibold text-[var(--sage)]">
+            <dt>न्यूनतम दाम · Lowest price</dt>
+            <dd className="num">{rupees(floor)}</dd>
+          </div>
+        </dl>
+        <button className="kh-btn kh-btn-ghost kh-btn-sm mt-3 w-full" onClick={() => setEditInputs(true)}>
+          <Pencil size={14} /> घंटे या लागत बदलें · Change hours or cost
+        </button>
+      </details>
+      {error && (
+        <div className="mt-3">
+          <ErrorNote message={error} />
+        </div>
+      )}
+      <button className="kh-btn kh-btn-primary kh-btn-lg mt-5 w-full" disabled={saving || price === p.price} onClick={() => save({ price })}>
         {saving ? <Loader2 size={18} className="kh-spin" /> : <Check size={18} />} यह दाम रखें · Keep this price
       </button>
-      <style>{`
-        .kh-range{appearance:none;background:transparent;height:24px}
-        .kh-range::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:linear-gradient(90deg,#4F6B2E,#E2A019)}
-        .kh-range::-webkit-slider-thumb{appearance:none;margin-top:-12px;width:32px;height:32px;border-radius:99px;background:#1F2E6B;border:4px solid #FFFDF8;box-shadow:0 4px 12px rgba(31,46,107,.4);transition:transform .15s}
-        .kh-range:active::-webkit-slider-thumb{transform:scale(1.15)}
-        .kh-range::-moz-range-track{height:8px;border-radius:99px;background:linear-gradient(90deg,#4F6B2E,#E2A019)}
-        .kh-range::-moz-range-thumb{width:26px;height:26px;border-radius:99px;background:#1F2E6B;border:4px solid #FFFDF8}
-      `}</style>
-    </section>
-  );
-}
-
-/* ---------- Reel (optional) ---------- */
-
-function ReelCard({ kit }: { kit: Kit }) {
-  return (
-    <section className="kh-rise mb-4 overflow-hidden rounded-[18px] kh-print-dark" style={vars({ "--i": 4 })}>
-      {kit.reel_url ? (
-        <div className="flex gap-4 p-4">
-          <video src={kit.reel_url} className="h-48 w-28 shrink-0 rounded-xl object-cover" muted loop autoPlay playsInline />
-          <div className="flex flex-col justify-between">
-            <div>
-              <h2 className="text-xl font-extrabold">आपकी रील · Your reel</h2>
-              <p className="text-sm opacity-80">Made from your making-of clips, with your passport QR at the end.</p>
-            </div>
-            <Link href={`/studio/kit/${kit.id}/reel`} className="kh-btn kh-btn-haldi min-h-[46px] text-base">
-              <Clapperboard size={18} /> नई रील · Make another
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <Link href={`/studio/kit/${kit.id}/reel`} className="flex items-center gap-4 p-5">
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[var(--haldi)] text-[var(--kajal)]">
-            <Clapperboard size={26} />
-          </span>
-          <span className="flex-1">
-            <span className="block text-lg font-extrabold">रील बनाइए · Make a reel</span>
-            <span className="block text-sm opacity-80">Optional. Film 2–4 short clips of your hands at work; we cut them into a reel.</span>
-          </span>
-          <ChevronRight />
-        </Link>
-      )}
-    </section>
+    </div>
   );
 }
 
 /* ---------- Share: her yes, then each channel ---------- */
 
-function Share({
-  kit,
-  posts,
-  setPosts,
-  onToast,
-}: {
-  kit: Kit;
-  posts: Post[];
-  setPosts: (p: Post[]) => void;
-  onToast: (m: string) => void;
-}) {
-  const done = useMemo(() => new Set(posts.filter((p) => p.state !== "rejected").map((p) => p.channel)), [posts]);
-  const [picked, setPicked] = useState<Set<Channel>>(new Set(["page", "whatsapp_status"]));
+function ShareChoices({ kit, posts, onDone }: { kit: Kit; posts: Post[]; onDone: (p: Post[]) => void }) {
+  const taken = useMemo(() => new Set(posts.filter((p) => p.state !== "rejected").map((p) => p.channel)), [posts]);
+  const open = CHANNELS.filter((c) => !taken.has(c.id));
+  const [picked, setPicked] = useState<Set<Channel>>(
+    () => new Set((["page", "whatsapp_status"] as Channel[]).filter((c) => !taken.has(c))),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState(false);
-  const choices = [...picked].filter((c) => !done.has(c));
+  const choices = [...picked].filter((c) => !taken.has(c));
 
   async function post() {
     setBusy(true);
     setError(null);
     try {
-      const created = await api.createPosts(kit.id, choices, true);
-      setPosts([...created, ...posts]);
-      setConfirm(false);
-      onToast("पोस्ट तैयार · Posted");
+      onDone(await api.createPosts(kit.id, choices, true));
     } catch (e) {
       setError((e as Error).message);
-      setConfirm(false);
     } finally {
       setBusy(false);
     }
   }
 
-  async function approve(p: Post) {
-    try {
-      const updated = await api.approvePost(p.id);
-      setPosts(posts.map((x) => (x.id === p.id ? updated : x)));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
-  async function confirmShared(p: Post) {
-    const updated = await api.confirmShared(p.id);
-    setPosts(posts.map((x) => (x.id === p.id ? updated : x)));
-    onToast("बढ़िया! · Marked as shared");
-  }
-
   return (
-    <section id="share" className="kh-rise kh-card mb-4 p-5" style={vars({ "--i": 5 })}>
-      <h2 className="text-xl font-extrabold">कहाँ डालें? · Where to post</h2>
-      <p className="mb-3 text-sm text-[var(--muted)]">Nothing goes out without your yes.</p>
+    <div>
       <div className="space-y-2">
-        {CHANNELS.map((c, i) => {
-          const existing = posts.find((p) => p.channel === c.id && p.state !== "rejected");
+        {open.map((c) => {
           const on = picked.has(c.id);
-          if (existing) return <PostRow key={c.id} post={existing} channel={c} onApprove={approve} onShared={confirmShared} onToast={onToast} />;
           return (
             <button
               key={c.id}
@@ -464,165 +729,153 @@ function Share({
                 setPicked(n);
               }}
               aria-pressed={on}
-              className={`kh-rise flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-left transition ${
-                on ? "border-[var(--neel)] bg-[#eef0f8]" : "border-[var(--line)]"
+              className={`flex w-full items-center gap-3 rounded-[20px] border p-3.5 text-left transition ${
+                on ? "border-[var(--ink)] bg-[var(--surface)] shadow-[var(--shadow)]" : "border-[var(--line-strong)]"
               }`}
-              style={vars({ "--i": i })}
             >
-              <c.icon size={22} className="text-[var(--neel)]" />
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--sand)]">
+                <c.icon size={19} />
+              </span>
               <span className="flex-1 leading-tight">
                 <span className="block font-semibold">{c.hi}</span>
-                <span className="block text-sm text-[var(--muted)]">{c.en} · {c.note}</span>
+                <span className="block text-sm text-[var(--muted)]">{c.note}</span>
               </span>
               <span
-                className={`grid h-7 w-7 place-items-center rounded-lg border-2 transition ${
-                  on ? "border-[var(--neel)] bg-[var(--neel)] text-white" : "border-[var(--line)]"
+                className={`grid h-7 w-7 place-items-center rounded-full border-2 transition ${
+                  on ? "border-[var(--clay)] bg-[var(--clay)] text-white" : "border-[var(--line-strong)]"
                 }`}
               >
-                {on && <Check size={16} className="kh-pop" />}
+                {on && <Check size={15} strokeWidth={3} />}
               </span>
             </button>
           );
         })}
       </div>
-      {error && <div className="mt-3"><ErrorNote message={error} /></div>}
-      {choices.length > 0 && (
-        <button className="kh-btn kh-btn-haldi kh-btn-lg mt-4 w-full" disabled={busy} onClick={() => setConfirm(true)}>
-          <Send size={20} /> हाँ, पोस्ट करो · Yes, post it
-        </button>
-      )}
-      <Sheet open={confirm} onClose={() => setConfirm(false)} title="पक्का? · Are you sure?">
-        <p className="mb-2 text-[1.05rem]">
-          {rupees(kit.product?.price)} · {choices.length} जगह · {choices.length} places
-        </p>
-        <ul className="mb-4 list-disc pl-5 text-[var(--muted)]">
-          {choices.map((c) => (
-            <li key={c}>{CHANNELS.find((x) => x.id === c)?.en}</li>
-          ))}
-        </ul>
-        <button className="kh-btn kh-btn-haldi kh-btn-lg w-full" disabled={busy} onClick={post}>
-          {busy ? <Loader2 className="kh-spin" /> : <Check />} हाँ · Yes
-        </button>
-      </Sheet>
-    </section>
-  );
-}
-
-function PostRow({
-  post,
-  channel,
-  onApprove,
-  onShared,
-  onToast,
-}: {
-  post: Post;
-  channel: (typeof CHANNELS)[number];
-  onApprove: (p: Post) => void;
-  onShared: (p: Post) => void;
-  onToast: (m: string) => void;
-}) {
-  const sp = post.share_payload ?? {};
-  const label =
-    post.state === "published"
-      ? ["हो गया", "bg-[var(--mehndi)] text-white"]
-      : post.state === "publishing"
-        ? ["भेजना बाकी", "bg-[var(--haldi)]"]
-        : post.state === "awaiting_approval"
-          ? ["आपकी हाँ चाहिए", "bg-[var(--manjistha)] text-white"]
-          : post.state === "scheduled"
-            ? ["तय समय पर", "bg-[var(--neel)] text-white"]
-            : [post.state, "bg-[var(--line)]"];
-
-  async function copy() {
-    await navigator.clipboard.writeText(sp.text ?? post.caption ?? "");
-    onToast("कॉपी हो गया · Caption copied");
-  }
-
-  return (
-    <div className="kh-pop rounded-2xl border-2 border-[var(--line)] p-3">
-      <div className="flex items-center gap-3">
-        <channel.icon size={22} className="text-[var(--neel)]" />
-        <span className="flex-1 font-semibold">{channel.hi}</span>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${label[1]}`}>{label[0]}</span>
-      </div>
-      {post.state === "awaiting_approval" && (
-        <button className="kh-btn kh-btn-neel mt-2 min-h-[44px] w-full text-base" onClick={() => onApprove(post)}>
-          <Check size={16} /> हाँ · Approve
-        </button>
-      )}
-      {post.state === "publishing" && (
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {sp.intent_url ? (
-            <a href={sp.intent_url} target="_blank" rel="noreferrer" className="kh-btn kh-btn-neel min-h-[44px] text-base" onClick={() => sp.copy_caption_first && copy()}>
-              <ExternalLink size={16} /> खोलें · Open
-            </a>
-          ) : (
-            <button className="kh-btn kh-btn-neel min-h-[44px] text-base" onClick={copy}>
-              <Copy size={16} /> Copy caption
-            </button>
-          )}
-          {sp.media_urls?.[0] ? (
-            <a href={sp.media_urls[0]} download className="kh-btn kh-btn-ghost min-h-[44px] text-base" target="_blank" rel="noreferrer">
-              <Download size={16} /> {sp.media_urls[0].endsWith(".mp4") ? "Reel" : "Photo"}
-            </a>
-          ) : (
-            <button className="kh-btn kh-btn-ghost min-h-[44px] text-base" onClick={copy}>
-              <Copy size={16} /> Copy
-            </button>
-          )}
-          <button className="kh-btn kh-btn-haldi col-span-2 min-h-[44px] text-base" onClick={() => onShared(post)}>
-            <Check size={16} /> भेज दिया · I sent it
-          </button>
+      <p className="mt-4 text-center text-sm text-[var(--muted)]">
+        {rupees(kit.product?.price)} · आपकी हाँ के बिना कुछ नहीं जाता · Nothing goes out without your yes
+      </p>
+      {error && (
+        <div className="mt-3">
+          <ErrorNote message={error} />
         </div>
       )}
-      {post.state === "published" && (sp.url || post.channel !== "page") && (
-        <a href={sp.url ?? post.link} target="_blank" rel="noreferrer" className="mt-1 block truncate text-sm text-[var(--neel)] underline">
-          {sp.url ?? post.link}
-        </a>
-      )}
+      <button className="kh-btn kh-btn-primary kh-btn-lg mt-3 w-full" disabled={busy || choices.length === 0} onClick={post}>
+        {busy ? <Loader2 className="kh-spin" /> : <Check />} हाँ, डाल दो · Yes, share {choices.length ? `(${choices.length})` : ""}
+      </button>
     </div>
   );
 }
 
-/* ---------- Passport ---------- */
+function PostRow({ post, onChange, onToast }: { post: Post; onChange: (p: Post) => void; onToast: (m: string) => void }) {
+  const channel = CHANNELS.find((c) => c.id === post.channel) ?? CHANNELS[0];
+  const sp = post.share_payload ?? {};
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const tag =
+    post.state === "published"
+      ? ["हो गया · Live", "kh-tag-ok"]
+      : post.state === "publishing"
+        ? ["भेजना बाकी · To send", "kh-tag-wait"]
+        : post.state === "awaiting_approval"
+          ? ["आपकी हाँ चाहिए", "kh-tag-clay"]
+          : post.state === "failed"
+            ? ["रुका · Failed", "kh-tag-bad"]
+            : [post.state, "bg-[var(--sand)]"];
 
-function PassportCard({ productId, live }: { productId: string; live: boolean }) {
+  async function act(fn: () => Promise<Post>, msg?: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      onChange(await fn());
+      if (msg) onToast(msg);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(sp.text ?? post.caption ?? "");
+      onToast("कॉपी हो गया · Caption copied");
+    } catch {
+      setError("Could not copy. Long-press the caption to copy it.");
+    }
+  }
+
   return (
-    <section className="kh-rise kh-card mb-4 overflow-hidden" style={vars({ "--i": 6 })}>
-      <div className="flex items-center gap-4 p-5">
-        <Seal ok size={96} label="Origin passport issued" />
-        <div>
-          <h2 className="text-xl font-extrabold">असली होने का पासपोर्ट</h2>
-          <p className="text-sm text-[var(--muted)]">Craft passport · signed record of who made it, where, and how long it took.</p>
-        </div>
+    <div className="kh-well p-3">
+      <div className="flex items-center gap-3">
+        <channel.icon size={19} className="shrink-0" />
+        <span className="flex-1 font-semibold">{channel.hi}</span>
+        <span className={`kh-tag ${tag[1]}`}>{tag[0]}</span>
       </div>
-      <div className="flex items-center gap-4 border-t border-[var(--line)] bg-[var(--khadi)] p-4">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={passportQrUrl(productId)} alt="Passport QR code" className="kh-pop h-28 w-28 rounded-xl bg-white p-1" style={vars({ "--i": 3 })} />
-        <div className="space-y-2 text-sm">
-          <p>Print this QR on the tag. A buyer scans it and sees your name, village and where the money goes.</p>
-          <div className="flex flex-wrap gap-2">
-            <a href={passportQrUrl(productId)} download="passport-qr.svg" className="kh-chip">
-              <Download size={14} /> QR
+      {post.state === "awaiting_approval" && (
+        <button className="kh-btn kh-btn-primary kh-btn-sm mt-3 w-full" disabled={busy} onClick={() => act(() => api.approvePost(post.id))}>
+          {busy ? <Loader2 size={16} className="kh-spin" /> : <Check size={16} />} हाँ · Approve
+        </button>
+      )}
+      {post.state === "publishing" && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {sp.intent_url ? (
+            <a
+              href={sp.intent_url}
+              target="_blank"
+              rel="noreferrer"
+              className="kh-btn kh-btn-dark kh-btn-sm"
+              onClick={() => sp.copy_caption_first && copy()}
+            >
+              <ExternalLink size={15} /> खोलें · Open
             </a>
-            <a href={`/p/${productId}`} target="_blank" rel="noreferrer" className="kh-chip">
-              <ExternalLink size={14} /> {live ? "देखें · View" : "Preview"}
+          ) : (
+            <button className="kh-btn kh-btn-dark kh-btn-sm" onClick={copy}>
+              <Copy size={15} /> Copy caption
+            </button>
+          )}
+          {sp.media_urls?.[0] ? (
+            <a href={sp.media_urls[0]} download className="kh-btn kh-btn-ghost kh-btn-sm" target="_blank" rel="noreferrer">
+              <Download size={15} /> {sp.media_urls[0].endsWith(".mp4") ? "Reel" : "Photo"}
             </a>
-          </div>
+          ) : (
+            <button className="kh-btn kh-btn-ghost kh-btn-sm" onClick={copy}>
+              <Copy size={15} /> Copy
+            </button>
+          )}
+          <button
+            className="kh-btn kh-btn-primary kh-btn-sm col-span-2"
+            disabled={busy}
+            onClick={() => act(() => api.confirmShared(post.id), "बढ़िया! · Marked as shared")}
+          >
+            <Check size={15} /> भेज दिया · I sent it
+          </button>
         </div>
-      </div>
-    </section>
+      )}
+      {post.state === "published" && post.channel === "page" && (sp.url || post.link) && (
+        <a href={sp.url ?? post.link} target="_blank" rel="noreferrer" className="mt-1.5 block truncate pl-8 text-sm text-[var(--clay)] underline">
+          {(sp.url ?? post.link).replace(/^https?:\/\//, "")}
+        </a>
+      )}
+      {error && (
+        <div className="mt-2">
+          <ErrorNote message={error} />
+        </div>
+      )}
+    </div>
   );
 }
 
 /* ---------- Change it ---------- */
 
 function Revise({ kit, onJob }: { kit: Kit; onJob: (j: Job, k: Kit) => void }) {
-  const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const quick = ["छोटा करो · Make it shorter", "और प्यारा लिखो · Warmer", "दाम मत लिखो · Leave out the price"];
+  const quick = [
+    ["छोटा करो", "Make it shorter"],
+    ["और प्यारा लिखो", "Make it warmer"],
+    ["दाम मत लिखो", "Leave out the price"],
+  ];
 
   async function go() {
     setBusy(true);
@@ -630,7 +883,6 @@ function Revise({ kit, onJob }: { kit: Kit; onJob: (j: Job, k: Kit) => void }) {
     try {
       const res = await api.reviseKit(kit.id, text);
       if (res.job) onJob(res.job, res.kit);
-      setOpen(false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -639,24 +891,121 @@ function Revise({ kit, onJob }: { kit: Kit; onJob: (j: Job, k: Kit) => void }) {
   }
 
   return (
-    <>
-      <button className="kh-btn kh-btn-ghost mb-2 w-full" onClick={() => setOpen(true)}>
-        <Wand2 size={18} /> बदलाव चाहिए · Change something
+    <div>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {quick.map(([hi, en]) => (
+          <button key={en} className="kh-chip" aria-pressed={text === en} onClick={() => setText(en)}>
+            {hi}
+          </button>
+        ))}
+      </div>
+      <textarea className="kh-input min-h-28" placeholder="Or say it in your words…" value={text} onChange={(e) => setText(e.target.value)} />
+      {error && (
+        <div className="mt-2">
+          <ErrorNote message={error} />
+        </div>
+      )}
+      <button className="kh-btn kh-btn-primary kh-btn-lg mt-3 w-full" disabled={!text.trim() || busy} onClick={go}>
+        {busy ? <Loader2 className="kh-spin" /> : <Wand2 />} फिर से बनाओ · Remake
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="क्या बदलें? · What to change?">
-        <div className="mb-3 flex flex-wrap gap-2">
-          {quick.map((q) => (
-            <button key={q} className="kh-chip" onClick={() => setText(q.split(" · ")[1])}>
-              {q}
-            </button>
+    </div>
+  );
+}
+
+/* ---------- What we heard: her words, and the name and story we wrote from them ---------- */
+
+function Words({ kit, onChange }: { kit: Kit; onChange: (k: Kit) => void }) {
+  const p = kit.product;
+  const [titleHi, setTitleHi] = useState(p?.title_hi ?? "");
+  const [titleEn, setTitleEn] = useState(p?.title_en ?? "");
+  const [lang, setLang] = useState<"hi" | "en">("hi");
+  const storyKey = lang === "hi" ? (kit.story_local ? "story_local" : "story_hi") : "story_en";
+  const [stories, setStories] = useState({ hi: kit.story_local || kit.story_hi || "", en: kit.story_en || "" });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const facts = [p?.category, p?.material, p?.technique].filter((x): x is string => !!x);
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    const body: Record<string, unknown> = {};
+    if (titleHi !== (p?.title_hi ?? "")) body.title_hi = titleHi;
+    if (titleEn !== (p?.title_en ?? "")) body.title_en = titleEn;
+    if (stories.hi !== (kit.story_local || kit.story_hi || "")) body[kit.story_local ? "story_local" : "story_hi"] = stories.hi;
+    if (stories.en !== (kit.story_en || "")) body.story_en = stories.en;
+    try {
+      onChange(Object.keys(body).length ? await api.updateKit(kit.id, body) : kit);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {kit.transcript && (
+        <figure className="kh-well p-4">
+          <figcaption className="mb-1 flex items-center justify-between text-sm text-[var(--muted)]">
+            <span>हमने सुना · We heard{kit.language ? ` · ${kit.language.toUpperCase()}` : ""}</span>
+            <Listen text={kit.transcript} lang={kit.language === "en" ? "en-IN" : "hi-IN"} />
+          </figcaption>
+          <blockquote className="text-[1.05rem] italic leading-relaxed">“{kit.transcript}”</blockquote>
+          {kit.audio_url && (
+            <audio controls preload="none" src={kit.audio_url} className="mt-3 w-full">
+              Your recording
+            </audio>
+          )}
+        </figure>
+      )}
+      {facts.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {facts.map((f) => (
+            <span key={f} className="kh-tag bg-[var(--sand)] capitalize">
+              {f.replace(/_/g, " ")}
+            </span>
           ))}
         </div>
-        <textarea className="kh-input min-h-28" placeholder="Say what to change…" value={text} onChange={(e) => setText(e.target.value)} />
-        {error && <div className="mt-2"><ErrorNote message={error} /></div>}
-        <button className="kh-btn kh-btn-haldi kh-btn-lg mt-3 w-full" disabled={!text.trim() || busy} onClick={go}>
-          {busy ? <Loader2 className="kh-spin" /> : <Wand2 />} फिर से बनाओ · Remake
-        </button>
-      </Sheet>
-    </>
+      )}
+      {p && (
+        <>
+          <label className="block">
+            <span className="kh-label">नाम · Name (हिंदी)</span>
+            <input className="kh-input" value={titleHi} maxLength={160} onChange={(e) => setTitleHi(e.target.value)} />
+          </label>
+          <label className="block">
+            <span className="kh-label">Name (English)</span>
+            <input className="kh-input" value={titleEn} maxLength={160} onChange={(e) => setTitleEn(e.target.value)} />
+          </label>
+        </>
+      )}
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <span className="kh-label mb-0">कहानी · Story</span>
+          <div className="flex rounded-full bg-[var(--sand)] p-1 text-sm font-semibold" role="group" aria-label="Story language">
+            {(["hi", "en"] as const).map((l) => (
+              <button
+                key={l}
+                aria-pressed={lang === l}
+                onClick={() => setLang(l)}
+                className={`rounded-full px-3 py-1 transition ${lang === l ? "bg-[var(--surface)] shadow-sm" : "text-[var(--muted)]"}`}
+              >
+                {l === "hi" ? "हिंदी" : "English"}
+              </button>
+            ))}
+          </div>
+        </div>
+        <textarea
+          key={storyKey}
+          className="kh-input min-h-32"
+          value={stories[lang]}
+          onChange={(e) => setStories({ ...stories, [lang]: e.target.value })}
+        />
+      </div>
+      {error && <ErrorNote message={error} />}
+      <button className="kh-btn kh-btn-primary kh-btn-lg w-full" disabled={saving || (!!p && !titleHi.trim() && !titleEn.trim())} onClick={save}>
+        {saving ? <Loader2 size={18} className="kh-spin" /> : <Check size={18} />} रखें · Save
+      </button>
+    </div>
   );
 }

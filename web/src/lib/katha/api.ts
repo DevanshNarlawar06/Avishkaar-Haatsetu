@@ -1,11 +1,12 @@
 "use client";
 
-/* Typed client for the Haath-Katha API. Runs in the browser: public pages are
+/* Typed client for the HaatSetu API. Runs in the browser: public pages are
    fetched from the buyer's own device so opens are counted per person, and the
    studio keeps its token in localStorage. */
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "https://haatsetu-api.onrender.com/api/v1";
+import { resolveApiBase } from "@/lib/api-base";
+
+export const API_BASE = resolveApiBase();
 
 const TOKEN_KEY = "hk.token";
 const USER_KEY = "hk.user";
@@ -54,7 +55,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     res = await fetch(`${API_BASE}${path}`, { ...init, headers, cache: "no-store" });
   } catch {
-    throw new ApiError(0, "offline", "Could not reach Haath-Katha. Check your connection.");
+    throw new ApiError(0, "offline", "Could not reach HaatSetu. Check your connection.");
   }
   if (res.status === 401 && session) clearSession();
   if (!res.ok) {

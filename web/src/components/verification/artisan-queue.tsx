@@ -82,7 +82,7 @@ export function ArtisanQueue() {
           ) : state.status === "error" ? (
             <div className="flex flex-col items-center px-5 py-12 text-center">
               <CloudOff className="size-10 text-brick" aria-hidden />
-              <h3 className="mt-3 text-lg font-bold">Could not reach the Haath-Katha API</h3>
+              <h3 className="mt-3 text-lg font-bold">Could not reach the HaatSetu API</h3>
               <p className="mt-1 max-w-md text-base text-muted-foreground">
                 The queue is unavailable right now. Nothing has been changed. Try again in a moment.
               </p>
@@ -126,7 +126,7 @@ export function ArtisanQueue() {
                     <TableCell>{a.craft ?? "—"}</TableCell>
                     <TableCell className="tabular text-muted-foreground">{a.submitted_date}</TableCell>
                     <TableCell>
-                      <Badge className="border-ink bg-saffron text-ink">
+                      <Badge className="border-transparent bg-saffron text-ink">
                         <Clock aria-hidden />
                         {a.verification_status || "Pending"}
                       </Badge>

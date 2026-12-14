@@ -27,7 +27,7 @@ export function ChannelSplit() {
       </CardHeader>
 
       <CardContent>
-        <div className="flex h-4 w-full overflow-hidden rounded-full border-2 border-ink">
+        <div className="flex h-4 w-full overflow-hidden rounded-full border border-border">
           {channels.map((c, i) => (
             <div
               key={c.channel}
@@ -41,7 +41,7 @@ export function ChannelSplit() {
           {channels.map((c, i) => (
             <li key={c.channel} className="flex items-center gap-3 text-sm">
               <span
-                className="size-3.5 shrink-0 rounded-[4px] border border-ink"
+                className="size-3.5 shrink-0 rounded-[4px] border border-border"
                 style={{ background: tones[i] }}
               />
               <span className="flex-1 font-medium">{c.channel}</span>
