@@ -12,6 +12,13 @@ const TOKEN_KEY = "hk.token";
 const USER_KEY = "hk.user";
 
 /** `onboarded` is false for a new artisan until she finishes onboarding. Missing on older sessions: treat as done. */
+export type VoiceAnswer = {
+  field: string;
+  transcript: string;
+  value: string | number | null;
+  follow_up: string | null;
+};
+
 export type Session = { token: string; userId: string; name: string; role: string; onboarded?: boolean };
 
 export function getSession(): Session | null {
@@ -275,6 +282,15 @@ export const api = {
   finishOnboarding: () => request<Profile>("/onboarding/done", { method: "POST" }),
   updateProfile: (body: Partial<Profile> & { name?: string }) =>
     request<Profile>("/profile", { method: "PATCH", body: json(body) }),
+  /** One spoken answer to one question. `followUpAsked`: this answers our follow-up. */
+  voiceAnswer: (field: string, audio: Blob, opts: { language?: string; followUpAsked?: boolean } = {}) => {
+    const fd = new FormData();
+    fd.append("audio", audio, "answer.wav");
+    fd.append("field", field);
+    if (opts.language) fd.append("language", opts.language);
+    if (opts.followUpAsked) fd.append("follow_up_asked", "true");
+    return request<VoiceAnswer>("/voice/answer", { method: "POST", body: fd, signal: AbortSignal.timeout(60_000) });
+  },
   profileFromVoice: (audio: Blob) => {
     const fd = new FormData();
     fd.append("audio", audio, "intro.wav");

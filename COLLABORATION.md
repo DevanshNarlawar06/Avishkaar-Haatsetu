@@ -58,6 +58,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-15 · Sarthak · New: `POST /voice/answer` (form: `audio`, `field`, optional `language`, `follow_up_asked`) returns `{field, transcript, value, follow_up}`: one spoken answer to one question, with one follow-up question when the answer was vague. Changed (additive): `POST /kits` takes `answers` (JSON of what/how/how_long/special) and `audio` is now optional when `answers` is sent. Old clients that send `audio` keep working.
 - 2026-12-15 · Sarthak · Changed (additive): `GET /health` gains `voice` (who hears voice notes). New optional settings `GROQ_API_KEY` and `GROQ_API_KEY_FALLBACK`: when set, Groq Whisper transcribes every voice note (profile, kit, change requests, old listing call) and Gemini gets text instead of audio. No key, a Groq failure, or a language Whisper doesn't know (or, mai, sat, ks, kok, doi, mni, brx) falls back to Gemini audio as before. No request or response shape changed.
 - 2026-12-14 · Sarthak · New, public: `GET /i18n/languages` (23 languages and the active provider) and `POST /i18n/translate` `{target, source="en", texts[]}` → `{target, texts[]}` (at most 80 lines and 12,000 characters, 30 calls a minute per address). Uses Bhashini when `BHASHINI_*` keys are set, then Gemini, else it returns the text unchanged. Additive.
 - 2026-12-14 · Sarthak · Onboarding: `Token` (from `/auth/otp/verify` and `/auth/firebase`), `GET /auth/me` and `ProfileOut` gain `onboarded: bool`. New `POST /onboarding/done` marks it. Users who already set their name count as onboarded. Migration `b2d0_onboarding` adds one nullable column, `users.onboarded_at`. Additive; old clients ignore the field.
@@ -83,6 +84,7 @@ Newest first.
 
 - **Voice was slow, not broken.** `/profile/voice` took 85 s on Render because it used the default thinking model. It now uses the lite models with no thinking and answers in about 11 s live (6 s locally).
 - **Groq hears voice now** (`api/app/services/ai/groq.py`). Two keys: the second takes over on 429/401/403/5xx. Then Gemini. Tests: `api/tests/test_groq.py`.
+- **One question at a time.** New piece and onboarding now ask one question per screen (`web/src/components/katha/voice-question.tsx`), show what was heard, and ask one follow-up when an answer was vague. The listing is then written by one Gemini call from the answers as text. "Rather say it all in one voice note?" keeps the old screen.
 - **To switch it on:** put `GROQ_API_KEY` and `GROQ_API_KEY_FALLBACK` on Render (and in `api/.env` for local). `/status` shows a "Voice" row that says which provider is hearing.
 
 ### 2026-12-14 (later) · Sarthak (Claude) · `feat/languages-onboarding-supabase`

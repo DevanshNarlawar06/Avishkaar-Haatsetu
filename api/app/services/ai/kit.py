@@ -144,6 +144,7 @@ def generate_kit_content(
     language_hint: str | None = None,
     instruction: str | None = None,
     previous: dict | None = None,
+    answers: dict[str, str] | None = None,
 ) -> KitContent:
     """Voice note + photos -> validated KitContent.
 
@@ -166,7 +167,21 @@ def generate_kit_content(
     if instruction:
         prompt += f"\nShe asked for this change: {instruction}"
 
-    parts = [voice_part(types, audio, audio_mime, language_hint)]
+    if answers:
+        # She answered one question at a time; we already heard each answer.
+        asked = {
+            "what": "What is it?",
+            "how": "How did you make it?",
+            "how_long": "How long did it take?",
+            "special": "What makes it special?",
+            "free": "Anything else?",
+        }
+        said = "\n".join(f"Q: {asked.get(k, k)}\nA: {v}" for k, v in answers.items())
+        parts = [f"Instead of one voice note, she answered these questions:\n{said}"]
+        if audio:
+            parts.append(voice_part(types, audio, audio_mime, language_hint))
+    else:
+        parts = [voice_part(types, audio, audio_mime, language_hint)]
     parts += [types.Part.from_bytes(data=data, mime_type=mime) for data, mime in images[:3]]
     parts.append(prompt)
 

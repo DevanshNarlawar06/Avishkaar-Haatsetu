@@ -34,6 +34,26 @@ MAX_PHOTO_BYTES = 12 * 1024 * 1024
 MAX_PHOTOS = 3
 
 
+ANSWER_KEYS = ("what", "how", "how_long", "special", "free")
+
+
+def _parse_answers(raw: str | None) -> dict[str, str]:
+    """{"what": "...", ...} from the form, keeping only known, non-empty answers."""
+    if not raw:
+        return {}
+    import json
+
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise AppError("answers must be JSON").as_http() from exc
+    if not isinstance(data, dict):
+        raise AppError("answers must be a JSON object").as_http()
+    return {
+        k: str(v).strip()[:1500] for k, v in data.items() if k in ANSWER_KEYS and str(v).strip()
+    }
+
+
 def _owned_kit(session, kit_id: uuid.UUID, artisan_id: uuid.UUID) -> MarketingKit:
     kit = session.get(MarketingKit, kit_id)
     if kit is None or kit.artisan_id != artisan_id:
@@ -47,8 +67,11 @@ async def create_kit(
     session: SessionDep,
     background: BackgroundTasks,
     client_id: Annotated[str, Form(min_length=4, max_length=60)],
-    audio: Annotated[UploadFile, File()],
     photos: Annotated[list[UploadFile], File()],
+    audio: Annotated[UploadFile | None, File()] = None,
+    # The one-question-at-a-time screens send what she said to each question
+    # as JSON ({"what": "...", "how": "..."}) instead of one long voice note.
+    answers: Annotated[str | None, Form(max_length=8000)] = None,
     language: Annotated[str | None, Form(max_length=8)] = None,
     hours_of_work: Annotated[float | None, Form(ge=0, le=2000)] = None,
     material_cost: Annotated[int | None, Form(ge=0)] = None,
@@ -71,12 +94,13 @@ async def create_kit(
     if len(photos) > MAX_PHOTOS:
         raise AppError(f"At most {MAX_PHOTOS} photos").as_http()
 
-    audio_bytes = await audio.read()
-    if not audio_bytes:
-        raise AppError("Empty voice note").as_http()
+    said = _parse_answers(answers)
+    audio_bytes = await audio.read() if audio is not None else b""
+    if not audio_bytes and not said:
+        raise AppError("Tell us about the piece first").as_http()
     if len(audio_bytes) > MAX_AUDIO_BYTES:
         raise AppError("Voice note is too long. Keep it under two minutes.").as_http()
-    audio_mime = (audio.content_type or "audio/wav").split(";")[0]
+    audio_mime = ((audio.content_type if audio else None) or "audio/wav").split(";")[0]
     if audio_mime == "application/octet-stream":
         audio_mime = "audio/wav"
 
@@ -111,12 +135,13 @@ async def create_kit(
     session.add(kit)
     session.flush()
 
-    kit.audio_url = await run_in_threadpool(
-        media.save,
-        audio_bytes,
-        media.kit_path(str(kit.id), "voice", media.extension_for(audio_mime, "wav")),
-        audio_mime,
-    )
+    if audio_bytes:
+        kit.audio_url = await run_in_threadpool(
+            media.save,
+            audio_bytes,
+            media.kit_path(str(kit.id), "voice", media.extension_for(audio_mime, "wav")),
+            audio_mime,
+        )
     urls = []
     for data, mime in images:
         urls.append(
@@ -143,7 +168,9 @@ async def create_kit(
     session.commit()
     jobs.set_step(session, job, "upload", jobs.DONE)
 
-    background.add_task(run_kit_job, job.id, kit.id, audio_bytes, audio_mime, images)
+    background.add_task(
+        run_kit_job, job.id, kit.id, audio_bytes, audio_mime, images, None, said or None
+    )
     log.info("kit_started", kit_id=str(kit.id), photos=len(images), by_helper=user.id != artisan.id)
     session.refresh(kit)
     return KitCreated(kit=kit_out(session, kit), job=job_out(job))

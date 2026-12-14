@@ -6,20 +6,21 @@
  *   1. Pick a language (any of the 22, or English). Everything after speaks it.
  *   2. The story, in four screens: speak, fair price, the Craft Passport, your yes.
  *   3. Sign in with the phone (the studio layout's SignIn).
- *   4. About you: name, village, craft, by voice or by typing.
+ *   4. About you: name, village, district, craft, years. One question per
+ *      screen, by voice or by typing, with a follow-up when we did not get it.
  *   5. Your wage: the number the fair-price floor is built on.
  *
  * Steps 1 and 2 are remembered on the phone; 4 and 5 on her account
  * (POST /onboarding/done), so a new phone does not ask her again.
  */
-import { ArrowRight, BadgeCheck, Check, Hand, IndianRupee, Loader2, Mic, Square } from "lucide-react";
+import { ArrowRight, BadgeCheck, Check, Hand, IndianRupee, Loader2, Mic } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { LanguageGrid, LanguagePicker } from "@/components/katha/language-picker";
 import { Bi, ErrorNote, Shell, Wordmark, useBilingual, vars } from "@/components/katha/ui";
 import { setLang, useLang } from "@/i18n/client";
 import { api, getSession, saveSession, type Profile } from "@/lib/katha/api";
-import { type Recorder, startRecording, useReleaseMic } from "@/lib/katha/audio";
+import { VoiceQuestion } from "@/components/katha/voice-question";
 
 export const INTRO_KEY = "hs.intro";
 
@@ -149,15 +150,21 @@ export function Story({ onDone }: { onDone: () => void }) {
 
 type Form = { name: string; village: string; district: string; craft: string; years_experience: string; wage_per_hour: string };
 
+const ABOUT: { field: keyof Form; hi: string; en: string; optional?: boolean; numeric?: boolean }[] = [
+  { field: "name", hi: "आपका नाम क्या है?", en: "What is your name?" },
+  { field: "village", hi: "आप किस गाँव या शहर से हैं?", en: "Which village or town are you from?" },
+  { field: "district", hi: "वह किस ज़िले में है?", en: "Which district is that in?", optional: true },
+  { field: "craft", hi: "आप क्या बनाती हैं?", en: "What do you make?" },
+  { field: "years_experience", hi: "आप कितने साल से यह काम कर रही हैं?", en: "How many years have you done this work?", optional: true, numeric: true },
+];
+
 export function AboutYou({ onDone }: { onDone: () => void }) {
   const lang = useLang();
   const [step, setStep] = useState<"about" | "wage">("about");
+  const [qi, setQi] = useState(0);
   const [form, setForm] = useState<Form>({ name: "", village: "", district: "", craft: "", years_experience: "", wage_per_hour: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [rec, setRec] = useState<Recorder | null>(null);
-  const [listening, setListening] = useState(false);
-  useReleaseMic(rec);
 
   useEffect(() => {
     api
@@ -176,39 +183,10 @@ export function AboutYou({ onDone }: { onDone: () => void }) {
       .catch(() => {});
   }, []);
 
-  const [speakTitle, speakSub] = useBilingual(rec ? "रोकने के लिए दबाइए" : "बोलकर बताइए", rec ? "Tap to stop" : "Say your name, village and craft");
   const [wageWhy, wageWhyEn] = useBilingual(
     "एक घंटे के काम के लिए आप कम से कम कितना चाहती हैं? इसी से हर चीज़ का न्यूनतम दाम बनेगा। ख़ाली छोड़ें तो हम सरकारी न्यूनतम मज़दूरी लेंगे।",
     "What should one hour of your work earn, at the least? Every piece's lowest price is built from this. Leave it empty and we use the government minimum wage.",
   );
-
-  async function voice() {
-    if (rec) {
-      setRec(null);
-      setListening(true);
-      try {
-        const out = await api.profileFromVoice(await rec.stop());
-        setForm((f) => ({
-          ...f,
-          name: out.name || f.name,
-          village: out.village || f.village,
-          district: out.district || f.district,
-          craft: out.craft || f.craft,
-          years_experience: out.years_experience ? String(out.years_experience) : f.years_experience,
-        }));
-      } catch (e) {
-        setError((e as Error).message);
-      } finally {
-        setListening(false);
-      }
-    } else {
-      try {
-        setRec(await startRecording());
-      } catch {
-        setError("Allow the microphone to fill this by voice.");
-      }
-    }
-  }
 
   async function saveAbout() {
     setBusy(true);
@@ -246,23 +224,9 @@ export function AboutYou({ onDone }: { onDone: () => void }) {
     }
   }
 
-  const input = (k: keyof Form, hi: string, en: string, numeric = false) => (
-    <label className="block">
-      <span className="kh-label">
-        <Bi hi={hi} en={en} />
-      </span>
-      <input
-        className="kh-input mt-1"
-        inputMode={numeric ? "numeric" : undefined}
-        value={form[k]}
-        onChange={(e) => setForm({ ...form, [k]: numeric ? e.target.value.replace(/\D/g, "") : e.target.value })}
-      />
-    </label>
-  );
-
   if (step === "wage") {
     return (
-      <Shell onBack={() => setStep("about")} right={<LanguagePicker />}>
+      <Shell onBack={() => { setQi(ABOUT.length - 1); setStep("about"); }} right={<LanguagePicker />}>
         <div className="flex min-h-[calc(100dvh-9rem)] flex-col justify-between">
           <div>
             <span className="kh-rise grid h-16 w-16 place-items-center rounded-full bg-[var(--haldi-soft)] text-[var(--clay)]">
@@ -299,46 +263,29 @@ export function AboutYou({ onDone }: { onDone: () => void }) {
     );
   }
 
+  const q = ABOUT[qi];
+  const last = qi === ABOUT.length - 1;
   return (
-    <Shell right={<LanguagePicker />}>
-      <div className="space-y-4 pt-2">
-        <h1 className="kh-rise text-[1.9rem] leading-[1.12]">
-          <Bi hi="अपने बारे में बताइए" en="Tell us about you" />
-        </h1>
-        <p className="kh-rise text-[var(--muted)]" style={vars({ "--i": 1 })}>
-          <Bi hi="यह आपके पेज पर ख़रीदार देखेंगे।" en="Buyers see this on your page." />
-        </p>
-
-        <button
-          onClick={voice}
-          disabled={listening}
-          className={`kh-rise flex w-full items-center gap-4 rounded-[24px] p-4 text-left text-white transition-colors ${rec ? "bg-[var(--clay)]" : "bg-[var(--ink)]"}`}
-          style={vars({ "--i": 2 })}
-        >
-          <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white/15 ${rec ? "kh-rings" : ""}`}>
-            {listening ? <Loader2 className="kh-spin" /> : rec ? <Square fill="currentColor" /> : <Mic />}
-          </span>
-          <span className="leading-tight" lang={lang}>
-            <span className="display block text-lg font-bold">{speakTitle}</span>
-            {speakSub && <span className="text-sm opacity-80">{speakSub}</span>}
-          </span>
-        </button>
-
-        {input("name", "आपका नाम", "Your name")}
-        <div className="grid grid-cols-2 gap-3">
-          {input("village", "गाँव या शहर", "Village or town")}
-          {input("district", "ज़िला", "District")}
+    <Shell right={<LanguagePicker />} onBack={qi > 0 ? () => setQi(qi - 1) : undefined}>
+      <VoiceQuestion
+        key={q.field}
+        field={q.field}
+        hi={q.hi}
+        en={q.en}
+        value={form[q.field]}
+        onChange={(v) => setForm((f) => ({ ...f, [q.field]: v }))}
+        onNext={() => (last ? saveAbout() : setQi(qi + 1))}
+        step={qi + 1}
+        total={ABOUT.length}
+        optional={q.optional}
+        numeric={q.numeric}
+        nextLabel={busy ? <Loader2 className="kh-spin" /> : undefined}
+      />
+      {error && (
+        <div className="mt-3">
+          <ErrorNote message={error} />
         </div>
-        <div className="grid grid-cols-[1fr_7rem] gap-3">
-          {input("craft", "आपका हुनर", "Your craft")}
-          {input("years_experience", "कितने साल", "Years", true)}
-        </div>
-
-        {error && <ErrorNote message={error} />}
-        <button className="kh-btn kh-btn-primary kh-btn-lg w-full" disabled={busy || !form.name.trim()} onClick={saveAbout}>
-          {busy ? <Loader2 className="kh-spin" /> : null} <Bi hi="आगे" en="Next" /> <ArrowRight size={20} className="rtl:rotate-180" />
-        </button>
-      </div>
+      )}
     </Shell>
   );
 }

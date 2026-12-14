@@ -175,6 +175,7 @@ def run_kit_job(
     audio_mime: str,
     images: list[tuple[bytes, str]],
     instruction: str | None = None,
+    answers: dict[str, str] | None = None,
 ) -> None:
     """Entry point for BackgroundTasks. Owns its own database session."""
     with db.new_session() as session:
@@ -235,6 +236,7 @@ def run_kit_job(
                 language_hint=kit.language,
                 instruction=instruction,
                 previous=previous,
+                answers=answers,
             )
             _apply_content(kit, product, content)
             session.add(kit)
