@@ -48,7 +48,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | 22 languages: language switch, Bhashini/Gemini translation API, landing in all 22 | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
 | Onboarding: language → story → sign-in → about you → wage | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
 | Pricing without training: craft margins + comparables, floor first | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
-| API on Render (blueprint ready; needs the dashboard steps in `docs/deploy.md`) | _open (Sarthak)_ | | |
+| API on Render: https://haatsetu-api-oop4.onrender.com (deploys `feat/languages-onboarding-supabase`; switch to `main` after merge) | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | live |
 | Android app: adopt Mitti tokens + new `logo.svg` (see `DESIGN.md`) | _open (Devansh)_ | | |
 | Android app: switch to kits + posts endpoints | _open_ | | |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
@@ -79,6 +79,8 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 Newest first.
 
 ### 2026-12-14 (later) · Sarthak (Claude) · `feat/languages-onboarding-supabase`
+**API is hosted now:** https://haatsetu-api-oop4.onrender.com (Render, free plan, so the first call after 15 idle minutes takes about 50 s). The Android app can point at it under Settings → HaatSetu API address. It uses the same Supabase database as the local backend.
+
 **Database: Supabase now.** The new project `haatsetu` (Mumbai) has every table, and Sarthak's local backend uses it, so what you make in the studio is stored there, not in `dev.db`. To use it, ask Sarthak for the `DATABASE_URL` line for `api/.env`; without it `dev_local.py` still falls back to SQLite. Setup details and the Render steps are in `docs/deploy.md` §1 and §3. One thing is left to do by hand: put the Supabase secret key in `SUPABASE_SERVICE_KEY`, so photos go to Storage.
 
 **Languages.** All 22 scheduled languages plus English.

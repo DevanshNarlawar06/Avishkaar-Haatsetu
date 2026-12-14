@@ -53,6 +53,10 @@ The steps below are how it was set up, for a fresh project.
 
 ## 3. API on Render
 
+**Done on 2026-12-14.** The service `haatsetu-api` (free plan, Singapore) is live at **https://haatsetu-api-oop4.onrender.com** (health: `/api/v1/health`). It's in Sarthak's Render workspace and was created through the Render API, not the blueprint. It builds the Docker image from `api/` on branch `feat/languages-onboarding-supabase` and redeploys on every push. **Once PR #3 is merged, switch the branch to `main`** (Settings → Build & Deploy → Branch). Its environment has the Supabase `DATABASE_URL`, both Gemini keys, the passport keys from `api/data/dev_keys.json`, a generated `SECRET_KEY`, `PUBLIC_API_URL`, `PUBLIC_WEB_URL`, and `CORS_ORIGINS=https://haathsetu.vercel.app,http://localhost:3000`. Still to add: `SUPABASE_URL` together with `SUPABASE_SERVICE_KEY` (set one without the other and uploads break), and the Bhashini keys.
+
+How to set it up from scratch:
+
 1. Push this repo to GitHub (done: `Avishkaar-Haatsetu`) and give Render access to it.
 2. Render → **New → Blueprint** → pick the repo. Render reads `api/render.yaml` and creates the `haatsetu-api` web service. If the blueprint is not detected, create a **Web Service** by hand: runtime Docker, root directory `api`, health check path `/api/v1/health`.
 3. In the service's **Environment** tab, fill in every value marked "sync: false" in `render.yaml`: `DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_LISTING_API_KEY`, `SUPABASE_SERVICE_KEY`, `PASSPORT_PRIVATE_KEY_HEX`, `PASSPORT_PUBLIC_KEY_HEX`, and `BHASHINI_USER_ID` / `BHASHINI_ULCA_API_KEY` once registered (and `FIREBASE_PROJECT_ID` if used).
