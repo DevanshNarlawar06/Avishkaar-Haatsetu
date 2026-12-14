@@ -1,0 +1,106 @@
+{
+  "skip": "Skip to content",
+  "nav": {
+    "how": "How it works",
+    "film": "The film",
+    "passport": "Craft Passport",
+    "console": "For programmes"
+  },
+  "cta": "Open the app",
+  "hero": {
+    "eyebrow": "For India’s makers",
+    "title": [
+      "Made by hand.",
+      "Sold by the maker."
+    ],
+    "body": "Speak about your work in your own language. HaatSetu makes the listing, works out a fair price and signs a Craft Passport any buyer can check.",
+    "primary": "Start with your voice",
+    "secondary": "See a passport",
+    "watch": "Watch the film",
+    "phone": {
+      "listening": "Listening…",
+      "said": "This stole took me eighteen hours. Sujani stitch, the way my mother taught me."
+    }
+  },
+  "film": {
+    "eyebrow": "The film",
+    "title": [
+      "One minute.",
+      "One maker’s day."
+    ],
+    "sound": "Watch with sound",
+    "mute": "Mute"
+  },
+  "how": {
+    "eyebrow": "How it works",
+    "title": "Three steps. No typing.",
+    "steps": [
+      {
+        "title": "Speak",
+        "body": "Tap the button and talk about the piece, in any language."
+      },
+      {
+        "title": "Snap",
+        "body": "One to three photos. We clean up the best one."
+      },
+      {
+        "title": "Say yes",
+        "body": "See the story and the fair price. Nothing goes out until you say yes."
+      }
+    ]
+  },
+  "reel": {
+    "eyebrow": "Made for sharing",
+    "title": [
+      "Then a few clips",
+      "become a reel."
+    ],
+    "body": "Her own clips, cut into a reel with her name and her town on it. She checks it, then shares it to Instagram or WhatsApp in one tap.",
+    "caption": "Hand-stitched in Kolhapur",
+    "maker": "Kamla Devi · Kolhapur",
+    "share": "Share to Instagram",
+    "sample": "Sample reel"
+  },
+  "passport": {
+    "eyebrow": "The Craft Passport",
+    "title": "Every piece carries proof of who made it.",
+    "body": "A QR on the tag opens a signed record. Change one letter and the check fails, so a copy cannot pass as the real thing.",
+    "points": [
+      "Who made it, and where",
+      "How many hours of handwork",
+      "How much of the price pays the maker"
+    ],
+    "sample": "Example passport",
+    "open": "Open a live passport"
+  },
+  "promise": {
+    "eyebrow": "For the people, by the people",
+    "title": "Built around three promises.",
+    "items": [
+      {
+        "title": "A wage floor",
+        "body": "Hours and costs set a price that cannot be pushed below a fair wage, by anyone."
+      },
+      {
+        "title": "The maker’s yes, always",
+        "body": "No post, price or message goes out without the maker’s own approval."
+      },
+      {
+        "title": "In your language",
+        "body": "Voice first, read aloud, Hindi first. Built for a first smartphone on a weak signal."
+      }
+    ]
+  },
+  "closing": {
+    "title": "Bring your craft. We will bring the market.",
+    "tagline": "The voice-first marketplace for India’s makers",
+    "primary": "Open the app",
+    "apk": "Android app"
+  },
+  "footer": {
+    "console": "Programme console",
+    "code": "Source code",
+    "note": "Made for AVISHKAAR · Digital Empowerment for Rural Communities",
+    "photos": "Craft photos: Wikimedia Commons"
+  }
+}

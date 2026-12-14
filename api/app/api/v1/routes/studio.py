@@ -185,6 +185,25 @@ def update_profile(
     return profile_out(session, artisan)
 
 
+@router.post("/onboarding/done", response_model=ProfileOut)
+def finish_onboarding(user: CurrentUser, session: SessionDep) -> ProfileOut:
+    """She has picked her language, heard the story and said who she is."""
+    if user.onboarded_at is None:
+        user.onboarded_at = utcnow()
+        user.updated_at = utcnow()
+        session.add(user)
+        audit.record(
+            session,
+            actor_id=user.id,
+            artisan_id=user.id,
+            action="onboarding.done",
+            entity="user",
+            entity_id=user.id,
+        )
+        session.commit()
+    return profile_out(session, user)
+
+
 # --- Home ------------------------------------------------------------------
 
 

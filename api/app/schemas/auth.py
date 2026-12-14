@@ -22,6 +22,8 @@ class Token(BaseModel):
     role: Role
     user_id: str
     name: str
+    # False for a new artisan: the app walks her through onboarding first.
+    onboarded: bool = True
 
 
 class FirebaseSignIn(BaseModel):

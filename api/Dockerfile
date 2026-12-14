@@ -38,4 +38,6 @@ ENV PORT=8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
   CMD curl -fsS "http://localhost:${PORT}/api/v1/health" || exit 1
 
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]
+# Bring the schema up to date before serving. Migrations are hand-written and
+# only ever add (api/README.md), so this is safe to run on every deploy.
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]

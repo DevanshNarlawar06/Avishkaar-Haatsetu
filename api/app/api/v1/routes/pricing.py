@@ -20,6 +20,10 @@ router = APIRouter(prefix="/pricing", tags=["pricing"])
 
 @router.post("/suggest", response_model=PriceResponse)
 def suggest(body: PriceRequest, session: SessionDep) -> PriceResponse:
+    comparables = find_comparables(
+        session, body.category, body.material, body.technique
+    )
+
     suggestion = suggest_price(
         PriceInput(
             category=body.category,
@@ -30,18 +34,18 @@ def suggest(body: PriceRequest, session: SessionDep) -> PriceResponse:
             material_cost=body.material_cost,
             title=body.title,
             description=body.description,
-        )
-    )
-
-    comparables = find_comparables(
-        session, body.category, body.material, body.technique
+        ),
+        comparable_prices=[c.price for c in comparables],
     )
 
     # Ask the model to place this piece against real listings. If it is
     # unreachable we still return the cost based band rather than an error,
     # because an artisan waiting on a bad connection needs a number.
     p10, p50, p90 = suggestion.p10, suggestion.p50, suggestion.p90
-    method, rationale, confidence = "cost", "", "low"
+    # "trained" once LightGBM has real sales to learn from; "rules" is the
+    # margin table plus comparables (rules.py), which needs no training.
+    method = "trained" if suggestion.model_used else "rules"
+    rationale, confidence = "", "low"
 
     try:
         opinion = ask_market(

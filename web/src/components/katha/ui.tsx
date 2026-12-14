@@ -10,6 +10,7 @@ import { BrandWordmark } from "@/components/brand-wordmark";
 import { LogoMark } from "@/components/shell/wordmark";
 import type { Step } from "@/lib/katha/api";
 import { BRAND } from "@/lib/brand";
+import { useLang, useTranslation } from "@/i18n/client";
 
 type CSSVars = React.CSSProperties & Record<`--${string}`, string | number>;
 export const vars = (v: Record<string, string | number>) => v as CSSVars;
@@ -118,6 +119,10 @@ const TABS = [
   { href: "/studio/profile", icon: UserRound, hi: "मैं", en: "Me" },
 ];
 
+function TabLabel({ hi, en }: { hi: string; en: string }) {
+  return <span>{useBilingual(hi, en)[0]}</span>;
+}
+
 function TabBar({ badge }: { badge?: number }) {
   const path = usePathname();
   return (
@@ -134,7 +139,7 @@ function TabBar({ badge }: { badge?: number }) {
                 </span>
               )}
             </span>
-            <span>{t.hi}</span>
+            <TabLabel hi={t.hi} en={t.en} />
           </Link>
         );
       })}
@@ -400,7 +405,13 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
 /* ---------- Read aloud ---------- */
 
 /** Speaks the given text with the phone's own voice. Hidden where the browser has no speech engine. */
+// The text passed in is usually Hindi, so the voice stays Hindi unless the
+// caller says otherwise (onboarding passes the reader's own language).
 export function Listen({ text, lang = "hi-IN", label }: { text: string; lang?: string; label?: boolean }) {
+  const [l1, l2] = useBilingual("सुनिए", "Listen");
+  const [s1, s2] = useBilingual("रोकें", "Stop");
+  const listenLabel = l2 ? `${l1} · ${l2}` : l1;
+  const stopLabel = s2 ? `${s1} · ${s2}` : s1;
   const [ok, setOk] = useState(false);
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -421,7 +432,7 @@ export function Listen({ text, lang = "hi-IN", label }: { text: string; lang?: s
     setOn(true);
     speechSynthesis.speak(u);
   }
-  const name = on ? "रोकें · Stop" : "सुनिए · Listen";
+  const name = on ? stopLabel : listenLabel;
   return label ? (
     <button type="button" className="kh-btn kh-btn-ghost kh-btn-sm" onClick={toggle} aria-pressed={on}>
       {on ? <Square size={14} /> : <Volume2 size={16} />} {name}
@@ -540,22 +551,38 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
 }
 
 export function Empty({ icon: Icon, hi, en }: { icon: React.ElementType; hi: string; en: string }) {
+  const [first, second] = useBilingual(hi, en);
   return (
     <div className="kh-fade flex flex-col items-center px-6 py-10 text-center">
       <span className="grid h-16 w-16 place-items-center rounded-full bg-[var(--sand)] text-[var(--muted)]">
         <Icon size={28} />
       </span>
-      <p className="display mt-4 text-xl">{hi}</p>
-      <p className="mt-1 max-w-[18rem] text-[var(--muted)]">{en}</p>
+      <p className="display mt-4 text-xl">{first}</p>
+      {second && <p className="mt-1 max-w-[18rem] text-[var(--muted)]">{second}</p>}
     </div>
   );
 }
 
+/**
+ * The two lines every label carries: the reader's language on top, English
+ * underneath. Screens are written in Hindi and English; any other language is
+ * translated from the English on the fly (see i18n/client.ts).
+ */
+export function useBilingual(hi: string, en: string): [string, string | null] {
+  const lang = useLang();
+  const translated = useTranslation(en);
+  if (lang === "en") return [en, null];
+  if (lang === "hi") return [hi, en];
+  return translated ? [translated, en] : [en, null];
+}
+
 export function Bi({ hi, en, className = "" }: { hi: string; en: string; className?: string }) {
+  const [first, second] = useBilingual(hi, en);
   return (
     <span className={`leading-tight ${className}`}>
-      <span className="block">{hi}</span>
-      <span className="block text-[0.82em] font-normal text-[var(--muted)]">{en}</span>
+      <span className="block">{first}</span>
+      {/* Inherit the colour and fade it, so it reads on a dark button as well as on paper. */}
+      {second && <span className="block text-[0.82em] font-normal opacity-70">{second}</span>}
     </span>
   );
 }

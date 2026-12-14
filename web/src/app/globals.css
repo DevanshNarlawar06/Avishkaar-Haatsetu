@@ -9,8 +9,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-body), var(--font-deva-sans), system-ui, sans-serif;
-  --font-heading: var(--font-display), var(--font-deva-sans), system-ui, sans-serif;
+  --font-sans: var(--font-body), var(--font-deva-sans), "Nirmala UI", "Noto Sans", "Noto Nastaliq Urdu", system-ui, sans-serif;
+  --font-heading: var(--font-display), var(--font-deva-sans), "Nirmala UI", "Noto Sans", "Noto Nastaliq Urdu", system-ui, sans-serif;
   --font-mono: var(--font-code), ui-monospace, monospace;
   --font-deva: var(--font-deva-sans), var(--font-body), system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
