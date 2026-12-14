@@ -1,0 +1,344 @@
+"use client";
+
+/**
+ * The first minutes with HaatSetu, before and just after sign-in:
+ *
+ *   1. Pick a language (any of the 22, or English). Everything after speaks it.
+ *   2. The story, in four screens: speak, fair price, the Craft Passport, your yes.
+ *   3. Sign in with the phone (the studio layout's SignIn).
+ *   4. About you: name, village, craft, by voice or by typing.
+ *   5. Your wage: the number the fair-price floor is built on.
+ *
+ * Steps 1 and 2 are remembered on the phone; 4 and 5 on her account
+ * (POST /onboarding/done), so a new phone does not ask her again.
+ */
+import { ArrowRight, BadgeCheck, Check, Hand, IndianRupee, Loader2, Mic, Square } from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { LanguageGrid, LanguagePicker } from "@/components/katha/language-picker";
+import { Bi, ErrorNote, Shell, Wordmark, useBilingual, vars } from "@/components/katha/ui";
+import { setLang, useLang } from "@/i18n/client";
+import { api, getSession, saveSession, type Profile } from "@/lib/katha/api";
+import { type Recorder, startRecording, useReleaseMic } from "@/lib/katha/audio";
+
+export const INTRO_KEY = "hs.intro";
+
+/* ---------- 1. Language ---------- */
+
+export function ChooseLanguage({ onDone }: { onDone: () => void }) {
+  return (
+    <Shell glow>
+      <div className="pt-4">
+        <div className="kh-rise">
+          <Wordmark />
+        </div>
+        <h1 className="kh-rise mt-10 text-[2.1rem] leading-[1.1]" style={vars({ "--i": 1 })}>
+          अपनी भाषा चुनिए
+          <span className="mt-1 block text-[1.2rem] font-normal text-[var(--muted)]">Choose your language</span>
+        </h1>
+        <div className="kh-rise mt-8" style={vars({ "--i": 2 })}>
+          <LanguageGrid
+            onPick={(code) => {
+              setLang(code);
+              onDone();
+            }}
+          />
+        </div>
+      </div>
+    </Shell>
+  );
+}
+
+/* ---------- 2. The story ---------- */
+
+const SLIDES = [
+  {
+    icon: Mic,
+    photo: "/media/crafts/c077.webp",
+    hi: ["बोलिए, बस।", "अपनी चीज़ के बारे में अपनी भाषा में बोलिए। लिखना नहीं पड़ेगा। हम आपकी बात से कहानी, फ़ोटो और लिस्टिंग बना देंगे।"],
+    en: ["Just speak.", "Talk about your piece in your own language. No typing. We turn your words into its story, a clean photo and a listing."],
+  },
+  {
+    icon: IndianRupee,
+    photo: "/media/crafts/c021.webp",
+    hi: ["सही दाम, पक्का।", "आपके घंटे और सामान की लागत से एक न्यूनतम दाम बनता है। उससे नीचे कोई भी दाम नहीं रख सकता, हम भी नहीं।"],
+    en: ["A fair price, always.", "Your hours and your material cost set a lowest price. Nobody can sell below it, not even us."],
+  },
+  {
+    icon: BadgeCheck,
+    photo: "/media/crafts/c009.webp",
+    hi: ["आपके नाम की मुहर।", "हर चीज़ को एक शिल्प पासपोर्ट मिलता है। ख़रीदार QR से देखता है कि इसे आपने बनाया, कहाँ और कितनी मेहनत से।"],
+    en: ["Your name on every piece.", "Each piece gets a Craft Passport. A buyer scans it and sees that you made it, where, and how many hours it took."],
+  },
+  {
+    icon: Hand,
+    photo: "/media/crafts/c101.webp",
+    hi: ["आपकी हाँ के बिना कुछ नहीं।", "कोई पोस्ट, दाम या संदेश आपकी हाँ के बिना बाहर नहीं जाता। फ़ैसला हमेशा आपका।"],
+    en: ["Nothing goes out without your yes.", "No post, price or message leaves without your approval. It is always your call."],
+  },
+] as const;
+
+export function Story({ onDone }: { onDone: () => void }) {
+  const [i, setI] = useState(0);
+  const lang = useLang();
+  const slide = SLIDES[i];
+  const Icon = slide.icon;
+  const [title] = useBilingual(slide.hi[0], slide.en[0]);
+  const [body, bodyEn] = useBilingual(slide.hi[1], slide.en[1]);
+  const [next] = useBilingual(i === SLIDES.length - 1 ? "शुरू करें" : "आगे", i === SLIDES.length - 1 ? "Get started" : "Next");
+  const [skip] = useBilingual("छोड़ें", "Skip");
+  const finish = () => {
+    localStorage.setItem(INTRO_KEY, "1");
+    onDone();
+  };
+
+  return (
+    <Shell
+      right={
+        <div className="flex items-center gap-2">
+          <LanguagePicker />
+          <button type="button" className="kh-btn kh-btn-quiet kh-btn-sm" onClick={finish}>
+            {skip}
+          </button>
+        </div>
+      }
+      onBack={i > 0 ? () => setI(i - 1) : undefined}
+    >
+      <div key={i} className="flex min-h-[calc(100dvh-9rem)] flex-col justify-between sm:min-h-[calc(100dvh-12rem)]">
+        <div>
+          <div className="kh-rise relative mt-2 aspect-[4/3] overflow-hidden rounded-[28px] bg-[var(--sand)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={slide.photo} alt="" className="h-full w-full object-cover" />
+            <span className="absolute bottom-4 left-4 grid h-14 w-14 place-items-center rounded-full bg-[var(--paper)] text-[var(--clay)] shadow-lg">
+              <Icon size={26} />
+            </span>
+          </div>
+          <h1 className="kh-rise mt-7 text-[2rem] leading-[1.12]" style={vars({ "--i": 1 })} lang={lang}>
+            {title}
+          </h1>
+          <p className="kh-rise mt-3 text-[1.08rem] leading-relaxed" style={vars({ "--i": 2 })} lang={lang}>
+            {body}
+          </p>
+          {bodyEn && lang !== "en" && (
+            <p className="kh-rise mt-2 text-[0.92rem] text-[var(--muted)]" style={vars({ "--i": 3 })}>
+              {bodyEn}
+            </p>
+          )}
+        </div>
+
+        <div className="mt-8">
+          <div className="mb-5 flex justify-center gap-2" aria-hidden>
+            {SLIDES.map((_, j) => (
+              <span key={j} className={`h-2 rounded-full transition-all ${j === i ? "w-7 bg-[var(--clay)]" : "w-2 bg-[var(--line-strong)]"}`} />
+            ))}
+          </div>
+          <button
+            type="button"
+            className="kh-btn kh-btn-primary kh-btn-lg w-full"
+            onClick={() => (i === SLIDES.length - 1 ? finish() : setI(i + 1))}
+          >
+            {next} <ArrowRight size={20} className="rtl:rotate-180" />
+          </button>
+        </div>
+      </div>
+    </Shell>
+  );
+}
+
+/* ---------- 4 and 5. About you, then your wage ---------- */
+
+type Form = { name: string; village: string; district: string; craft: string; years_experience: string; wage_per_hour: string };
+
+export function AboutYou({ onDone }: { onDone: () => void }) {
+  const lang = useLang();
+  const [step, setStep] = useState<"about" | "wage">("about");
+  const [form, setForm] = useState<Form>({ name: "", village: "", district: "", craft: "", years_experience: "", wage_per_hour: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [rec, setRec] = useState<Recorder | null>(null);
+  const [listening, setListening] = useState(false);
+  useReleaseMic(rec);
+
+  useEffect(() => {
+    api
+      .profile()
+      .then((p: Profile) =>
+        setForm((f) => ({
+          ...f,
+          name: p.name === "New artisan" ? "" : p.name,
+          village: p.village ?? "",
+          district: p.district ?? "",
+          craft: p.craft ?? "",
+          years_experience: p.years_experience ? String(p.years_experience) : "",
+          wage_per_hour: p.wage_per_hour ? String(p.wage_per_hour) : "",
+        })),
+      )
+      .catch(() => {});
+  }, []);
+
+  const [speakTitle, speakSub] = useBilingual(rec ? "रोकने के लिए दबाइए" : "बोलकर बताइए", rec ? "Tap to stop" : "Say your name, village and craft");
+  const [wageWhy, wageWhyEn] = useBilingual(
+    "एक घंटे के काम के लिए आप कम से कम कितना चाहती हैं? इसी से हर चीज़ का न्यूनतम दाम बनेगा। ख़ाली छोड़ें तो हम सरकारी न्यूनतम मज़दूरी लेंगे।",
+    "What should one hour of your work earn, at the least? Every piece's lowest price is built from this. Leave it empty and we use the government minimum wage.",
+  );
+
+  async function voice() {
+    if (rec) {
+      setRec(null);
+      setListening(true);
+      try {
+        const out = await api.profileFromVoice(await rec.stop());
+        setForm((f) => ({
+          ...f,
+          name: out.name || f.name,
+          village: out.village || f.village,
+          district: out.district || f.district,
+          craft: out.craft || f.craft,
+          years_experience: out.years_experience ? String(out.years_experience) : f.years_experience,
+        }));
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        setListening(false);
+      }
+    } else {
+      try {
+        setRec(await startRecording());
+      } catch {
+        setError("Allow the microphone to fill this by voice.");
+      }
+    }
+  }
+
+  async function saveAbout() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateProfile({
+        name: form.name.trim(),
+        village: form.village || undefined,
+        district: form.district || undefined,
+        craft: form.craft || undefined,
+        years_experience: form.years_experience ? Number(form.years_experience) : undefined,
+        preferred_language: lang,
+      } as Partial<Profile>);
+      setStep("wage");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function finish() {
+    setBusy(true);
+    setError(null);
+    try {
+      if (form.wage_per_hour) await api.updateProfile({ wage_per_hour: Number(form.wage_per_hour) } as Partial<Profile>);
+      const p = await api.finishOnboarding();
+      const s = getSession();
+      if (s) saveSession({ ...s, name: p.name, onboarded: true });
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const input = (k: keyof Form, hi: string, en: string, numeric = false) => (
+    <label className="block">
+      <span className="kh-label">
+        <Bi hi={hi} en={en} />
+      </span>
+      <input
+        className="kh-input mt-1"
+        inputMode={numeric ? "numeric" : undefined}
+        value={form[k]}
+        onChange={(e) => setForm({ ...form, [k]: numeric ? e.target.value.replace(/\D/g, "") : e.target.value })}
+      />
+    </label>
+  );
+
+  if (step === "wage") {
+    return (
+      <Shell onBack={() => setStep("about")} right={<LanguagePicker />}>
+        <div className="flex min-h-[calc(100dvh-9rem)] flex-col justify-between">
+          <div>
+            <span className="kh-rise grid h-16 w-16 place-items-center rounded-full bg-[var(--haldi-soft)] text-[var(--clay)]">
+              <IndianRupee size={28} />
+            </span>
+            <h1 className="kh-rise mt-6 text-[1.9rem] leading-[1.12]" style={vars({ "--i": 1 })}>
+              <Bi hi="आपकी मेहनत का दाम" en="What your hour is worth" />
+            </h1>
+            <p className="kh-rise mt-3 text-[1.05rem] leading-relaxed" style={vars({ "--i": 2 })} lang={lang}>
+              {wageWhy}
+            </p>
+            {wageWhyEn && <p className="mt-2 text-sm text-[var(--muted)]">{wageWhyEn}</p>}
+            <div className="kh-rise relative mt-7" style={vars({ "--i": 3 })}>
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xl text-[var(--muted)]">₹</span>
+              <input
+                className="kh-input pl-10 text-2xl"
+                inputMode="numeric"
+                placeholder="80"
+                value={form.wage_per_hour}
+                onChange={(e) => setForm({ ...form, wage_per_hour: e.target.value.replace(/\D/g, "").slice(0, 5) })}
+                aria-label="Rupees per hour"
+              />
+              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)]">/ hr</span>
+            </div>
+          </div>
+          <div className="mt-8 space-y-3">
+            {error && <ErrorNote message={error} />}
+            <button className="kh-btn kh-btn-primary kh-btn-lg w-full" disabled={busy} onClick={finish}>
+              {busy ? <Loader2 className="kh-spin" /> : <Check />} <Bi hi="हो गया, चलिए शुरू करें" en="Done, let's begin" />
+            </button>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
+
+  return (
+    <Shell right={<LanguagePicker />}>
+      <div className="space-y-4 pt-2">
+        <h1 className="kh-rise text-[1.9rem] leading-[1.12]">
+          <Bi hi="अपने बारे में बताइए" en="Tell us about you" />
+        </h1>
+        <p className="kh-rise text-[var(--muted)]" style={vars({ "--i": 1 })}>
+          <Bi hi="यह आपके पेज पर ख़रीदार देखेंगे।" en="Buyers see this on your page." />
+        </p>
+
+        <button
+          onClick={voice}
+          disabled={listening}
+          className={`kh-rise flex w-full items-center gap-4 rounded-[24px] p-4 text-left text-white transition-colors ${rec ? "bg-[var(--clay)]" : "bg-[var(--ink)]"}`}
+          style={vars({ "--i": 2 })}
+        >
+          <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white/15 ${rec ? "kh-rings" : ""}`}>
+            {listening ? <Loader2 className="kh-spin" /> : rec ? <Square fill="currentColor" /> : <Mic />}
+          </span>
+          <span className="leading-tight" lang={lang}>
+            <span className="display block text-lg font-bold">{speakTitle}</span>
+            {speakSub && <span className="text-sm opacity-80">{speakSub}</span>}
+          </span>
+        </button>
+
+        {input("name", "आपका नाम", "Your name")}
+        <div className="grid grid-cols-2 gap-3">
+          {input("village", "गाँव या शहर", "Village or town")}
+          {input("district", "ज़िला", "District")}
+        </div>
+        <div className="grid grid-cols-[1fr_7rem] gap-3">
+          {input("craft", "आपका हुनर", "Your craft")}
+          {input("years_experience", "कितने साल", "Years", true)}
+        </div>
+
+        {error && <ErrorNote message={error} />}
+        <button className="kh-btn kh-btn-primary kh-btn-lg w-full" disabled={busy || !form.name.trim()} onClick={saveAbout}>
+          {busy ? <Loader2 className="kh-spin" /> : null} <Bi hi="आगे" en="Next" /> <ArrowRight size={20} className="rtl:rotate-180" />
+        </button>
+      </div>
+    </Shell>
+  );
+}

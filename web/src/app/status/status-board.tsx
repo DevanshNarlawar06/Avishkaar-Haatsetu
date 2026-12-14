@@ -76,8 +76,13 @@ async function runChecks(api: string): Promise<Check[]> {
   });
   checks.push({
     name: "Price model",
-    state: health.price_model === "trained" ? "ok" : "warn",
-    detail: health.price_model === "trained" ? "trained" : "not trained: fair-price floor only",
+    state: health.price_model === "trained" || health.price_model?.startsWith("rules") ? "ok" : "warn",
+    detail:
+      health.price_model === "trained"
+        ? "trained model"
+        : health.price_model?.startsWith("rules")
+          ? "craft margins + comparables, floor first"
+          : health.price_model,
   });
   checks.push({
     name: "ffmpeg (reels)",

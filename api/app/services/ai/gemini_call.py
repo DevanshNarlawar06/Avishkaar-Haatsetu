@@ -15,7 +15,7 @@ from app.core.logging import get_logger
 
 log = get_logger(__name__)
 
-BUSY = ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "overloaded", "high demand")
+BUSY = ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "overloaded", "high demand", "504", "DEADLINE_EXCEEDED")
 # A retired or unknown model: no point retrying it, go straight to the next one.
 GONE = ("404", "NOT_FOUND", "no longer available")
 
@@ -30,10 +30,14 @@ def models_to_try() -> list[str]:
     return list(dict.fromkeys([settings.GEMINI_MODEL, *extra]))
 
 
-def generate(client, **kwargs):
-    """client.models.generate_content(model=..., **kwargs), with fallbacks."""
+def generate(client, models: list[str] | None = None, **kwargs):
+    """client.models.generate_content(model=..., **kwargs), with fallbacks.
+
+    `models` puts some models ahead of the usual list, for a caller that wants
+    a lighter one first (translation does).
+    """
     last: Exception | None = None
-    for model in models_to_try():
+    for model in list(dict.fromkeys([*(models or []), *models_to_try()])):
         for attempt in range(2):
             try:
                 return client.models.generate_content(model=model, **kwargs)

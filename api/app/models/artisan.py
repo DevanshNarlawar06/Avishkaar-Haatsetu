@@ -46,9 +46,18 @@ class User(SQLModel, table=True):
     password_hash: str | None = Field(default=None)
     preferred_language: str = Field(default="hi", max_length=8)
     is_active: bool = Field(default=True)
+    # Set when she finishes onboarding (language, who she is, her story).
+    # Until then the app opens onboarding instead of the studio.
+    onboarded_at: datetime | None = Field(default=None)
 
     created_at: datetime = Field(default_factory=utcnow, nullable=False)
     updated_at: datetime = Field(default_factory=utcnow, nullable=False)
+
+
+def is_onboarded(user: "User") -> bool:
+    """Onboarding is for artisans. Someone who signed up before it existed and
+    already set her name counts as done, so she is not walked through it again."""
+    return user.role != Role.ARTISAN or user.onboarded_at is not None or user.name != "New artisan"
 
 
 class ArtisanProfile(SQLModel, table=True):

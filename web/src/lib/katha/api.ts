@@ -11,7 +11,8 @@ export const API_BASE = resolveApiBase();
 const TOKEN_KEY = "hk.token";
 const USER_KEY = "hk.user";
 
-export type Session = { token: string; userId: string; name: string; role: string };
+/** `onboarded` is false for a new artisan until she finishes onboarding. Missing on older sessions: treat as done. */
+export type Session = { token: string; userId: string; name: string; role: string; onboarded?: boolean };
 
 export function getSession(): Session | null {
   if (typeof window === "undefined") return null;
@@ -27,7 +28,7 @@ export function getSession(): Session | null {
 
 export function saveSession(s: Session) {
   localStorage.setItem(TOKEN_KEY, s.token);
-  localStorage.setItem(USER_KEY, JSON.stringify({ userId: s.userId, name: s.name, role: s.role }));
+  localStorage.setItem(USER_KEY, JSON.stringify({ userId: s.userId, name: s.name, role: s.role, onboarded: s.onboarded }));
 }
 
 export function clearSession() {
@@ -261,13 +262,14 @@ export type PublicPassport = {
 export const api = {
   requestOtp: (phone: string) => request<{ message: string }>("/auth/otp/request", { method: "POST", body: json({ phone }) }),
   verifyOtp: (phone: string, code: string) =>
-    request<{ access_token: string; role: string; user_id: string; name: string }>("/auth/otp/verify", {
+    request<{ access_token: string; role: string; user_id: string; name: string; onboarded?: boolean }>("/auth/otp/verify", {
       method: "POST",
       body: json({ phone, code }),
     }),
 
   home: () => request<Home>("/home"),
   profile: () => request<Profile>("/profile"),
+  finishOnboarding: () => request<Profile>("/onboarding/done", { method: "POST" }),
   updateProfile: (body: Partial<Profile> & { name?: string }) =>
     request<Profile>("/profile", { method: "PATCH", body: json(body) }),
   profileFromVoice: (audio: Blob) => {

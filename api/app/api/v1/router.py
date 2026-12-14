@@ -4,6 +4,7 @@ from app.api.v1.routes import (
     auth,
     catalog,
     health,
+    i18n,
     images,
     kits,
     listings,
@@ -21,6 +22,7 @@ from app.api.v1.routes import (
 api_router = APIRouter()
 
 api_router.include_router(health.router)
+api_router.include_router(i18n.router)
 api_router.include_router(auth.router)
 api_router.include_router(products.router)
 api_router.include_router(catalog.router)

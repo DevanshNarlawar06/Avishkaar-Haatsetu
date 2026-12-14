@@ -7,7 +7,6 @@ from typing import Annotated, Literal
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-
 # api/.env, found the same way whichever folder the server is started from.
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 

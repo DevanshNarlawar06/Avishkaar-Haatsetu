@@ -36,6 +36,7 @@ class ProfileOut(BaseModel):
     wage_per_hour: int | None = None
     is_verified: bool = False
     page_url: str | None = None
+    onboarded: bool = True
 
 
 class ProfileUpdate(BaseModel):

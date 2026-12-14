@@ -49,19 +49,27 @@ def main() -> None:
         keys_file.write_text(json.dumps({"private": private, "public": public}))
     keys = json.loads(keys_file.read_text())
 
+    # Settings that live in api/.env win over the laptop defaults below:
+    # a Supabase DATABASE_URL, its storage keys, real passport keys, AI and
+    # Bhashini keys. Addresses are left alone so --port and --web still apply.
+    from dotenv import dotenv_values
+
+    for key, value in dotenv_values(ROOT / ".env").items():
+        if value and key.startswith(
+            ("DATABASE_URL", "PASSPORT_", "SUPABASE_", "BHASHINI_", "GEMINI_", "SARVAM_")
+        ):
+            os.environ.setdefault(key, value)
+
     os.environ.setdefault("ENVIRONMENT", "local")
     os.environ.setdefault("DATABASE_URL", f"sqlite:///{(DATA / 'dev.db').as_posix()}")
     os.environ.setdefault("PASSPORT_PRIVATE_KEY_HEX", keys["private"])
     os.environ.setdefault("PASSPORT_PUBLIC_KEY_HEX", keys["public"])
     os.environ.setdefault("PUBLIC_API_URL", f"http://localhost:{args.port}")
     os.environ.setdefault("PUBLIC_WEB_URL", args.web)
-    # The app reads keys from api/.env as well as the environment, so look in both.
-    from dotenv import dotenv_values
-
-    config = {**dotenv_values(ROOT / ".env"), **os.environ}
+    config = dict(os.environ)
     if not (config.get("GEMINI_API_KEY") or config.get("GEMINI_LISTING_API_KEY")):
         os.environ.setdefault("DEMO_AI", "true")
-    # Supabase stays off unless explicitly configured, so files land in data/media.
+    # Supabase storage stays off unless api/.env configures it, so files land in data/media.
     os.environ.setdefault("SUPABASE_URL", "")
 
     sys.path.insert(0, str(ROOT))
@@ -84,7 +92,11 @@ def main() -> None:
             s.add(User(phone=officer_phone, name="Local officer", role=Role.OFFICER))
             s.commit()
 
-    print(f"dev API on http://localhost:{args.port}  db={os.environ['DATABASE_URL']}")
+    import re
+
+    # Never print the database password, even to a local terminal.
+    shown_db = re.sub(r"(//[^:/@]+:)[^@]+@", r"\1***@", os.environ["DATABASE_URL"])
+    print(f"dev API on http://localhost:{args.port}  db={shown_db}")
     print(f"console officer: {officer_phone} (code 123456)")
     print(f"passport public key: {keys['public']}")
     if os.environ.get("DEMO_AI") == "true":

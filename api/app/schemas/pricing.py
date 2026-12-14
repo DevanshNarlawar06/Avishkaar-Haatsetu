@@ -39,7 +39,8 @@ class PriceResponse(BaseModel):
 
     # How the number was actually reached, so the app can say so rather than
     # presenting arithmetic as market analysis.
-    method: str = "cost"
+    # rules | trained | market | reasoned
+    method: str = "rules"
     rationale: str = ""
     confidence: str = "low"
     comparables: list[ComparableOut] = []

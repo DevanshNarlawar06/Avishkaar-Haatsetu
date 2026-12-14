@@ -38,7 +38,7 @@ def health() -> Health:
         environment=settings.ENVIRONMENT,
         database=database,
         listing_provider=settings.LISTING_PROVIDER,
-        price_model="trained" if PriceBandModel().is_trained else "not trained",
+        price_model="trained" if PriceBandModel().is_trained else "rules (no training needed)",
         ai_mode=ai_mode,
         ffmpeg="found" if shutil.which(settings.FFMPEG_BIN) else "missing",
     )
