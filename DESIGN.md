@@ -1,93 +1,86 @@
-# HaatSetu design system
+# HaatSetu design system: "Mitti"
 
-One visual language for the landing page, the programme console (`web/`) and the
-artisan app (`mobile_app/`). It is taken from the idea-submission deck: a night-blue
-village sky, marigold saffron, brick-red clay and cream paper, with outlined cards
-that cast a hard shadow.
+How the web looks and behaves: the artisan studio, the public maker and passport
+pages, the landing page and the console. The brand itself (name, mark, palette,
+voice) is in [BRAND.md](BRAND.md). This file covers how to build screens with it.
 
-The people we design for first are rural producers who may be new to smartphones,
-read little English, and use a low-end Android phone on a weak signal. If a screen
-works for them, it works for everyone else.
+> The Android app (`mobile_app/`) still uses the earlier deck theme (indigo, saffron,
+> hard shadows) in `mobile_app/assets/app.css`. Moving it to Mitti means copying the
+> tokens below into that file and swapping `logo.svg`. It is on the board as open work.
+
+The people we design for first are rural makers. Many are new to smartphones, read
+little English, and use a low-end Android phone on a weak signal. If a screen works
+for them, it works for everyone else.
 
 ## Principles
 
-1. **Icon and word, always.** No action is an icon alone, and no state is shown by
-   colour alone. The app stepper shows a picture and a word for each step.
-2. **Say it out loud.** Every app step has a *Listen* button that reads the title and
-   instructions in the chosen language.
-3. **Big and forgiving.** Body text 17px in the app, 16px+ on the web. Anything
-   tappable is at least 48 × 48px; main actions are 56–68px high.
-4. **One main action per screen.** The saffron or indigo button at the bottom is the
-   next step. Everything else is visibly secondary.
-5. **Honest by default.** Sample data is labelled as sample data. If the API fails we
-   say so and change nothing; we never show invented records in its place.
-6. **Language is data.** All copy lives in dictionaries (`web/src/content/landing.ts`,
-   `mobile_app/assets/i18n.js`). Adding a language does not touch layout code.
+1. **One main action per screen.** Exactly one clay button. Everything else is a
+   quiet or ghost button, a row, or something behind a sheet.
+2. **Speak first.** The mic is the biggest thing on the home screen and on the
+   new-piece screen. Every form a maker fills has a voice option.
+3. **Icon and word, always.** No action is an icon alone. Labels are bilingual:
+   `हिंदी · English`.
+4. **Big and forgiving.** Body text is 17px or larger. Anything tappable is at least
+   48 × 48px, and main buttons are 56px or taller.
+5. **Honest by default.** Sample data is labelled. If the API fails we say so with a
+   retry button, and we never show invented records.
+6. **Language is data.** Landing copy lives in `web/src/content/home.ts`. Brand strings
+   live in `web/src/lib/brand.ts`.
 
-## Colour
+## Look
 
-| Token | Hex | Role |
+Inspired by soft gradient voice apps: a warm clay-and-rose glow at the top of the
+screen, a paper-white page, white cards with generous radius, and a serif display
+face. The **Craft Passport** is the one dark object. It is a kattha "leather" card
+with a gold inner border, a seal and a machine-readable line, like a real passport.
+
+| Surface | Class | Notes |
 | --- | --- | --- |
-| `indigo` | `#1E2A78` | Primary surface (hero, sidebar, passport), primary buttons |
-| `ink` | `#15163F` | Text, outlines, hard shadows |
-| `saffron` | `#F4A81E` | Accent, "do this next" buttons, current step |
-| `brick` | `#B9362C` | Eyebrow labels, wage floor, recording, errors |
-| `teal` | `#2F7A6B` | Done, live, success |
-| `cream` | `#FFFAF0` | Card surface |
-| `paper` | `#FAF3E1` | Page background |
-| `peach` | `#F6D5C4` | Section background (offline) |
-| `lavender` | `#DCE0FF` | Neutral state chips, Listen button |
-| `muted` | `#4F5175` | Secondary text |
+| Page | `.kh-page` | Paper; on desktop the studio sits in a phone-width frame over `.kh-desk` |
+| Glow | `.kh-glow-wrap` + `.kh-glow` | Top-of-screen clay/rose blur, masked to fade out |
+| Card | `.kh-card` | White, 24px radius, soft shadow |
+| Well | `.kh-well` | Sand fill for secondary content |
+| Passport | `.kh-passport` / `PassportCover` | Kattha, gold text, inner gold border |
+| Sheet | `Sheet` | Bottom sheet; portalled above the tab bar; locks scroll; Esc closes |
 
-Contrast (WCAG 2.2, AA needs 4.5:1 for body text):
+## Components (`web/src/components/katha/ui.tsx`)
 
-| Pair | Ratio |
-| --- | --- |
-| ink on paper / cream | 15.6 / 16.6 |
-| muted on paper | 6.9 |
-| cream on indigo | 12.2 |
-| saffron on indigo | 6.3 |
-| ink on saffron | 8.6 |
-| white on teal | 5.1 |
-| white on brick | 5.8 |
-| brick on paper | 5.2 |
+- `Shell`: page frame with title, back button, optional glow, footer and tab bar.
+- `TabBar`: घर · सवाल · मैं, with an unread badge on सवाल.
+- `PassportCover`, `Seal`: the passport card and its seal.
+- `StepList`: progress steps while a piece is being made.
+- `ToastHost` / `useToast`: short confirmations (aria-live).
+- `Empty`, `ErrorNote`, `Skeleton`: empty, error and loading states. Every list has all three.
 
-Do not put brick or muted text on saffron (it fails). Use ink.
+Buttons are `.kh-btn` plus a variant:
 
-## Type
+- `-primary`: clay. Use one per screen.
+- `-dark`: ink.
+- `-gold`: for use on the passport.
+- `-ghost`: outlined.
+- `-quiet`: text only.
 
-| Use | Web | App |
-| --- | --- | --- |
-| Headings | Lexend 700–800 (designed for reading fluency) | System sans, 800–900 |
-| Body | Noto Sans | System sans (Roboto / Noto on Android) |
-| Devanagari | Mukta | Noto Sans Devanagari (ships with Android) |
-| IDs, code | JetBrains Mono | — |
+Sizes are `-lg` and `-sm`. Use `.kh-icon-btn` for a round icon button. Tags are
+`.kh-tag` with `-ok`, `-wait`, `-bad` or `-clay`. Chips are `.kh-chip` with
+`aria-pressed`.
 
-The app uses system fonts on purpose: nothing to download, and Android already has
-Noto for every Indian script. The WebView follows the phone's font-size setting up
-to 130%.
+## Type and colour
 
-## Surfaces
+See [BRAND.md](BRAND.md). Tokens are CSS variables in
+`web/src/app/(katha)/katha.css`, such as `--clay`, `--kattha`, `--haldi` and `--paper`. The
+console maps the same palette onto its `--hs-*` variables in `web/src/app/globals.css`,
+so `bg-indigo` now renders kattha and `bg-saffron` renders haldi. The old token names
+are kept so console code did not need rewriting.
 
-- **Card:** cream fill, 2px ink border, 14–18px radius, `3px 3px 0 ink` shadow.
-  On indigo, the shadow is saffron instead.
-- **Pill:** fully rounded, bold 13–14px, used for tags and statuses.
-- **Arch:** images sit in a tall arch (fully rounded top) with a thick outline, as in
-  the deck.
-- **Status colours:** built = teal, partly built = saffron, designed = peach.
+## Motion
 
-## Focus and motion
+- Entrance animations are `.kh-rise`, `.kh-fade` and `.kh-pop`, staggered with `--i`.
+- The mic `.kh-rings` pulse while listening.
+- The passport `Seal` stamps in once.
+- `prefers-reduced-motion` turns all of it off.
 
-- Focus ring: 3px saffron outline, 2px offset, on every interactive element.
-- Pressed buttons shift 2px into their shadow.
-- `prefers-reduced-motion` turns animation off everywhere.
+## Gotchas
 
-## Where the tokens live
-
-- Web: `web/src/app/globals.css` (`--hs-*` variables, also exposed as Tailwind colours
-  `bg-indigo`, `text-saffron`, …)
-- App: `mobile_app/assets/app.css` (`:root` variables)
-- Logo: `web/public/logo.svg` = `mobile_app/assets/logo.svg`; launcher icon
-  `mobile_app/res/mipmap-xxxhdpi/ic_launcher.png`
-
-Keep the two stylesheets in step when a value changes.
+- `katha.css` is inside `@layer components`, so Tailwind utilities override it. Keep it there.
+- Any ancestor of a sticky element must use `overflow-clip`, not `overflow-hidden`.
+- Grid columns that hold the passport need `min-w-0`, or its code line widens the page on phones.

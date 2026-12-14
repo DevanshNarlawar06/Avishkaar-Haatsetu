@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import MakerPage from "./maker";
 
 export const metadata: Metadata = {
-  title: "Haath-Katha · Handmade, from the maker",
+  title: "Handmade, from the maker",
   description: "Handmade work, sold by the artisan who made it, with a signed record of its origin.",
 };
 

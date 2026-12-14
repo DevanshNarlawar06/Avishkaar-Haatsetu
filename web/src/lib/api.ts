@@ -1,6 +1,5 @@
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "https://haatsetu-api.onrender.com/api/v1";
+import { API_BASE_URL, handleAuthFailure, officerHeaders } from "@/lib/officer";
 
 export interface PendingArtisan {
   id: string;
@@ -46,7 +45,9 @@ export async function fetchPendingVerifications(): Promise<PendingArtisan[] | nu
   try {
     const res = await fetch(`${API_BASE_URL}/ministry/verification/pending`, {
       cache: "no-store",
+      headers: officerHeaders(),
     });
+    handleAuthFailure(res.status);
     if (res.ok) {
       return await res.json();
     }
@@ -64,7 +65,9 @@ export async function fetchArtisanDetail(id: string): Promise<ArtisanDetail | nu
   try {
     const res = await fetch(`${API_BASE_URL}/ministry/verification/${encodeURIComponent(id)}`, {
       cache: "no-store",
+      headers: officerHeaders(),
     });
+    handleAuthFailure(res.status);
     if (res.ok) {
       return await res.json();
     }
@@ -81,7 +84,9 @@ export async function approveArtisan(id: string): Promise<boolean> {
   try {
     const res = await fetch(`${API_BASE_URL}/ministry/verification/${encodeURIComponent(id)}/approve`, {
       method: "POST",
+      headers: officerHeaders(),
     });
+    handleAuthFailure(res.status);
     return res.ok;
   } catch (err) {
     console.warn("API approve error", err);
@@ -93,9 +98,10 @@ export async function requestMoreInfo(id: string, reason: string): Promise<boole
   try {
     const res = await fetch(`${API_BASE_URL}/ministry/verification/${encodeURIComponent(id)}/action-required`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: officerHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ reason }),
     });
+    handleAuthFailure(res.status);
     return res.ok;
   } catch (err) {
     console.warn("API requestMoreInfo error", err);

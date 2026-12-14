@@ -105,14 +105,14 @@ export default function ReelStudio() {
   if (reel?.status === "ready" && reel.video_url)
     return (
       <Shell back={`/studio/kit/${id}`} title="रील तैयार! · Reel ready" subtitle={`${reel.seconds?.toFixed(0) ?? ""} seconds · 9:16`}>
-        <div className="kh-pop mx-auto mt-2 w-[260px] overflow-hidden rounded-[28px] border-[6px] border-[var(--kajal)] bg-black shadow-2xl">
+        <div className="kh-pop mx-auto mt-2 w-[260px] overflow-hidden rounded-[28px] border-[6px] border-[var(--ink)] bg-black shadow-[var(--shadow-lg)]">
           <video src={reel.video_url} poster={reel.poster_url} controls autoPlay playsInline loop className="aspect-[9/16] w-full" />
         </div>
         <div className="mt-5 space-y-2">
-          <a href={reel.video_url} download className="kh-btn kh-btn-haldi kh-btn-lg w-full">
+          <a href={reel.video_url} download className="kh-btn kh-btn-primary kh-btn-lg w-full">
             <Download size={20} /> फ़ोन में रखें · Save to phone
           </a>
-          <Link href={`/studio/kit/${id}#share`} className="kh-btn kh-btn-neel w-full" onClick={() => toast("Reel added to your posts")}>
+          <Link href={`/studio/kit/${id}#share`} className="kh-btn kh-btn-dark w-full" onClick={() => toast("Reel added to your posts")}>
             <Check size={18} /> पोस्ट में लगाएँ · Use in my posts
           </Link>
           <button className="kh-btn kh-btn-ghost w-full" onClick={() => { setReel(null); setClips({}); plan(template); }}>
@@ -126,8 +126,8 @@ export default function ReelStudio() {
   if (reel?.status === "rendering")
     return (
       <Shell back={`/studio/kit/${id}`} title="रील बन रही है…" subtitle="About half a minute">
-        <div className="kh-rise relative mx-auto my-4 grid h-40 w-24 place-items-center overflow-hidden rounded-2xl bg-[var(--kajal)]">
-          <Film size={40} className="text-[var(--haldi)]" />
+        <div className="kh-rise relative mx-auto my-4 grid h-40 w-24 place-items-center overflow-hidden rounded-2xl bg-[var(--kattha)]">
+          <Film size={40} className="text-[var(--gold)]" />
           <span className="kh-shimmer absolute inset-0 opacity-20" />
         </div>
         {reel.job ? <StepList steps={reel.job.steps} /> : <Skeleton className="h-48" />}
@@ -138,8 +138,8 @@ export default function ReelStudio() {
   return (
     <Shell back={`/studio/kit/${id}`} title="रील बनाइए · Make a reel" subtitle="Optional · your photo listing is already done">
       {!templates.available && (
-        <div className="kh-rise kh-card mb-4 flex gap-3 bg-[#fff8e6] p-4 text-[0.95rem]">
-          <Info size={20} className="shrink-0 text-[#8a5a00]" />
+        <div className="kh-rise mb-4 flex gap-3 rounded-[20px] bg-[var(--haldi-soft)] p-4 text-[0.95rem] text-[#7a4b05]">
+          <Info size={20} className="shrink-0" />
           Reel making is switched off on this server right now. You can still plan the shots.
         </div>
       )}
@@ -152,12 +152,12 @@ export default function ReelStudio() {
             key={key}
             onClick={() => plan(key)}
             aria-pressed={template === key}
-            className={`kh-pop rounded-2xl border-2 p-3 text-left transition ${
-              template === key ? "border-[var(--neel)] bg-[var(--neel)] text-white" : "border-[var(--line)] bg-[var(--card)]"
+            className={`kh-pop rounded-[20px] border p-3 text-left transition ${
+              template === key ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]" : "border-[var(--line-strong)] bg-[var(--surface)]"
             }`}
             style={vars({ "--i": i })}
           >
-            <span className="display block text-[1.05rem] font-bold leading-tight">{t.title_hi}</span>
+            <span className="display block text-[1.05rem] leading-tight">{t.title_hi}</span>
             <span className="block text-xs opacity-75">{t.title_en}</span>
             <span className="mt-1 block text-xs opacity-75">{t.shots.length} shots</span>
           </button>
@@ -171,36 +171,44 @@ export default function ReelStudio() {
           return (
             <li key={`${template}-${s.key}`} className="kh-rise kh-card overflow-hidden" style={vars({ "--i": i })}>
               <div className="flex gap-3 p-3">
-                <span className="display grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--haldi-soft)] text-lg font-extrabold text-[#5c3a00]">
+                <span className="display grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--clay-soft)] text-lg text-[var(--clay)]">
                   {i + 1}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold leading-tight">{s.prompt_hi}</p>
                   <p className="text-sm text-[var(--muted)]">{s.prompt_en} · ~{Math.round(s.seconds)}s</p>
-                  {s.caption && <p className="mt-1 text-sm italic text-[var(--neel)]">“{s.caption}”</p>}
+                  {s.caption && <p className="mt-1 text-sm italic text-[var(--clay)]">“{s.caption}”</p>}
                 </div>
               </div>
               {f ? (
                 <ClipPreview file={f} onRemove={() => setClips((all) => Object.fromEntries(Object.entries(all).filter(([k]) => k !== s.key)))} />
               ) : (
                 <div className="grid grid-cols-2 border-t border-[var(--line)]">
-                  <label className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 font-semibold text-[var(--neel)] hover:bg-[var(--khadi)]">
+                  <label className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 font-semibold text-[var(--clay)] hover:bg-[var(--sand)]">
                     <Video size={18} /> वीडियो
                     <input
                       type="file"
                       accept="video/*"
                       capture="environment"
                       className="sr-only"
-                      onChange={(e) => e.target.files?.[0] && setClips({ ...clips, [s.key]: e.target.files[0] })}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (f) setClips((all) => ({ ...all, [s.key]: f }));
+                      }}
                     />
                   </label>
-                  <label className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 border-l border-[var(--line)] text-sm text-[var(--muted)] hover:bg-[var(--khadi)]">
+                  <label className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 border-l border-[var(--line)] text-sm text-[var(--muted)] hover:bg-[var(--sand)]">
                     <ImageIcon size={16} /> or a photo
                     <input
                       type="file"
                       accept="image/*"
                       className="sr-only"
-                      onChange={(e) => e.target.files?.[0] && setClips({ ...clips, [s.key]: e.target.files[0] })}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (f) setClips((all) => ({ ...all, [s.key]: f }));
+                      }}
                     />
                   </label>
                 </div>
@@ -217,26 +225,26 @@ export default function ReelStudio() {
             key={a.id}
             onClick={() => setAudio(a.id)}
             aria-pressed={audio === a.id}
-            className={`flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-2.5 text-left transition ${
-              audio === a.id ? "border-[var(--neel)] bg-[#eef0f8]" : "border-[var(--line)]"
+            className={`flex w-full items-center gap-3 rounded-[20px] border px-3 py-3 text-left transition ${
+              audio === a.id ? "border-[var(--ink)] bg-[var(--surface)] shadow-[var(--shadow)]" : "border-[var(--line-strong)]"
             }`}
           >
-            <a.icon size={20} className="text-[var(--neel)]" />
+            <a.icon size={20} />
             <span className="flex-1 leading-tight">
               <span className="block font-semibold">{a.hi}</span>
               <span className="text-sm text-[var(--muted)]">{a.en}</span>
             </span>
-            {audio === a.id && <Check size={18} className="kh-pop text-[var(--neel)]" />}
+            {audio === a.id && <Check size={18} className="kh-pop text-[var(--clay)]" />}
           </button>
         ))}
       </div>
 
-      <div className="mt-5 rounded-2xl bg-[var(--khadi)] p-3 text-sm text-[var(--muted)]">
-        <b className="text-[var(--kajal)]">{videoCount} / 2</b> video clips. A reel needs at least two real clips; photos can fill the
+      <div className="kh-well mt-5 p-3 text-sm text-[var(--muted)]">
+        <b className="text-[var(--ink)]">{videoCount} / 2</b> video clips. A reel needs at least two real clips; photos can fill the
         other shots. It ends with your name, price and passport QR.
       </div>
       {error && <div className="mt-3"><ErrorNote message={error} /></div>}
-      <button className="kh-btn kh-btn-haldi kh-btn-lg mt-4 w-full" disabled={!ready || busy || !templates.available} onClick={render}>
+      <button className="kh-btn kh-btn-primary kh-btn-lg mt-4 w-full" disabled={!ready || busy || !templates.available} onClick={render}>
         {busy ? <Loader2 className="kh-spin" /> : <Clapperboard />} रील बनाओ · Make the reel
       </button>
     </Shell>
@@ -248,7 +256,7 @@ function ClipPreview({ file, onRemove }: { file: File; onRemove: () => void }) {
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
   const isVideo = file.type.startsWith("video/");
   return (
-    <div className="kh-pop relative flex items-center gap-3 border-t border-[var(--line)] bg-[#f1f5ea] p-2.5">
+    <div className="kh-pop relative flex items-center gap-3 border-t border-[var(--line)] bg-[var(--sage-soft)] p-2.5">
       {url &&
         (isVideo ? (
           <video src={url} muted playsInline className="h-16 w-12 rounded-lg bg-black object-cover" />
@@ -256,7 +264,7 @@ function ClipPreview({ file, onRemove }: { file: File; onRemove: () => void }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={url} alt="" className="h-16 w-12 rounded-lg object-cover" />
         ))}
-      <span className="flex-1 text-sm font-semibold text-[var(--mehndi)]">
+      <span className="flex-1 text-sm font-semibold text-[var(--sage)]">
         <Check size={14} className="inline" /> {isVideo ? "Clip added" : "Photo added (slow zoom)"}
       </span>
       <button aria-label="Remove" className="grid h-10 w-10 place-items-center rounded-full hover:bg-white" onClick={onRemove}>

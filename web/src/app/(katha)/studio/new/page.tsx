@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Camera, Check, ImagePlus, Mic, Pause, Play, RotateCcw, Square, Trash2, Upload } from "lucide-react";
+import { ArrowRight, Camera, Check, Mic, Pause, Play, Plus, RotateCcw, ShieldCheck, Square, Upload, X } from "lucide-react";
 
-import { Bi, ErrorNote, Shell, StepList, vars } from "@/components/katha/ui";
+import { ErrorNote, Shell, StepList, vars } from "@/components/katha/ui";
 import { api, newClientId, type Job } from "@/lib/katha/api";
-import { type Recorder, startRecording, toWav } from "@/lib/katha/audio";
+import { type Recorder, startRecording, useReleaseMic, toWav } from "@/lib/katha/audio";
 
 type Stage = "speak" | "photos" | "details" | "making";
 
@@ -16,6 +16,20 @@ const PROMPTS = [
   { hi: "कितना समय लगा?", en: "How long did it take?" },
   { hi: "क्या ख़ास है?", en: "What makes it special?" },
 ];
+
+const HEAD: Record<Stage, [string, string]> = {
+  speak: ["बोलिए", "Tell us about the piece"],
+  photos: ["फ़ोटो", "One to three photos"],
+  details: ["समय और लागत", "So we can protect your wage"],
+  making: ["बन रहा है…", "This takes about a minute"],
+};
+
+const SAY: Record<Stage, string> = {
+  speak: "माइक दबाइए और अपनी चीज़ के बारे में बताइए। यह क्या है, कैसे बनाया, कितना समय लगा, और इसमें क्या ख़ास है। फिर माइक दोबारा दबाइए।",
+  photos: "अपनी चीज़ की एक से तीन फ़ोटो लीजिए। दिन की रोशनी में, सादे पीछे के साथ। पहली फ़ोटो सबसे ज़रूरी है।",
+  details: "इसे बनाने में कितने घंटे लगे, और सामान पर कितने रुपये लगे, बताइए। इससे आपकी मज़दूरी पक्की होती है। कोई इससे कम दाम नहीं लगा सकता।",
+  making: "हम आपकी कहानी, फ़ोटो, सही दाम और पासपोर्ट बना रहे हैं। एक मिनट लगेगा।",
+};
 
 export default function NewPiece() {
   const router = useRouter();
@@ -34,8 +48,10 @@ export default function NewPiece() {
   async function submit() {
     if (!audio) return;
     setError(null);
+    setJob(null);
     setStage("making");
     const fd = new FormData();
+    // Same client_id on a retry: the API returns the kit it already made.
     fd.append("client_id", clientId.current);
     fd.append("audio", audio, "voice.wav");
     photos.forEach((p) => fd.append("photos", p, p.name));
@@ -45,7 +61,7 @@ export default function NewPiece() {
       const res = await api.createKit(fd);
       setKitId(res.kit.id);
       if (res.job) setJob(res.job);
-      else router.push(`/studio/kit/${res.kit.id}`);
+      else router.push(`/studio/kit/${res.kit.id}?new=1`);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -60,73 +76,80 @@ export default function NewPiece() {
 
   useEffect(() => {
     if (job?.status === "done" && kitId) {
-      const t = setTimeout(() => router.push(`/studio/kit/${kitId}`), 900);
+      const t = setTimeout(() => router.push(`/studio/kit/${kitId}?new=1`), 900);
       return () => clearTimeout(t);
     }
   }, [job, kitId, router]);
 
+  // Leaving mid-way loses the recording: ask first.
+  useEffect(() => {
+    if (!audio || stage === "making") return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [audio, stage]);
+
+  const back = () => setStage(stage === "details" ? "photos" : "speak");
+
   return (
     <Shell
-      back={stage === "making" ? undefined : "/studio"}
-      title={
-        { speak: "बोलिए · Speak", photos: "फ़ोटो · Photos", details: "समय और लागत", making: "बन रहा है…" }[stage]
-      }
-      subtitle={
-        {
-          speak: "Tell us about the piece in your own words",
-          photos: "Up to 3 photos of the piece",
-          details: "Hours and cost set your fair price",
-          making: "Your kit is being made",
-        }[stage]
-      }
+      glow={stage === "speak" || stage === "making"}
+      back={stage === "speak" ? "/studio" : undefined}
+      onBack={stage === "photos" || stage === "details" ? back : undefined}
+      title={HEAD[stage][0]}
+      subtitle={HEAD[stage][1]}
+      listen={SAY[stage]}
     >
-      {/* Progress dots */}
-      <div className="mb-5 mt-1 flex gap-2" aria-hidden="true">
-        {[0, 1, 2, 3].map((i) => (
-          <span
-            key={i}
-            className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--line)]"
-          >
-            <span
-              className="block h-full rounded-full bg-[var(--neel)] transition-all duration-700"
-              style={{ width: i < stepIndex ? "100%" : i === stepIndex ? "50%" : "0%" }}
-            />
-          </span>
-        ))}
-      </div>
+      {stage !== "making" && (
+        <div className="mb-6 mt-2 flex gap-1.5" aria-label={`Step ${stepIndex + 1} of 3`}>
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--line)]">
+              <span
+                className="block h-full rounded-full bg-[var(--clay)] transition-all duration-700"
+                style={{ width: i <= stepIndex ? "100%" : "0%" }}
+              />
+            </span>
+          ))}
+        </div>
+      )}
 
       {stage === "speak" && <Speak audio={audio} setAudio={setAudio} onNext={() => setStage("photos")} />}
-      {stage === "photos" && (
-        <Photos photos={photos} setPhotos={setPhotos} onNext={() => setStage("details")} />
-      )}
+      {stage === "photos" && <Photos photos={photos} setPhotos={setPhotos} onNext={() => setStage("details")} />}
       {stage === "details" && (
         <Details hours={hours} setHours={setHours} material={material} setMaterial={setMaterial} onNext={submit} />
       )}
       {stage === "making" && (
-        <div className="space-y-4">
-          <div className="kh-rise relative mx-auto my-2 grid h-36 w-36 place-items-center">
-            <svg className="kh-spin-slow absolute inset-0" viewBox="0 0 100 100" aria-hidden="true">
-              {Array.from({ length: 12 }).map((_, i) => (
-                <path
-                  key={i}
-                  d="M50 8c4 5 4 10 0 15-4-5-4-10 0-15z"
-                  fill={i % 3 === 0 ? "#A3302A" : i % 3 === 1 ? "#E2A019" : "#1F2E6B"}
-                  transform={`rotate(${i * 30} 50 50)`}
-                />
-              ))}
+        <div className="space-y-5 pt-4">
+          <div className="relative mx-auto grid h-36 w-36 place-items-center">
+            <svg className="absolute inset-0 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="44" fill="none" stroke="var(--line)" strokeWidth="5" />
+              <circle
+                cx="50"
+                cy="50"
+                r="44"
+                fill="none"
+                stroke="var(--clay)"
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeDasharray={276.5}
+                strokeDashoffset={276.5 * (1 - progress(job))}
+                style={{ transition: "stroke-dashoffset .8s var(--ease-out)" }}
+              />
             </svg>
-            <span className="grid h-20 w-20 place-items-center rounded-full bg-[var(--card)] shadow-inner">
+            <span className="grid h-24 w-24 place-items-center rounded-full bg-[var(--surface)] shadow-[var(--shadow)]">
               {job?.status === "done" ? (
-                <Check size={36} className="kh-pop text-[var(--mehndi)]" />
+                <Check size={36} className="kh-pop text-[var(--sage)]" />
               ) : (
-                <span className="display text-2xl font-extrabold text-[var(--neel)]">
-                  {job ? Math.round((job.steps.filter((s) => s.state === "done" || s.state === "skipped").length / job.steps.length) * 100) : 0}%
-                </span>
+                <span className="num text-[1.8rem]">{Math.round(progress(job) * 100)}%</span>
               )}
             </span>
           </div>
-          {job ? <StepList steps={job.steps} /> : !error && <p className="text-center text-[var(--muted)]">भेज रहे हैं… Uploading…</p>}
-          {job?.status === "failed" && <ErrorNote message={job.error || "Something went wrong"} />}
+          {job ? (
+            <StepList steps={job.steps} />
+          ) : (
+            !error && <p className="text-center text-[var(--muted)]">भेज रहे हैं… · Uploading…</p>
+          )}
+          {job?.status === "failed" && <ErrorNote message={job.error || "Something went wrong while making your piece."} />}
           {error && <ErrorNote message={error} onRetry={submit} />}
           {(job?.status === "failed" || error) && (
             <button className="kh-btn kh-btn-ghost w-full" onClick={() => setStage("speak")}>
@@ -139,16 +162,31 @@ export default function NewPiece() {
   );
 }
 
+function progress(job: Job | null) {
+  if (!job || !job.steps.length) return 0.04;
+  if (job.status === "done") return 1;
+  return Math.max(0.04, job.steps.filter((s) => s.state === "done" || s.state === "skipped").length / job.steps.length);
+}
+
 /* ---------- Speak ---------- */
 
-function Speak({ audio, setAudio: setAudioRaw, onNext }: { audio: Blob | null; setAudio: (b: Blob | null) => void; onNext: () => void }) {
+function Speak({
+  audio,
+  setAudio: setAudioRaw,
+  onNext,
+}: {
+  audio: Blob | null;
+  setAudio: (b: Blob | null) => void;
+  onNext: () => void;
+}) {
   const [rec, setRec] = useState<Recorder | null>(null);
   const [seconds, setSeconds] = useState(0);
-  const [levels, setLevels] = useState<number[]>(Array(16).fill(0.05));
+  const [levels, setLevels] = useState<number[]>(Array(7).fill(0.15));
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const player = useRef<HTMLAudioElement | null>(null);
   const url = useRef<string | null>(null);
+  useReleaseMic(rec);
   const setAudio = (b: Blob | null) => {
     player.current?.pause();
     player.current = null;
@@ -162,10 +200,10 @@ function Speak({ audio, setAudio: setAudioRaw, onNext }: { audio: Blob | null; s
     let raf = 0;
     let last = 0;
     const loop = (t: number) => {
-      if (t - last > 70) {
+      if (t - last > 80) {
         last = t;
         const l = rec.level();
-        setLevels((prev) => [...prev.slice(1), Math.max(0.06, l)]);
+        setLevels((prev) => prev.map((_, i) => Math.max(0.12, Math.min(1, l * (0.6 + 0.8 * Math.abs(Math.sin(t / 180 + i * 1.3)))))));
         setSeconds(Math.floor((Date.now() - started) / 1000));
       }
       raf = requestAnimationFrame(loop);
@@ -178,6 +216,15 @@ function Speak({ audio, setAudio: setAudioRaw, onNext }: { audio: Blob | null; s
     if (rec && seconds >= 120) stop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seconds]);
+
+  // Stop the mic and free the audio URL when leaving the screen.
+  useEffect(
+    () => () => {
+      player.current?.pause();
+      if (url.current) URL.revokeObjectURL(url.current);
+    },
+    [],
+  );
 
   async function start() {
     setError(null);
@@ -206,7 +253,7 @@ function Speak({ audio, setAudio: setAudioRaw, onNext }: { audio: Blob | null; s
     try {
       setAudio(file.type === "audio/wav" ? file : await toWav(file));
     } catch {
-      setError("This audio file could not be read.");
+      setError("This audio file could not be read. Try a different one.");
     }
   }
 
@@ -222,94 +269,130 @@ function Speak({ audio, setAudio: setAudioRaw, onNext }: { audio: Blob | null; s
       player.current.pause();
       setPlaying(false);
     } else {
-      player.current.play();
+      player.current.play().catch(() => setPlaying(false));
       setPlaying(true);
     }
   }
 
-
   const mm = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-2">
+    <div className="flex min-h-[62dvh] flex-col">
+      {/* What to talk about: quiet prompts she can glance at. */}
+      <div className="kh-noscroll -mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
         {PROMPTS.map((p, i) => (
-          <div key={p.en} className="kh-rise kh-card px-3 py-2.5" style={vars({ "--i": i })}>
-            <Bi hi={p.hi} en={p.en} className="text-[1.02rem] font-semibold" />
-          </div>
+          <span key={p.en} className="kh-rise kh-chip shrink-0 bg-[var(--surface)] py-2 shadow-[var(--shadow)]" style={vars({ "--i": i })}>
+            {p.hi}
+          </span>
         ))}
       </div>
 
-      <div className="flex flex-col items-center py-4">
-        <div className="mb-5 flex h-16 items-end gap-1.5" aria-hidden="true">
+      <div className="flex flex-1 flex-col items-center justify-center py-8">
+        <p className="mb-6 text-lg font-medium" aria-live="polite">
+          {rec ? `सुन रहे हैं… ${mm}` : audio ? "✓ रिकॉर्ड हो गया · Recorded" : ""}
+        </p>
+        <div className="relative flex h-32 items-center gap-3" aria-hidden="true">
+          <span
+            className="kh-breathe pointer-events-none absolute -inset-x-28 -inset-y-16 -z-0 rounded-full transition-opacity duration-700"
+            style={{
+              background:
+                "radial-gradient(45% 60% at 30% 50%, rgba(238,122,60,.75), transparent 70%), radial-gradient(45% 60% at 72% 50%, rgba(244,182,198,.9), transparent 70%)",
+              filter: "blur(28px)",
+              opacity: rec ? 0.95 : audio ? 0.5 : 0.35,
+            }}
+          />
           {levels.map((l, i) => (
             <span
               key={i}
-              className="kh-bar w-2.5 rounded-full"
+              className="kh-bar relative w-4 rounded-full"
               style={{
-                height: "64px",
-                transform: `scaleY(${rec ? l : audio ? 0.18 + 0.12 * Math.sin(i) : 0.08})`,
-                background: rec ? "var(--manjistha)" : "var(--line)",
+                height: "128px",
+                transform: `scaleY(${rec ? l : audio ? 0.25 + 0.2 * Math.abs(Math.sin(i)) : 0.3 + 0.45 * Math.abs(Math.sin(i * 1.7))})`,
+                background: "linear-gradient(rgba(255,255,255,.95), rgba(255,255,255,.6))",
+                boxShadow: rec ? "0 0 24px rgba(255,255,255,.9)" : "0 0 12px rgba(255,255,255,.6)",
               }}
             />
           ))}
         </div>
-
-        <button
-          onClick={rec ? stop : start}
-          aria-label={rec ? "Stop recording" : "Start recording"}
-          className={`relative isolate grid h-28 w-28 place-items-center rounded-full text-white shadow-xl transition-transform duration-200 active:scale-95 ${
-            rec ? "kh-pulse bg-[var(--manjistha)]" : "bg-[var(--neel)] hover:scale-105"
-          }`}
-        >
-          {rec ? <Square size={36} fill="currentColor" /> : <Mic size={44} />}
-        </button>
-        <p className="display mt-4 text-2xl font-bold tabular-nums">{rec ? mm : audio ? "✓ रिकॉर्ड हो गया" : "दबाकर बोलिए"}</p>
-        <p className="text-[var(--muted)]">{rec ? "Tap to stop · up to 2 minutes" : audio ? "Recorded" : "Tap and speak"}</p>
       </div>
 
       {audio && !rec && (
-        <div className="kh-pop flex gap-2">
+        <div className="kh-pop mb-5 flex gap-2">
           <button className="kh-btn kh-btn-ghost flex-1" onClick={togglePlay}>
             {playing ? <Pause size={18} /> : <Play size={18} />} सुनिए · Listen
           </button>
-          <button className="kh-btn kh-btn-ghost" aria-label="Record again" onClick={start}>
-            <RotateCcw size={18} />
+          <button className="kh-btn kh-btn-ghost" onClick={start}>
+            <RotateCcw size={18} /> फिर से
           </button>
         </div>
       )}
 
-      {!rec && (
-        <label className="flex cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-[var(--neel)] underline">
-          <Upload size={16} /> Or upload a voice note
-          <input type="file" accept="audio/*" className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
-        </label>
+      {error && (
+        <div className="mb-4">
+          <ErrorNote message={error} />
+        </div>
       )}
 
-      {error && <ErrorNote message={error} />}
-
-      <button className="kh-btn kh-btn-haldi kh-btn-lg w-full" disabled={!audio || !!rec} onClick={onNext}>
-        आगे · Next <ArrowRight size={20} />
-      </button>
+      {audio && !rec ? (
+        <button className="kh-btn kh-btn-primary kh-btn-lg w-full" onClick={onNext}>
+          आगे · Next <ArrowRight size={20} />
+        </button>
+      ) : (
+        <div className="flex flex-col items-center">
+          <button
+            onClick={rec ? stop : start}
+            aria-label={rec ? "Stop recording · रोकें" : "Start recording · बोलना शुरू करें"}
+            className={`relative isolate grid h-24 w-24 place-items-center rounded-full text-white transition-transform duration-200 active:scale-95 ${
+              rec ? "kh-rings bg-[var(--clay)]" : "bg-[var(--clay)] shadow-[0_18px_40px_-12px_rgba(194,73,26,0.8)] hover:scale-105"
+            }`}
+          >
+            <span className="absolute -inset-4 -z-10 rounded-full bg-[var(--clay-bright)] opacity-15" />
+            {rec ? <Square size={30} fill="currentColor" /> : <Mic size={38} />}
+          </button>
+          <p className="display mt-4 text-xl">{rec ? "रोकने के लिए दबाइए" : "दबाकर बोलिए"}</p>
+          <p className="text-sm text-[var(--muted)]">{rec ? "Tap to stop · up to 2 minutes" : "Tap and speak in any language"}</p>
+          {!rec && (
+            <label className="kh-btn kh-btn-quiet mt-2 cursor-pointer text-sm">
+              <Upload size={15} /> Or upload a voice note
+              <input
+                type="file"
+                accept="audio/*"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) upload(f);
+                }}
+              />
+            </label>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 /* ---------- Photos ---------- */
 
+const MAX_PHOTO_MB = 15;
+
 function Photos({ photos, setPhotos, onNext }: { photos: File[]; setPhotos: (f: File[]) => void; onNext: () => void }) {
   const urls = useMemo(() => photos.map((p) => URL.createObjectURL(p)), [photos]);
   useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
+  const [error, setError] = useState<string | null>(null);
 
   const add = (files: FileList | null) => {
     if (!files) return;
-    setPhotos([...photos, ...Array.from(files)].slice(0, 3));
+    const list = Array.from(files);
+    const ok = list.filter((f) => f.type.startsWith("image/") && f.size <= MAX_PHOTO_MB * 1024 * 1024);
+    setError(ok.length < list.length ? `Some files were skipped: photos only, up to ${MAX_PHOTO_MB} MB each.` : null);
+    setPhotos([...photos, ...ok].slice(0, 3));
   };
 
   const tips = [
-    { hi: "पूरी चीज़, सामने से", en: "The whole piece, from the front" },
-    { hi: "पास से बारीक काम", en: "Close up of the detail" },
-    { hi: "हाथ में या इस्तेमाल में", en: "In your hand, or in use" },
+    { hi: "पूरी चीज़, सामने से", en: "The whole piece" },
+    { hi: "पास से बारीक काम", en: "The fine detail" },
+    { hi: "हाथ में या इस्तेमाल में", en: "In your hand" },
   ];
 
   return (
@@ -317,28 +400,32 @@ function Photos({ photos, setPhotos, onNext }: { photos: File[]; setPhotos: (f: 
       <div className="grid grid-cols-3 gap-3">
         {[0, 1, 2].map((i) =>
           urls[i] ? (
-            <div key={urls[i]} className="kh-deal relative aspect-[3/4] overflow-hidden rounded-2xl shadow-md" style={vars({ "--i": i })}>
+            <div key={urls[i]} className="kh-pop relative aspect-[3/4] overflow-hidden rounded-[20px] shadow-[var(--shadow)]" style={vars({ "--i": i })}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={urls[i]} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
-              {i === 0 && (
-                <span className="absolute left-1.5 top-1.5 rounded-full bg-[var(--haldi)] px-2 py-0.5 text-xs font-bold">मुख्य</span>
-              )}
+              {i === 0 && <span className="kh-tag kh-tag-clay absolute bottom-2 left-2">मुख्य · Main</span>}
               <button
                 aria-label={`Remove photo ${i + 1}`}
-                className="absolute bottom-1.5 right-1.5 grid h-9 w-9 place-items-center rounded-full bg-black/55 text-white"
+                className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white"
                 onClick={() => setPhotos(photos.filter((_, j) => j !== i))}
               >
-                <Trash2 size={16} />
+                <X size={16} />
               </button>
             </div>
           ) : (
             <label
               key={`empty-${i}`}
-              className="kh-rise flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[var(--line)] bg-[var(--card)] p-2 text-center transition hover:border-[var(--neel)]"
+              className={`kh-rise flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-[20px] border-2 border-dashed p-2 text-center transition ${
+                i === photos.length
+                  ? "cursor-pointer border-[var(--clay)]/50 bg-[var(--clay-soft)] hover:border-[var(--clay)]"
+                  : "border-[var(--line-strong)] bg-[var(--surface)] opacity-60"
+              }`}
               style={vars({ "--i": i })}
             >
-              {i === photos.length ? <Camera size={26} className="text-[var(--neel)]" /> : <ImagePlus size={22} className="text-[var(--line)]" />}
-              <span className="text-xs leading-tight text-[var(--muted)]">{tips[i].hi}</span>
+              <span className={`grid h-11 w-11 place-items-center rounded-full ${i === photos.length ? "bg-[var(--clay)] text-white" : "bg-[var(--sand)] text-[var(--muted)]"}`}>
+                {i === photos.length ? <Camera size={20} /> : <Plus size={18} />}
+              </span>
+              <span className="text-[0.8rem] leading-tight">{tips[i].hi}</span>
               <input
                 type="file"
                 accept="image/*"
@@ -346,21 +433,21 @@ function Photos({ photos, setPhotos, onNext }: { photos: File[]; setPhotos: (f: 
                 multiple
                 className="sr-only"
                 disabled={i !== photos.length}
-                onChange={(e) => add(e.target.files)}
+                onChange={(e) => {
+                  add(e.target.files);
+                  e.target.value = "";
+                }}
               />
             </label>
           ),
         )}
       </div>
-      <ul className="space-y-1.5 text-[0.95rem] text-[var(--muted)]">
-        {tips.map((t, i) => (
-          <li key={t.en} className="kh-rise flex gap-2" style={vars({ "--i": i + 3 })}>
-            <span className="font-bold text-[var(--neel)]">{i + 1}.</span> {t.hi} · {t.en}
-          </li>
-        ))}
-        <li className="kh-rise pt-1" style={vars({ "--i": 6 })}>Daylight near a window works best. एक फ़ोटो भी काफ़ी है।</li>
-      </ul>
-      <button className="kh-btn kh-btn-haldi kh-btn-lg w-full" disabled={!photos.length} onClick={onNext}>
+      <p className="kh-well px-4 py-3 text-[0.95rem] text-[var(--muted)]">
+        दिन की रोशनी में, खिड़की के पास। एक फ़ोटो भी काफ़ी है।
+        <span className="block text-sm">Daylight near a window works best. One photo is enough.</span>
+      </p>
+      {error && <ErrorNote message={error} />}
+      <button className="kh-btn kh-btn-primary kh-btn-lg w-full" disabled={!photos.length} onClick={onNext}>
         आगे · Next <ArrowRight size={20} />
       </button>
     </div>
@@ -368,6 +455,8 @@ function Photos({ photos, setPhotos, onNext }: { photos: File[]; setPhotos: (f: 
 }
 
 /* ---------- Hours and cost ---------- */
+
+const HOURS = ["2", "4", "8", "12", "24", "40"];
 
 function Details({
   hours,
@@ -383,16 +472,19 @@ function Details({
   onNext: () => void;
 }) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <div className="kh-rise">
-        <p className="mb-2 text-[1.1rem] font-semibold">कितने घंटे लगे? · Hours of work</p>
-        <div className="flex flex-wrap gap-2">
-          {["2", "4", "8", "12", "24", "40"].map((h, i) => (
+        <p className="kh-label">
+          कितने घंटे लगे? <span className="font-normal text-[var(--muted)]">· Hours of work</span>
+        </p>
+        <div className="grid grid-cols-4 gap-2">
+          {HOURS.map((h, i) => (
             <button
               key={h}
               onClick={() => setHours(h)}
-              className={`kh-pop min-h-[48px] min-w-[60px] rounded-2xl border-2 px-4 text-lg font-bold transition ${
-                hours === h ? "border-[var(--neel)] bg-[var(--neel)] text-white" : "border-[var(--line)] bg-[var(--card)]"
+              aria-pressed={hours === h}
+              className={`kh-pop min-h-[54px] rounded-[16px] border text-lg font-semibold transition ${
+                hours === h ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]" : "border-[var(--line-strong)] bg-[var(--surface)]"
               }`}
               style={vars({ "--i": i })}
             >
@@ -403,34 +495,39 @@ function Details({
             inputMode="decimal"
             aria-label="Other number of hours"
             placeholder="और"
-            className="kh-input w-24 text-center text-lg"
-            value={["2", "4", "8", "12", "24", "40"].includes(hours) ? "" : hours}
-            onChange={(e) => setHours(e.target.value.replace(/[^\d.]/g, ""))}
+            className="kh-input col-span-2 min-h-[54px] text-center text-lg"
+            value={HOURS.includes(hours) ? "" : hours}
+            onChange={(e) => setHours(e.target.value.replace(/[^\d.]/g, "").slice(0, 5))}
           />
         </div>
       </div>
       <div className="kh-rise" style={vars({ "--i": 2 })}>
-        <label htmlFor="material" className="mb-2 block text-[1.1rem] font-semibold">
-          सामान की लागत · Cost of materials (₹)
+        <label htmlFor="material" className="kh-label">
+          सामान की लागत <span className="font-normal text-[var(--muted)]">· Cost of materials</span>
         </label>
-        <input
-          id="material"
-          inputMode="numeric"
-          className="kh-input text-xl"
-          placeholder="300"
-          value={material}
-          onChange={(e) => setMaterial(e.target.value.replace(/\D/g, ""))}
-        />
+        <div className="relative">
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xl text-[var(--muted)]">₹</span>
+          <input
+            id="material"
+            inputMode="numeric"
+            className="kh-input pl-10 text-xl"
+            placeholder="300"
+            value={material}
+            onChange={(e) => setMaterial(e.target.value.replace(/\D/g, "").slice(0, 7))}
+          />
+        </div>
       </div>
-      <p className="kh-rise kh-card bg-[#fff8e6] p-4 text-[0.98rem]" style={vars({ "--i": 3 })}>
-        <b>आपकी मज़दूरी पक्की।</b> Your hours and costs set a floor. Haath-Katha never lets the price go below your fair
-        wage, whoever is editing.
-      </p>
-      <div className="space-y-2">
-        <button className="kh-btn kh-btn-haldi kh-btn-lg w-full" onClick={onNext}>
-          किट बनाइए · Make my kit <ArrowRight size={20} />
+      <div className="kh-rise flex gap-3 rounded-[20px] bg-[var(--sage-soft)] p-4 text-[var(--sage)]" style={vars({ "--i": 3 })}>
+        <ShieldCheck size={22} className="shrink-0" />
+        <p className="text-[0.98rem]">
+          <b>आपकी मज़दूरी पक्की।</b> Your hours and costs set a floor. The price can never go below your fair wage.
+        </p>
+      </div>
+      <div className="space-y-1">
+        <button className="kh-btn kh-btn-primary kh-btn-lg w-full" onClick={onNext}>
+          बनाइए · Make it <ArrowRight size={20} />
         </button>
-        <button className="w-full py-2 text-sm font-semibold text-[var(--muted)] underline" onClick={onNext}>
+        <button className="kh-btn kh-btn-quiet w-full" onClick={onNext}>
           बाद में बताऊँगी · Skip for now
         </button>
       </div>

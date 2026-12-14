@@ -160,7 +160,7 @@ window.Kits = (function () {
   function captionsOf(l, m, lang) {
     const hi = lang === "hi";
     const title = hi ? l.title_hi : l.title_en;
-    const tags = tagify(l.tags).concat(["#HaathKatha", "#Handmade"]);
+    const tags = tagify(l.tags).concat(["#HaatSetu", "#Handmade"]);
     const by = hi ? `— ${m.name} के हाथों से` : `— handmade by ${m.name}`;
     return {
       page: { text: hi ? l.description_hi : l.description_en, hashtags: [] },

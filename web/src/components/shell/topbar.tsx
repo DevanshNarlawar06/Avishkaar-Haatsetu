@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Menu } from "lucide-react";
 
+import { OfficerBadge } from "@/components/shell/officer-gate";
 import { ConsoleNav, VerticalsPanel } from "@/components/shell/sidebar";
 import { Wordmark } from "@/components/shell/wordmark";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -17,26 +18,27 @@ export function Topbar({ title, subtitle }: { title: string; subtitle?: string }
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-20 border-b-2 border-ink bg-paper/95 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-border bg-paper/95 backdrop-blur">
       <div className="flex min-h-[76px] items-center gap-4 px-4 py-3 sm:px-6">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger
-            className="grid size-11 shrink-0 place-items-center rounded-xl border-2 border-ink bg-cream lg:hidden"
+            className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-cream lg:hidden"
             aria-label="Open menu"
           >
             <Menu className="size-5" aria-hidden />
           </SheetTrigger>
           <SheetContent
             side="left"
-            className="w-80 gap-6 overflow-y-auto border-r-2 border-ink bg-indigo p-5 text-cream [&_[data-slot=sheet-close]]:text-cream"
+            className="w-80 gap-6 overflow-y-auto border-r border-sidebar-border bg-indigo p-5 text-cream [&_[data-slot=sheet-close]]:text-cream"
           >
             <SheetTitle className="sr-only">Console menu</SheetTitle>
             <SheetDescription className="sr-only">{BRAND.console}</SheetDescription>
-            <Link href="/" onClick={() => setOpen(false)} className="rounded-xl">
+            <Link href="/landing" onClick={() => setOpen(false)} className="rounded-xl">
               <Wordmark showTagline onDark />
             </Link>
             <ConsoleNav onNavigate={() => setOpen(false)} />
             <VerticalsPanel />
+            <OfficerBadge />
           </SheetContent>
         </Sheet>
 
@@ -46,7 +48,7 @@ export function Topbar({ title, subtitle }: { title: string; subtitle?: string }
         </div>
 
         <span
-          className="hidden shrink-0 rounded-full border-2 border-ink bg-saffron px-3 py-1 text-xs font-bold uppercase tracking-wide text-ink sm:inline-flex"
+          className="hidden shrink-0 rounded-full border border-border bg-saffron px-3 py-1 text-xs font-bold uppercase tracking-wide text-ink sm:inline-flex"
           title="Figures on this console are sample data"
         >
           Sample data

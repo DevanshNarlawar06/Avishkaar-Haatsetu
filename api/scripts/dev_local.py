@@ -6,7 +6,7 @@
 - SQLite file at data/dev.db instead of Postgres (tables created on start).
 - Passport keys generated once and kept in data/dev_keys.json.
 - Media served from data/media.
-- If GEMINI_API_KEY is not set, DEMO_AI turns on: AI steps return clearly
+- If GEMINI_API_KEY is not set (environment or api/.env), DEMO_AI turns on: AI steps return clearly
   labelled sample content so the web app can be exercised end to end.
 
 Never use this for anything real. Production runs on Postgres via Alembic.
@@ -55,7 +55,11 @@ def main() -> None:
     os.environ.setdefault("PASSPORT_PUBLIC_KEY_HEX", keys["public"])
     os.environ.setdefault("PUBLIC_API_URL", f"http://localhost:{args.port}")
     os.environ.setdefault("PUBLIC_WEB_URL", args.web)
-    if not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GEMINI_LISTING_API_KEY")):
+    # The app reads keys from api/.env as well as the environment, so look in both.
+    from dotenv import dotenv_values
+
+    config = {**dotenv_values(ROOT / ".env"), **os.environ}
+    if not (config.get("GEMINI_API_KEY") or config.get("GEMINI_LISTING_API_KEY")):
         os.environ.setdefault("DEMO_AI", "true")
     # Supabase stays off unless explicitly configured, so files land in data/media.
     os.environ.setdefault("SUPABASE_URL", "")
@@ -67,14 +71,66 @@ def main() -> None:
     from app.db.session import engine
 
     SQLModel.metadata.create_all(engine)
+
+    # A console officer for local testing only (sign in with code 123456).
+    # Real officers are created with scripts/create_officer.py.
+    from sqlmodel import Session, select
+
+    from app.models.artisan import Role, User
+
+    officer_phone = os.environ.get("DEV_OFFICER_PHONE", "+919999900000")
+    with Session(engine) as s:
+        if s.exec(select(User).where(User.phone == officer_phone)).first() is None:
+            s.add(User(phone=officer_phone, name="Local officer", role=Role.OFFICER))
+            s.commit()
+
     print(f"dev API on http://localhost:{args.port}  db={os.environ['DATABASE_URL']}")
+    print(f"console officer: {officer_phone} (code 123456)")
     print(f"passport public key: {keys['public']}")
     if os.environ.get("DEMO_AI") == "true":
         print("DEMO_AI is on: AI steps return labelled sample content.")
 
     import uvicorn
 
-    uvicorn.run("app.main:app", host="127.0.0.1", port=args.port, reload=False)
+    from app.main import app as api
+
+    uvicorn.run(_allow_private_network(api), host="127.0.0.1", port=args.port, reload=False)
+
+
+def _allow_private_network(inner):
+    """Let the deployed site (https://haathsetu.vercel.app) call this API on localhost.
+
+    Chrome asks a public page for permission before it reaches a local address,
+    and sends a preflight with Access-Control-Request-Private-Network. The
+    answer has to carry Access-Control-Allow-Private-Network: true or the call
+    is dropped. Added here, not in app.main, so only the laptop server says yes.
+    """
+
+    async def wrapped(scope, receive, send):
+        if scope["type"] != "http":
+            await inner(scope, receive, send)
+            return
+
+        # Starlette's CORS layer refuses a preflight that asks for private
+        # network access unless told otherwise. Take the question out and
+        # answer it ourselves below.
+        scope = {
+            **scope,
+            "headers": [
+                (k, v) for k, v in scope["headers"] if k != b"access-control-request-private-network"
+            ],
+        }
+
+        async def send_with_header(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                headers.append((b"access-control-allow-private-network", b"true"))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await inner(scope, receive, send_with_header)
+
+    return wrapped
 
 
 if __name__ == "__main__":

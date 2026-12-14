@@ -1,16 +1,30 @@
 /**
  * The product's name and fixed copy. A rename is a one-file change.
- * The links below keep the old repo and APK names: those are real addresses.
+ * See /BRAND.md for the reasoning behind the name, mark, colours and voice.
  */
 export const BRAND = {
-  name: "Haath-Katha",
-  nameHi: "हाथ-कथा",
-  headline: "Her craft. Her voice. Her price.",
+  name: "HaatSetu",
+  nameHi: "हाटसेतु",
+  /** Short promise, used in titles and the landing hero. */
+  headline: "Made by hand. Sold by the maker.",
+  headlineHi: "हाथ का हुनर, सीधा बाज़ार तक।",
   tagline: "From the village haat to every market",
   taglineHi: "गाँव के हाट से हर बाज़ार तक",
   description:
-    "A voice-first marketing helper for artisans: she speaks about her work, and Haath-Katha makes her story, a fair price, posts for every channel and a signed craft passport. Nothing goes out without her yes.",
+    "Artisans speak about their work and HaatSetu turns it into a listing, a fair price and a signed Craft Passport that any buyer can check. Nothing goes out without the maker's yes.",
   console: "Rural Livelihoods Programme Console",
   repo: "https://github.com/DevanshNarlawar06/Avishkaar-Haatsetu",
   apk: "https://github.com/DevanshNarlawar06/Avishkaar-Haatsetu/raw/main/submission/HaatSetu.apk",
+} as const;
+
+/** Brand colours, for places CSS variables cannot reach (SVG files, meta tags). */
+export const COLORS = {
+  clay: "#C2491A",
+  clayBright: "#EE7A3C",
+  kattha: "#5A1E14",
+  ink: "#2A1611",
+  haldi: "#E9A23B",
+  gold: "#F3D9A4",
+  sage: "#3F6B45",
+  paper: "#FBF7F2",
 } as const;

@@ -1,4 +1,4 @@
-// Haath-Katha artisan app: welcome -> (sign in) -> home -> speak -> photos -> making -> kit -> price -> post (approve) -> passport.
+// HaatSetu artisan app: welcome -> (sign in) -> home -> speak -> photos -> making -> kit -> price -> post (approve) -> passport.
 (function () {
   const $ = (s, r = document) => r.querySelector(s);
   const N = window.HaatSetuNative;
@@ -68,6 +68,7 @@
     document.documentElement.lang = S.lang;
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === id));
     (RENDER[id] || (() => {}))();
+    if (window.Motion) Motion.stagger(document.getElementById(id));
     window.scrollTo(0, 0);
   }
 
@@ -113,9 +114,10 @@
     $("#welcome").innerHTML = `
       <div>
         <div class="welcome-head">
-          <div class="brand"><img src="logo.svg" alt=""><b>Haath-Katha</b></div>
+          <div class="brand"><img src="logo.svg" alt=""><b class="wordmark reveal">haatsetu</b></div>
           ${listen(t("line1"), t("line2"), t("line3"), ...points.map((p) => p[1]))}
         </div>
+        ${Motion.mosaic(DEMO.showcase.bag.studio)}
         <h1 class="welcome-lines"><span>${t("line1")}</span><span>${t("line2")}</span><span>${t("line3")}</span></h1>
         <p class="welcome-tag">${t("forWho")}</p>
         <ul class="welcome-points">${points.map(([icon, text]) => `<li><i>${icon}</i>${text}</li>`).join("")}</ul>
@@ -183,7 +185,7 @@
     $("#home").innerHTML = `
       <div class="hero">
         <div class="hero-top">
-          <div class="brand grow"><img src="logo.svg" alt=""><b>Haath<span>-Katha</span></b></div>
+          <div class="brand grow"><img src="logo.svg" alt=""><b class="wordmark">haatsetu</b></div>
           ${modeBadge()}
           <button class="icon-btn" id="home-gear" aria-label="${t("settings")}">${ICON.gear}</button>
         </div>
@@ -351,7 +353,7 @@
   RENDER.making = function () {
     $("#making").innerHTML = `${bar(t("newProduct"), modeBadge())}
       <div class="pad stack">
-        <div class="busy" style="padding-top:8px"><div class="spinner"></div><h2 style="margin:6px 0 0">${t("making")}</h2><p class="muted" style="margin:0">${t("makingSub")}</p></div>
+        <div class="busy" style="padding-top:8px">${Motion.orbit()}<h2 style="margin:6px 0 0">${t("making")}</h2><p class="muted" style="margin:0">${t("makingSub")}</p></div>
         <ol class="job-steps" id="job-steps"></ol>
         <div class="error" id="make-err"></div>
       </div>`;
@@ -573,7 +575,7 @@
   }
 
   // ---------------------------------------------------------------- step 5: where to post + approval
-  const CH_STYLE = { page: ["#1E2A78", "#fff", "HK"], whatsapp_status: ["#2F7A6B", "#fff", "WS"], whatsapp_chat: ["#2F7A6B", "#fff", "WA"], instagram: ["#C13584", "#fff", "IG"], facebook: ["#1877F2", "#fff", "FB"] };
+  const CH_STYLE = { page: ["#C2491A", "#fff", "HS"], whatsapp_status: ["#3F6B45", "#fff", "WS"], whatsapp_chat: ["#3F6B45", "#fff", "WA"], instagram: ["#C13584", "#fff", "IG"], facebook: ["#1877F2", "#fff", "FB"] };
 
   RENDER.review = function () {
     const d = draft;
@@ -745,18 +747,20 @@
         <button class="btn ghost" id="go-home">${t("home")}</button>
       </div>`;
     $("#share").onclick = () => {
-      const text = `${l.title_en}\n${l.title_hi}\n\n${l.description_en}\n\n${rupee(d.price)} · Haath-Katha\n${t("passport")}: ${pp.id}`;
+      const text = `${l.title_en}\n${l.title_hi}\n\n${l.description_en}\n\n${rupee(d.price)} · HaatSetu\n${t("passport")}: ${pp.id}`;
       if (N) N.share(text);
       else if (navigator.share) navigator.share({ text }).catch(() => {});
       else { navigator.clipboard && navigator.clipboard.writeText(text); toast(t("copied")); }
     };
     $("#go-home").onclick = () => { draft = null; history = []; show("home", false); };
+    Motion.stagger($("#passport"));
+    if (d.justPublished && !d.burstDone) { d.burstDone = true; Motion.burst($("#passport .pad") || $("#passport")); }
     document.querySelectorAll("[data-sh]").forEach((b) => b.onclick = async () => {
       const p = d.posts[Number(b.dataset.sh)];
       const cap = ((d.kit && d.kit.captions) || {})[p.channel] || { text: l.title_en, hashtags: [] };
       const pl = p.payload || {};
       const text = pl.text ? [pl.text, pl.link && !pl.text.includes(pl.link) ? pl.link : ""].filter(Boolean).join("\n")
-        : [cap.text, cap.hashtags.join(" "), p.link || "", rupee(d.price) + " | Haath-Katha"].filter(Boolean).join("\n");
+        : [cap.text, cap.hashtags.join(" "), p.link || "", rupee(d.price) + " | HaatSetu"].filter(Boolean).join("\n");
       if (N && N.shareTo) N.shareTo(text, Kits.PACKAGE[p.channel] || "");
       else if (N) N.share(text);
       else if (navigator.share) navigator.share({ text }).catch(() => {});
@@ -785,7 +789,7 @@
         </div>
         <button class="btn ghost" id="reset">${t("reset")}</button>
         <button class="btn danger" id="signout">${t("signOut")}</button>
-        <p class="small muted" style="text-align:center">Haath-Katha 2.0</p>
+        <p class="small muted" style="text-align:center">HaatSetu 2.1</p>
       </div>`;
     const msg = (cls, m) => { $("#srv-msg").innerHTML = m ? `<div class="note ${cls} small">${esc(m)}</div>` : ""; };
     $("#srv-save").onclick = () => {

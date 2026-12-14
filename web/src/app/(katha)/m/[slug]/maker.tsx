@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Bell, Clock, Hand, Loader2, MapPin, MessageCircle, Play, ShieldCheck, Sparkles, X } from "lucide-react";
 
-import { ErrorNote, Mark, Sheet, Skeleton, ToastHost, useToast, vars } from "@/components/katha/ui";
+import { Empty, ErrorNote, Mark, Sheet, Skeleton, ToastHost, useToast, vars } from "@/components/katha/ui";
+import { BRAND } from "@/lib/brand";
 import { api, type PublicMaker, type PublicProduct, rupees } from "@/lib/katha/api";
 
 export default function MakerPage(props: { slug: string; item?: string; channel?: string }) {
@@ -37,148 +38,162 @@ function Maker({ slug, item, channel }: { slug: string; item?: string; channel?:
 
   if (error)
     return (
-      <div className="kh-print grid min-h-dvh place-items-center p-6">
-        <div className="max-w-sm text-center">
+      <div className="kh-page grid min-h-dvh place-items-center p-6">
+        <div className="flex max-w-sm flex-col items-center text-center">
           <Mark size={56} />
-          <h1 className="mt-3 text-2xl font-extrabold">This page is not here</h1>
+          <h1 className="mt-5 text-[1.9rem]">This page is not here</h1>
+          <p className="mb-4 mt-1 text-[var(--muted)]">The link may be wrong, or the maker has moved their page.</p>
           <ErrorNote message={error} />
+          <Link href="/landing" className="kh-btn kh-btn-ghost mt-5">
+            {BRAND.name} home
+          </Link>
         </div>
       </div>
     );
 
   if (!maker)
     return (
-      <div className="kh-print min-h-dvh">
-        <div className="mx-auto max-w-5xl space-y-4 p-6">
-          <Skeleton className="h-64" />
+      <div className="kh-page min-h-dvh">
+        <div className="mx-auto max-w-5xl space-y-6 p-6">
+          <Skeleton className="mx-auto h-24 w-24 rounded-full" />
+          <Skeleton className="mx-auto h-10 w-64" />
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-            <Skeleton className="h-64" />
-            <Skeleton className="h-64" />
-            <Skeleton className="h-64" />
+            <Skeleton className="aspect-[4/5]" />
+            <Skeleton className="aspect-[4/5]" />
+            <Skeleton className="aspect-[4/5]" />
           </div>
         </div>
       </div>
     );
 
-  const story = maker.story_hi || maker.story_en;
+  const story = maker.story_en || maker.story_hi || maker.story_local;
   const place = [maker.village, maker.district, maker.state_code].filter(Boolean).join(", ");
+  const first = maker.name.split(" ")[0];
 
   return (
-    <div className="kh-print min-h-dvh pb-28">
-      <div className="kh-border" />
-      {/* Hero */}
-      <header className="kh-print-dark relative overflow-hidden">
-        <svg className="kh-spin-slow pointer-events-none absolute -right-24 -top-24 opacity-15" width="420" height="420" viewBox="0 0 100 100" aria-hidden="true">
-          {Array.from({ length: 16 }).map((_, i) => (
-            <path key={i} d="M50 6c5 6 5 12 0 18-5-6-5-12 0-18z" fill="#E2A019" transform={`rotate(${i * 22.5} 50 50)`} />
-          ))}
-        </svg>
-        <div className="relative mx-auto max-w-5xl px-6 pb-10 pt-6">
-          <div className="kh-fade flex items-center gap-2 text-sm opacity-80">
-            <Mark size={24} light /> हाथ-कथा · Haath-Katha
-          </div>
-          <div className="mt-8 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-            <div>
-              <p className="kh-rise text-[var(--haldi)]" style={vars({ "--i": 1 })}>
-                {maker.craft ?? "Handmade"}
-                {maker.gi_craft && " · GI craft"}
-              </p>
-              <h1 className="kh-rise mt-1 text-5xl font-extrabold md:text-6xl" style={vars({ "--i": 2 })}>
-                {maker.name}
-                {maker.is_verified && <BadgeCheck className="ml-2 inline text-[var(--haldi)]" size={34} aria-label="Verified" />}
-              </h1>
-              <div className="kh-rise mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[1.05rem] opacity-85" style={vars({ "--i": 3 })}>
-                {place && (
-                  <span className="flex items-center gap-1.5">
-                    <MapPin size={18} /> {place}
-                  </span>
-                )}
-                {maker.years_experience ? (
-                  <span className="flex items-center gap-1.5">
-                    <Hand size={18} /> {maker.years_experience} years at the craft
-                  </span>
-                ) : null}
-              </div>
-            </div>
-            <div className="kh-rise flex gap-2" style={vars({ "--i": 4 })}>
-              <button className="kh-btn kh-btn-haldi" onClick={() => setAsk(null)}>
-                <MessageCircle size={18} /> Ask {maker.name.split(" ")[0]}
-              </button>
-              <button className="kh-btn border border-white/30 text-white" onClick={() => setFollow(true)}>
-                <Bell size={18} /> Follow{maker.followers ? ` · ${maker.followers}` : ""}
-              </button>
-            </div>
+    <div className="kh-page relative min-h-dvh overflow-x-clip pb-20">
+      <div aria-hidden className="kh-glow-wrap kh-grain pointer-events-none absolute inset-x-0 top-0 h-[560px] overflow-hidden">
+        <div className="kh-glow kh-breathe" style={{ height: 480 }} />
+      </div>
+
+      <div className="relative mx-auto max-w-5xl px-5">
+        <header className="flex items-center justify-between py-5">
+          <Link href="/landing" className="flex items-center gap-2" aria-label={`${BRAND.name} home`}>
+            <Mark size={28} />
+            <span className="display text-lg">{BRAND.name.toLowerCase()}</span>
+          </Link>
+          <button className="kh-btn kh-btn-ghost kh-btn-sm" onClick={() => setFollow(true)}>
+            <Bell size={16} /> Follow{maker.followers ? ` · ${maker.followers}` : ""}
+          </button>
+        </header>
+
+        {/* The maker */}
+        <section className="flex flex-col items-center pt-8 text-center">
+          <span className="kh-pop display grid h-24 w-24 place-items-center rounded-full bg-[var(--ink)] text-[2.4rem] text-[var(--paper)] shadow-[var(--shadow-lg)]">
+            {maker.name.slice(0, 1)}
+          </span>
+          <p className="kh-rise eyebrow mt-6" style={vars({ "--i": 1 })}>
+            {maker.craft ?? "Handmade"}
+            {maker.gi_craft && " · GI craft"}
+          </p>
+          <h1 className="kh-rise mt-2 text-[2.8rem] leading-[1.05] md:text-[3.6rem]" style={vars({ "--i": 2 })}>
+            {maker.name}
+            {maker.is_verified && <BadgeCheck className="ml-2 inline align-[-0.1em] text-[var(--sage)]" size={32} aria-label="Verified artisan" />}
+          </h1>
+          <div className="kh-rise mt-3 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[var(--muted)]" style={vars({ "--i": 3 })}>
+            {place && (
+              <span className="flex items-center gap-1.5">
+                <MapPin size={17} /> {place}
+              </span>
+            )}
+            {maker.years_experience ? (
+              <span className="flex items-center gap-1.5">
+                <Hand size={17} /> {maker.years_experience} years at the craft
+              </span>
+            ) : null}
           </div>
           {story && (
-            <blockquote className="kh-rise mt-8 max-w-3xl border-l-4 border-[var(--haldi)] pl-5 text-xl leading-relaxed opacity-95" style={vars({ "--i": 5 })}>
-              {story}
+            <blockquote className="kh-rise display mt-8 max-w-2xl text-[1.35rem] font-normal leading-relaxed text-[var(--ink)]" style={vars({ "--i": 4 })}>
+              “{story}”
             </blockquote>
           )}
-        </div>
-      </header>
+          <button className="kh-rise kh-btn kh-btn-primary kh-btn-lg mt-8" onClick={() => setAsk(null)} style={vars({ "--i": 5 })}>
+            <MessageCircle size={20} /> Ask {first}
+          </button>
+        </section>
 
-      {/* Promise strip */}
-      <section className="mx-auto -mt-6 max-w-5xl px-6">
-        <div className="kh-rise kh-card grid gap-4 p-5 sm:grid-cols-3" style={vars({ "--i": 6 })}>
+        {/* Three promises */}
+        <section className="kh-rise mt-14 grid gap-3 sm:grid-cols-3" style={vars({ "--i": 6 })}>
           {[
-            { icon: Hand, t: "Made by her hands", d: "Every piece here is made by the person on this page." },
-            { icon: ShieldCheck, t: "Signed origin", d: "Each piece carries a passport you can check yourself." },
-            { icon: Sparkles, t: "Fair to the maker", d: "Prices never go below a fair wage for her hours." },
+            { icon: Hand, t: "Made by hand", d: "Every piece here is made by the person on this page." },
+            { icon: ShieldCheck, t: "A passport you can check", d: "Each piece carries a signed record of its origin." },
+            { icon: Sparkles, t: "Fair to the maker", d: "Prices never go below a fair wage for the hours of work." },
           ].map((x) => (
-            <div key={x.t} className="flex gap-3">
-              <x.icon className="shrink-0 text-[var(--manjistha)]" />
+            <div key={x.t} className="kh-card flex gap-3 p-5">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--clay-soft)] text-[var(--clay)]">
+                <x.icon size={19} />
+              </span>
               <div>
-                <p className="font-bold">{x.t}</p>
+                <p className="font-semibold">{x.t}</p>
                 <p className="text-sm text-[var(--muted)]">{x.d}</p>
               </div>
             </div>
           ))}
-        </div>
-      </section>
+        </section>
 
-      {/* Pieces */}
-      <main className="mx-auto max-w-5xl px-6 pt-10">
-        <h2 className="mb-5 text-3xl font-extrabold">Her work</h2>
-        {maker.products.length === 0 && <p className="text-[var(--muted)]">New pieces are on the way.</p>}
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-          {maker.products.map((p, i) => (
-            <button key={p.id} onClick={() => setOpen(p)} className="kh-rise kh-card kh-lift group overflow-hidden text-left" style={vars({ "--i": i })}>
-              <div className="relative aspect-[4/5] overflow-hidden bg-[var(--line)]">
-                {p.image_url && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.image_url} alt={p.title_en ?? ""} className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
-                )}
-                {p.reel_url && (
-                  <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-xs font-bold text-white">
-                    <Play size={12} fill="currentColor" /> Reel
-                  </span>
-                )}
-                {p.has_passport && (
-                  <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-[var(--mehndi)] px-2 py-1 text-xs font-bold text-white">
-                    <ShieldCheck size={12} /> Passport
-                  </span>
-                )}
-              </div>
-              <div className="p-3">
-                <p className="line-clamp-1 font-bold">{p.title_en || p.title_hi}</p>
-                <div className="mt-1 flex items-center justify-between">
-                  <span className="display text-lg font-extrabold text-[var(--neel)]">{rupees(p.price)}</span>
-                  {p.hours_of_work ? (
-                    <span className="flex items-center gap-1 text-xs text-[var(--muted)]">
-                      <Clock size={12} /> {p.hours_of_work}h
+        {/* Pieces */}
+        <main className="pt-14">
+          <div className="mb-5 flex items-baseline justify-between">
+            <h2 className="text-[2rem]">{first}’s work</h2>
+            <span className="text-[var(--muted)]">
+              {maker.products.length} {maker.products.length === 1 ? "piece" : "pieces"}
+            </span>
+          </div>
+          {maker.products.length === 0 && (
+            <div className="kh-card">
+              <Empty icon={Hand} hi="New pieces are on the way" en={`Follow ${first} to hear when something new is ready.`} />
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+            {maker.products.map((p, i) => (
+              <button key={p.id} onClick={() => setOpen(p)} className="kh-rise group text-left" style={vars({ "--i": i })}>
+                <div className="relative aspect-[4/5] overflow-hidden rounded-[26px] bg-[var(--sand)] shadow-[var(--shadow)]">
+                  {p.image_url && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.image_url} alt={p.title_en ?? ""} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
+                  )}
+                  {p.reel_url && (
+                    <span className="kh-tag absolute right-2.5 top-2.5 bg-black/55 text-white">
+                      <Play size={11} fill="currentColor" /> Reel
                     </span>
-                  ) : null}
+                  )}
+                  {p.has_passport && (
+                    <span className="kh-tag absolute bottom-2.5 left-2.5 bg-white/90 text-[var(--sage)] backdrop-blur">
+                      <ShieldCheck size={12} /> Passport
+                    </span>
+                  )}
                 </div>
-              </div>
-            </button>
-          ))}
-        </div>
-      </main>
+                <div className="px-1 pt-3">
+                  <p className="line-clamp-1 font-semibold">{p.title_en || p.title_hi}</p>
+                  <div className="mt-0.5 flex items-center justify-between">
+                    <span className="num text-[1.25rem]">{rupees(p.price)}</span>
+                    {p.hours_of_work ? (
+                      <span className="flex items-center gap-1 text-xs text-[var(--muted)]">
+                        <Clock size={12} /> {p.hours_of_work}h of work
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </main>
 
-      <footer className="mx-auto mt-16 max-w-5xl px-6 text-center text-sm text-[var(--muted)]">
-        <Mark size={28} />
-        <p className="mt-1">Haath-Katha helps artisans tell their own story. Sales go to the maker.</p>
-      </footer>
+        <footer className="mt-20 flex flex-col items-center text-center text-sm text-[var(--muted)]">
+          <Mark size={26} bare />
+          <p className="mt-2 max-w-xs">{BRAND.name} helps artisans tell their own story. Sales go to the maker.</p>
+        </footer>
+      </div>
 
       {open && <ProductView product={open} maker={maker} onClose={() => setOpen(null)} onAsk={() => setAsk(open)} />}
       <AskSheet open={ask !== undefined} product={ask ?? null} maker={maker} onClose={() => setAsk(undefined)} />
@@ -199,9 +214,9 @@ function ProductView({ product, maker, onClose, onAsk }: { product: PublicProduc
 
   return (
     <div className="fixed inset-0 z-30 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label={product.title_en ?? "Piece"}>
-      <button aria-label="Close" className="kh-scrim absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="kh-sheet relative grid max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-t-[28px] bg-[var(--khadi)] md:grid-cols-2 md:rounded-[28px]">
-        <button aria-label="Close" onClick={onClose} className="absolute right-3 top-3 z-10 grid h-11 w-11 place-items-center rounded-full bg-black/50 text-white">
+      <button aria-label="Close" className="kh-scrim absolute inset-0 bg-[#2a1611]/50 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="kh-sheet relative grid max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-t-[32px] bg-[var(--paper)] md:grid-cols-2 md:rounded-[32px]">
+        <button aria-label="Close" onClick={onClose} className="absolute right-3 top-3 z-10 grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur">
           <X size={20} />
         </button>
         <div className="bg-black">
@@ -212,11 +227,11 @@ function ProductView({ product, maker, onClose, onAsk }: { product: PublicProduc
             <img key={current} src={current} alt="" className="kh-fade aspect-[4/5] max-h-[55dvh] w-full object-cover md:max-h-none" />
           ) : null}
           {media.length > 1 && (
-            <div className="flex gap-2 bg-[var(--kajal)] p-2">
+            <div className="flex gap-2 bg-[var(--ink)] p-2">
               {media.map((m, i) => (
                 <button key={m} onClick={() => setIndex(i)} className={`h-14 w-14 overflow-hidden rounded-lg ${i === index ? "ring-2 ring-[var(--haldi)]" : "opacity-60"}`}>
                   {m.endsWith(".mp4") ? (
-                    <span className="grid h-full w-full place-items-center bg-[var(--neel)] text-white"><Play size={18} /></span>
+                    <span className="grid h-full w-full place-items-center bg-[var(--kattha)] text-white"><Play size={18} /></span>
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={m} alt="" className="h-full w-full object-cover" />
@@ -228,10 +243,10 @@ function ProductView({ product, maker, onClose, onAsk }: { product: PublicProduc
         </div>
         <div className="space-y-4 p-6">
           <div>
-            <h3 className="text-3xl font-extrabold">{product.title_en || product.title_hi}</h3>
+            <h3 className="text-[2rem]">{product.title_en || product.title_hi}</h3>
             {product.title_hi && product.title_en && <p className="text-lg text-[var(--muted)]">{product.title_hi}</p>}
           </div>
-          <p className="display text-4xl font-extrabold text-[var(--neel)]">{rupees(product.price)}</p>
+          <p className="num text-[2.6rem] leading-none">{rupees(product.price)}</p>
           {product.story && <p className="text-[1.05rem] leading-relaxed">{product.story}</p>}
           <dl className="grid grid-cols-2 gap-3 text-sm">
             {product.material && (
@@ -248,15 +263,15 @@ function ProductView({ product, maker, onClose, onAsk }: { product: PublicProduc
             ) : null}
           </dl>
           {product.wage_share ? (
-            <div className="rounded-2xl bg-[#f1f5ea] p-4">
-              <p className="text-sm font-semibold text-[var(--mehndi)]">{product.wage_share}% of the price pays {maker.name.split(" ")[0]}’s hours</p>
+            <div className="rounded-[20px] bg-[var(--sage-soft)] p-4">
+              <p className="text-sm font-semibold text-[var(--sage)]">{product.wage_share}% of the price pays {maker.name.split(" ")[0]}’s hours</p>
               <div className="mt-2 h-3 overflow-hidden rounded-full bg-white">
-                <span className="kh-grow block h-full rounded-full bg-[var(--mehndi)]" style={vars({ "--w": `${product.wage_share}%` })} />
+                <span className="kh-grow block h-full rounded-full bg-[var(--sage)]" style={vars({ "--w": `${product.wage_share}%` })} />
               </div>
             </div>
           ) : null}
           <div className="flex flex-col gap-2 sm:flex-row">
-            <button className="kh-btn kh-btn-haldi flex-1" onClick={onAsk}>
+            <button className="kh-btn kh-btn-primary flex-1" onClick={onAsk}>
               <MessageCircle size={18} /> Ask about this
             </button>
             {product.has_passport && (
@@ -303,7 +318,7 @@ function AskSheet({ open, product, maker, onClose }: { open: boolean; product: P
   return (
     <Sheet open={open} onClose={onClose} title={`Ask ${maker.name.split(" ")[0]}`}>
       {product && <p className="kh-chip mb-3">{product.title_en || product.title_hi}</p>}
-      <p className="mb-3 text-sm text-[var(--muted)]">Write in any language. She reads it in hers, and replies from her own WhatsApp.</p>
+      <p className="mb-3 text-sm text-[var(--muted)]">Write in any language. {maker.name.split(" ")[0]} reads it in their own language and replies on WhatsApp.</p>
       <div className="space-y-3">
         <input className="kh-input" placeholder="Your name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <div className="grid grid-cols-2 gap-3">
@@ -312,11 +327,11 @@ function AskSheet({ open, product, maker, onClose }: { open: boolean; product: P
         </div>
         <textarea className="kh-input min-h-28" placeholder="Is it available? Can it be made in blue?" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} />
         <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" className="mt-1 h-5 w-5 accent-[var(--neel)]" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} />
+          <input type="checkbox" className="mt-1 h-5 w-5 accent-[var(--clay)]" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} />
           <span>{maker.name} may contact me on this number about my question. Nothing else.</span>
         </label>
         {error && <ErrorNote message={error} />}
-        <button className="kh-btn kh-btn-haldi kh-btn-lg w-full" disabled={busy || !form.name || form.phone.length < 8 || !form.message || !form.consent} onClick={send}>
+        <button className="kh-btn kh-btn-primary kh-btn-lg w-full" disabled={busy || !form.name.trim() || form.phone.replace(/\D/g, "").length < 10 || !form.message.trim() || !form.consent} onClick={send}>
           {busy ? <Loader2 className="kh-spin" /> : <MessageCircle />} Send
         </button>
       </div>
@@ -346,16 +361,16 @@ function FollowSheet({ open, maker, onClose }: { open: boolean; maker: PublicMak
 
   return (
     <Sheet open={open} onClose={onClose} title={`Follow ${maker.name.split(" ")[0]}`}>
-      <p className="mb-3 text-sm text-[var(--muted)]">Hear when she makes something new. At most one message a week; reply STOP any time.</p>
+      <p className="mb-3 text-sm text-[var(--muted)]">Hear when something new is ready. At most one message a week; reply STOP any time.</p>
       <div className="space-y-3">
         <input className="kh-input" placeholder="Your name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         <input className="kh-input" inputMode="tel" placeholder="WhatsApp number" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
         <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" className="mt-1 h-5 w-5 accent-[var(--neel)]" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} />
+          <input type="checkbox" className="mt-1 h-5 w-5 accent-[var(--clay)]" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} />
           <span>Send me {maker.name}’s new work on WhatsApp.</span>
         </label>
         {error && <ErrorNote message={error} />}
-        <button className="kh-btn kh-btn-neel kh-btn-lg w-full" disabled={busy || !form.name || form.phone.length < 8 || !form.consent} onClick={send}>
+        <button className="kh-btn kh-btn-dark kh-btn-lg w-full" disabled={busy || !form.name.trim() || form.phone.replace(/\D/g, "").length < 10 || !form.consent} onClick={send}>
           {busy ? <Loader2 className="kh-spin" /> : <Bell />} Follow
         </button>
       </div>

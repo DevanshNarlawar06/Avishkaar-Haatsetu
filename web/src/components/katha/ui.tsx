@@ -1,42 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Check, Loader2, Minus, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { AlertCircle, ArrowLeft, Check, Home, Loader2, MessageCircle, Minus, Square, UserRound, Volume2, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
+import { BrandWordmark } from "@/components/brand-wordmark";
+import { LogoMark } from "@/components/shell/wordmark";
 import type { Step } from "@/lib/katha/api";
+import { BRAND } from "@/lib/brand";
 
 type CSSVars = React.CSSProperties & Record<`--${string}`, string | number>;
 export const vars = (v: Record<string, string | number>) => v as CSSVars;
 
-/* ---------- Brand mark ---------- */
+/* ---------- Brand ---------- */
 
-export function Mark({ size = 36, light = false }: { size?: number; light?: boolean }) {
-  const ink = light ? "#F6F1E6" : "#1F2E6B";
+export function Mark({ size = 36, bare = false, light = false }: { size?: number; bare?: boolean; light?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <circle cx="24" cy="24" r="22" fill={light ? "rgba(246,241,230,.12)" : "#F6DFA4"} />
-      <path
-        d="M14 30c0-7 4-14 10-14s10 7 10 14"
-        fill="none"
-        stroke={ink}
-        strokeWidth="3.2"
-        strokeLinecap="round"
-      />
-      <path d="M24 16v-4M18 18l-2-3M30 18l2-3" stroke="#A3302A" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="24" cy="31" r="3.2" fill="#E2A019" />
-    </svg>
+    <span className="inline-grid shrink-0" style={{ width: size, height: size }}>
+      <LogoMark tile={!bare} onDark={light} className="h-full w-full" />
+    </span>
   );
 }
 
-export function Wordmark({ light = false }: { light?: boolean }) {
+export function Wordmark({ light = false, hindi = false }: { light?: boolean; hindi?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2">
-      <Mark size={30} light={light} />
-      <span className="display text-xl font-extrabold" style={{ color: light ? "#F6F1E6" : "#1F2E6B" }}>
-        हाथ-कथा
-        <span className="ml-1.5 text-sm font-semibold opacity-70">Haath-Katha</span>
-      </span>
+      <Mark size={30} />
+      {hindi ? (
+        <span className="display text-[1.35rem] leading-none" style={{ color: light ? "var(--paper)" : "var(--ink)" }}>
+          {BRAND.nameHi}
+        </span>
+      ) : (
+        <BrandWordmark height={22} style={{ color: light ? "var(--paper)" : "var(--ink)" }} />
+      )}
     </span>
   );
 }
@@ -47,58 +45,100 @@ export function Shell({
   title,
   subtitle,
   back,
+  onBack,
   right,
   children,
   footer,
-  tone = "light",
+  tabs,
+  glow = false,
+  listen,
 }: {
   title?: React.ReactNode;
   subtitle?: React.ReactNode;
   back?: string;
+  /** A back button that runs code instead of following a link. */
+  onBack?: () => void;
   right?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
-  tone?: "light" | "dark";
+  /** Show the bottom tab bar; pass a number to badge the Messages tab. */
+  tabs?: boolean | { badge?: number };
+  /** Paint the sunrise glow behind the top of the screen. */
+  glow?: boolean;
+  /** Hindi text read aloud by the speaker button in the header. */
+  listen?: string;
 }) {
   return (
-    <div className="kh-print flex min-h-dvh justify-center sm:py-6">
-      <div
-        className={`relative flex w-full max-w-[460px] flex-col overflow-hidden sm:rounded-[28px] sm:border sm:border-[var(--line)] sm:shadow-2xl ${
-          tone === "dark" ? "kh-print-dark" : "bg-[var(--khadi)]"
-        }`}
-      >
-        <div className="kh-border" />
-        {(title || back) && (
-          <header className="flex items-center gap-3 px-5 pb-2 pt-4">
+    <div className="kh-desk flex min-h-dvh justify-center sm:py-6">
+      <div className="relative flex w-full max-w-[460px] flex-col overflow-clip bg-[var(--paper)] sm:min-h-[calc(100dvh-3rem)] sm:rounded-[36px] sm:border sm:border-[var(--line)] sm:shadow-[var(--shadow-lg)]">
+        {glow && (
+          <div aria-hidden className="kh-glow-wrap kh-grain pointer-events-none absolute inset-x-0 top-0 h-[420px] overflow-hidden">
+            <div className="kh-glow kh-breathe" />
+          </div>
+        )}
+        {(title || back || onBack || right || listen) && (
+          <header className="relative z-10 flex items-center gap-3 px-5 pb-2 pt-5">
             {back && (
-              <Link
-                href={back}
-                aria-label="Back"
-                className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--card)] text-[var(--kajal)] transition active:scale-95"
-              >
-                <ArrowLeft size={22} />
+              <Link href={back} aria-label="Back · वापस" className="kh-icon-btn">
+                <ArrowLeft size={20} />
               </Link>
             )}
+            {onBack && !back && (
+              <button onClick={onBack} aria-label="Back · वापस" className="kh-icon-btn">
+                <ArrowLeft size={20} />
+              </button>
+            )}
             <div className="min-w-0 flex-1">
-              {title && <h1 className="kh-rise truncate text-[1.6rem] font-extrabold">{title}</h1>}
+              {title && <h1 className="kh-rise truncate text-[1.55rem]">{title}</h1>}
               {subtitle && (
-                <p className="kh-rise text-[0.95rem] opacity-70" style={vars({ "--i": 1 })}>
+                <p className="kh-rise truncate text-[0.95rem] text-[var(--muted)]" style={vars({ "--i": 1 })}>
                   {subtitle}
                 </p>
               )}
             </div>
+            {listen && <Listen text={listen} />}
             {right}
           </header>
         )}
-        <main className="flex-1 px-5 pb-6">{children}</main>
+        <main className="relative z-10 flex-1 px-5 pb-8">{children}</main>
         {footer && (
-          <div className="sticky bottom-0 z-10 border-t border-[var(--line)] bg-[var(--khadi)]/95 px-5 py-4 backdrop-blur">
+          <div className="sticky bottom-0 z-20 border-t border-[var(--line)] bg-[var(--paper)]/95 px-5 py-4 backdrop-blur">
             {footer}
           </div>
         )}
-        <div className="kh-border" />
+        {tabs && <TabBar badge={typeof tabs === "object" ? tabs.badge : undefined} />}
       </div>
     </div>
+  );
+}
+
+const TABS = [
+  { href: "/studio", icon: Home, hi: "घर", en: "Home" },
+  { href: "/studio/enquiries", icon: MessageCircle, hi: "सवाल", en: "Messages" },
+  { href: "/studio/profile", icon: UserRound, hi: "मैं", en: "Me" },
+];
+
+function TabBar({ badge }: { badge?: number }) {
+  const path = usePathname();
+  return (
+    <nav aria-label="Studio" className="kh-tabs sticky bottom-0 z-20">
+      {TABS.map((t) => {
+        const active = t.href === "/studio" ? path === "/studio" : path.startsWith(t.href);
+        return (
+          <Link key={t.href} href={t.href} className="kh-tab" aria-current={active ? "page" : undefined}>
+            <span className="relative">
+              <t.icon size={22} strokeWidth={active ? 2.3 : 1.8} />
+              {!!badge && t.en === "Messages" && (
+                <span className="absolute -right-2.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[var(--clay)] px-1 text-[0.7rem] font-bold text-white">
+                  {badge}
+                </span>
+              )}
+            </span>
+            <span>{t.hi}</span>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -133,12 +173,12 @@ export function CountUp({ value, ms = 900, prefix = "" }: { value: number; ms?: 
 /* ---------- Job steps, ticked off one by one ---------- */
 
 const STEP_LABELS: Record<string, [string, string]> = {
-  upload: ["आवाज़ और फ़ोटो पहुँचे", "Voice and photos received"],
-  studio: ["फ़ोटो साफ़ की जा रही है", "Cleaning up the best photo"],
-  story: ["आपकी कहानी लिखी जा रही है", "Writing your story and captions"],
-  price: ["सही दाम निकाला जा रहा है", "Working out a fair price"],
-  passport: ["असली होने का पासपोर्ट", "Signing the origin passport"],
-  clips: ["क्लिप पहुँचे", "Clips received"],
+  upload: ["आवाज़ और फ़ोटो मिल गए", "Voice and photos received"],
+  studio: ["फ़ोटो साफ़ हो रही है", "Cleaning up the best photo"],
+  story: ["आपकी कहानी लिखी जा रही है", "Writing your story"],
+  price: ["सही दाम निकल रहा है", "Working out a fair price"],
+  passport: ["पासपोर्ट पर मुहर", "Signing the Craft Passport"],
+  clips: ["क्लिप मिल गए", "Clips received"],
   cut: ["रील काटी जा रही है", "Cutting the reel"],
   sound: ["आवाज़ जोड़ी जा रही है", "Adding the sound"],
   finish: ["रील तैयार हो रही है", "Finishing the reel"],
@@ -146,45 +186,43 @@ const STEP_LABELS: Record<string, [string, string]> = {
 
 export function StepList({ steps }: { steps: Step[] }) {
   return (
-    <ol className="space-y-2.5">
+    <ol className="kh-card divide-y divide-[var(--line)] overflow-hidden">
       {steps.map((s, i) => {
         const [hi, en] = STEP_LABELS[s.key] ?? [s.key, s.key];
         const active = s.state === "running";
         return (
           <li
             key={s.key}
-            className={`kh-rise kh-card flex min-h-[60px] items-center gap-3 px-4 py-3 transition-colors duration-500 ${
-              active ? "border-[var(--haldi)] bg-[#fff8e6]" : ""
-            }`}
+            className={`kh-fade flex min-h-[64px] items-center gap-3 px-4 py-3 transition-colors duration-500 ${active ? "bg-[var(--clay-soft)]" : ""}`}
             style={vars({ "--i": i })}
           >
             <span
-              className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors duration-500 ${
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors duration-500 ${
                 s.state === "done"
-                  ? "bg-[var(--mehndi)] text-white"
+                  ? "bg-[var(--sage)] text-white"
                   : s.state === "skipped"
-                    ? "bg-[var(--line)] text-[var(--muted)]"
+                    ? "bg-[var(--sand)] text-[var(--muted)]"
                     : s.state === "failed"
-                      ? "bg-[var(--manjistha)] text-white"
+                      ? "bg-[var(--danger)] text-white"
                       : active
-                        ? "bg-[var(--haldi)] text-[var(--kajal)]"
-                        : "border-2 border-dashed border-[var(--line)]"
+                        ? "bg-[var(--clay)] text-white"
+                        : "border-2 border-[var(--line-strong)]"
               }`}
             >
               {s.state === "done" ? (
-                <svg className="kh-check" width="18" height="18" viewBox="0 0 24 24" fill="none">
+                <svg className="kh-check" width="16" height="16" viewBox="0 0 24 24" fill="none">
                   <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
                 </svg>
               ) : s.state === "skipped" ? (
-                <Minus size={16} />
+                <Minus size={14} />
               ) : s.state === "failed" ? (
-                <X size={16} />
+                <X size={14} />
               ) : active ? (
-                <Loader2 size={18} className="kh-spin" />
+                <Loader2 size={16} className="kh-spin" />
               ) : null}
             </span>
-            <span className="min-w-0 leading-tight">
-              <span className="block text-[1.05rem] font-semibold">{hi}</span>
+            <span className={`min-w-0 leading-tight ${s.state === "pending" ? "opacity-50" : ""}`}>
+              <span className="block font-semibold">{hi}</span>
               <span className="block text-sm text-[var(--muted)]">
                 {en}
                 {s.state === "skipped" && s.note ? ` · ${skipNote(s.note)}` : ""}
@@ -205,28 +243,119 @@ function skipNote(note: string) {
 
 /* ---------- The passport seal ---------- */
 
-export function Seal({ ok, size = 132, label }: { ok: boolean; size?: number; label?: string }) {
+/** The HaatSetu seal: three threads making an arch, with the maker at the
+ *  centre, ringed by the passport's name. Gold on the passport cover, sage on
+ *  paper when verified, red when the signature fails. */
+export function Seal({
+  ok,
+  size = 132,
+  label,
+  tone,
+  animate = true,
+}: {
+  ok: boolean;
+  size?: number;
+  label?: string;
+  tone?: "gold" | "ink";
+  animate?: boolean;
+}) {
   const arcId = `seal-arc-${useId().replace(/:/g, "")}`;
-  const color = ok ? "#4F6B2E" : "#A3302A";
+  const color = !ok ? "var(--danger)" : tone === "gold" ? "var(--gold)" : "var(--sage)";
   return (
-    <div className="relative inline-grid place-items-center" style={{ width: size, height: size }}>
-      <span className="kh-ink absolute inset-0 rounded-full" style={{ background: color }} />
-      <svg className="kh-stamp" width={size} height={size} viewBox="0 0 140 140" role="img" aria-label={label}>
+    <div className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+      {animate && <span className="kh-ink absolute inset-0 rounded-full" style={{ background: color }} />}
+      <svg
+        className={animate ? "kh-stamp" : ""}
+        style={animate ? undefined : { transform: "rotate(-8deg)" }}
+        width={size}
+        height={size}
+        viewBox="0 0 140 140"
+        role="img"
+        aria-label={label}
+      >
         <defs>
-          <path id={arcId} d="M70 70 m-50 0 a50 50 0 1 1 100 0 a50 50 0 1 1 -100 0" />
+          <path id={arcId} d="M70 70 m-51 0 a51 51 0 1 1 102 0 a51 51 0 1 1 -102 0" />
         </defs>
-        <circle cx="70" cy="70" r="64" fill="none" stroke={color} strokeWidth="4" />
-        <circle cx="70" cy="70" r="56" fill="none" stroke={color} strokeWidth="1.5" strokeDasharray="3 4" />
-        <text fontSize="12" fontWeight="700" fill={color} fontFamily="var(--font-baloo)">
-          {/* Fit the words exactly once round the ring (2πr ≈ 314). */}
-          <textPath href={`#${arcId}`} textLength="306" lengthAdjust="spacing">{ok ? "ORIGIN VERIFIED · हाथ से बना · " : "NOT VERIFIED · जाँच विफल · "}</textPath>
+        <circle cx="70" cy="70" r="65" fill="none" stroke={color} strokeWidth="3" />
+        <circle cx="70" cy="70" r="40" fill="none" stroke={color} strokeWidth="1.2" />
+        <text fontSize="11.5" fontWeight="600" fill={color} fontFamily="var(--font-body)" letterSpacing="1">
+          <textPath href={`#${arcId}`} textLength="316" lengthAdjust="spacing">
+            {ok ? "HAATSETU · CRAFT PASSPORT · हाथ से बना · " : "NOT VERIFIED · जाँच विफल · NOT VERIFIED · "}
+          </textPath>
         </text>
         {ok ? (
-          <path d="M48 72l15 15 30-33" fill="none" stroke={color} strokeWidth="8" strokeLinecap="round" />
+          <g fill="none" stroke={color} strokeWidth="4" strokeLinecap="round">
+            <path d="M50 90V70a20 20 0 0 1 40 0v20" />
+            <path d="M58 90V71a12 12 0 0 1 24 0v19" />
+            <circle cx="70" cy="81" r="3.6" fill={color} stroke="none" />
+          </g>
         ) : (
-          <path d="M52 52l36 36M88 52l-36 36" stroke={color} strokeWidth="8" strokeLinecap="round" />
+          <path d="M55 55l30 30M85 55l-30 30" stroke={color} strokeWidth="7" strokeLinecap="round" />
         )}
       </svg>
+    </div>
+  );
+}
+
+/* ---------- Craft Passport cover ---------- */
+
+/** A passport-like card in kattha leather and gold. Used in the studio (her
+ *  copy) and on the public passport page (the buyer's view). */
+export function PassportCover({
+  id,
+  title,
+  maker,
+  place,
+  hours,
+  craft,
+  issued,
+  ok = true,
+  children,
+}: {
+  id: string;
+  title: string;
+  maker: string;
+  place?: string;
+  hours?: number | null;
+  craft?: string;
+  issued?: string;
+  ok?: boolean;
+  children?: React.ReactNode;
+}) {
+  const date = issued ? new Date(issued) : null;
+  const mrz = `HS<IN<${maker.toUpperCase().replace(/[^A-Z]/g, "<").slice(0, 16)}<<${id.replace(/-/g, "").toUpperCase().slice(0, 12)}`;
+  return (
+    <div className="kh-passport p-6">
+      <div className="relative flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[0.72rem] font-semibold uppercase tracking-[0.22em] opacity-80">Craft Passport</p>
+          <p className="text-[0.85rem] opacity-70">शिल्प पासपोर्ट · {BRAND.name}</p>
+        </div>
+        <Seal ok={ok} tone="gold" size={78} label={ok ? "Verified" : "Not verified"} animate={false} />
+      </div>
+      <h3 className="relative mt-3 text-[1.7rem] text-[#fff7e8]">{title}</h3>
+      <dl className="relative mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-[0.95rem]">
+        <Field k="Made by · कारीगर" v={maker} />
+        <Field k="Made in · जगह" v={place || "—"} />
+        <Field k="Handwork · घंटे" v={hours ? `${hours} hours` : "—"} />
+        <Field k="Craft · हुनर" v={craft || "—"} />
+        {date && !Number.isNaN(date.getTime()) && (
+          <Field k="Signed · तारीख" v={date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} />
+        )}
+      </dl>
+      {children && <div className="relative mt-5">{children}</div>}
+      <p className="relative mt-5 truncate font-mono text-[0.7rem] tracking-[0.12em] opacity-55" aria-hidden>
+        {mrz.padEnd(44, "<")}
+      </p>
+    </div>
+  );
+}
+
+function Field({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[0.7rem] uppercase tracking-[0.12em] opacity-65">{k}</dt>
+      <dd className="truncate font-semibold text-[#fff7e8]">{v}</dd>
     </div>
   );
 }
@@ -244,20 +373,101 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setMsg(null), 3200);
   }, []);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
   return (
     <ToastCtx.Provider value={show}>
       {children}
-      {msg && (
-        <div
-          role="status"
-          key={msg}
-          className="kh-toast fixed bottom-24 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-2xl bg-[var(--kajal)] px-5 py-3.5 text-[1rem] text-[var(--khadi)] shadow-2xl"
-        >
-          <Check size={18} className="text-[var(--haldi)]" />
-          {msg}
-        </div>
-      )}
+      <div aria-live="polite" className="contents">
+        {msg && (
+          <div
+            role="status"
+            key={msg}
+            className="kh-toast fixed bottom-28 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2.5 rounded-full bg-[var(--ink)] py-3 pl-3 pr-5 text-[0.98rem] text-[var(--paper)] shadow-2xl"
+          >
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--sage)]">
+              <Check size={16} />
+            </span>
+            {msg}
+          </div>
+        )}
+      </div>
     </ToastCtx.Provider>
+  );
+}
+
+/* ---------- Read aloud ---------- */
+
+/** Speaks the given text with the phone's own voice. Hidden where the browser has no speech engine. */
+export function Listen({ text, lang = "hi-IN", label }: { text: string; lang?: string; label?: boolean }) {
+  const [ok, setOk] = useState(false);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setOk("speechSynthesis" in window), 0);
+    return () => {
+      clearTimeout(t);
+      if ("speechSynthesis" in window) speechSynthesis.cancel();
+    };
+  }, []);
+  if (!ok) return null;
+  function toggle() {
+    speechSynthesis.cancel();
+    if (on) return setOn(false);
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    u.rate = 0.92;
+    u.onend = u.onerror = () => setOn(false);
+    setOn(true);
+    speechSynthesis.speak(u);
+  }
+  const name = on ? "रोकें · Stop" : "सुनिए · Listen";
+  return label ? (
+    <button type="button" className="kh-btn kh-btn-ghost kh-btn-sm" onClick={toggle} aria-pressed={on}>
+      {on ? <Square size={14} /> : <Volume2 size={16} />} {name}
+    </button>
+  ) : (
+    <button type="button" className="kh-icon-btn" onClick={toggle} aria-label={name} aria-pressed={on} title={name}>
+      {on ? <Square size={16} className="text-[var(--clay)]" /> : <Volume2 size={19} />}
+    </button>
+  );
+}
+
+/* ---------- Before / after ---------- */
+
+/** Drag to compare her own photo with the studio version. */
+export function Compare({ before, after, alt, children }: { before: string; after: string; alt: string; children?: React.ReactNode }) {
+  const [v, setV] = useState(50);
+  return (
+    <div className="relative aspect-square w-full touch-pan-y select-none overflow-hidden rounded-[30px] bg-[var(--sand)] shadow-[var(--shadow-lg)]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={before} alt="" className="absolute inset-0 h-full w-full object-cover" draggable={false} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={after}
+        alt={alt}
+        className="absolute inset-0 h-full w-full object-cover"
+        style={{ clipPath: `inset(0 0 0 ${v}%)` }}
+        draggable={false}
+      />
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white/90 shadow" style={{ left: `${v}%` }}>
+        <span className="absolute left-1/2 top-1/2 grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-[var(--ink)] shadow-lg">
+          ‹›
+        </span>
+      </span>
+      <span className="kh-tag pointer-events-none absolute bottom-3 left-3 bg-black/55 text-white">पहले · Before</span>
+      <span className="kh-tag pointer-events-none absolute bottom-3 right-3 bg-white/90 text-[var(--ink)]">बाद · After</span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        value={v}
+        onChange={(e) => setV(Number(e.target.value))}
+        aria-label="Compare your photo with the studio photo"
+        className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
+      />
+      {children}
+    </div>
   );
 }
 
@@ -278,36 +488,65 @@ export function Sheet({
     if (!open) return;
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", esc);
+      document.body.style.overflow = overflow;
+    };
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  // Portal out of <main> (a z-10 stacking context) so the sheet sits above the tab bar.
+  // Mount inside the .katha root so the Mitti tokens still apply.
+  const host = typeof document === "undefined" ? null : (document.querySelector(".katha") ?? document.body);
+  const sheet = (
     <div className="fixed inset-0 z-40 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button aria-label="Close" className="kh-scrim absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="kh-sheet relative max-h-[88dvh] w-full max-w-[460px] overflow-y-auto rounded-t-[28px] bg-[var(--khadi)] px-5 pb-8 pt-3">
-        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[var(--line)]" />
-        <h2 className="mb-4 text-2xl font-extrabold">{title}</h2>
+      <button aria-label="Close" className="kh-scrim absolute inset-0 bg-[#2a1611]/45 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="kh-sheet relative max-h-[90dvh] w-full max-w-[460px] overflow-y-auto rounded-t-[32px] bg-[var(--paper)] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-3">
+        <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-[var(--line-strong)]" />
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h2 className="text-[1.5rem]">{title}</h2>
+          <button aria-label="Close" className="kh-icon-btn -mt-1 h-10 w-10" onClick={onClose}>
+            <X size={18} />
+          </button>
+        </div>
         {children}
       </div>
     </div>
   );
+  return host ? createPortal(sheet, host) : sheet;
 }
 
 /* ---------- Small bits ---------- */
 
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`kh-shimmer ${className}`} />;
+  return <div aria-hidden className={`kh-shimmer ${className}`} />;
 }
 
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="kh-rise kh-card border-[var(--manjistha)]/40 bg-[#fff3f1] p-4 text-[var(--manjistha)]">
-      <p className="font-semibold">{message}</p>
-      {onRetry && (
-        <button className="mt-2 text-sm font-bold underline" onClick={onRetry}>
-          फिर कोशिश करें · Try again
-        </button>
-      )}
+    <div role="alert" className="kh-rise flex gap-3 rounded-[20px] bg-[var(--danger-soft)] p-4 text-[var(--danger)]">
+      <AlertCircle size={20} className="mt-0.5 shrink-0" />
+      <div className="min-w-0">
+        <p className="font-medium">{message}</p>
+        {onRetry && (
+          <button className="mt-1.5 text-sm font-semibold underline underline-offset-2" onClick={onRetry}>
+            फिर कोशिश करें · Try again
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function Empty({ icon: Icon, hi, en }: { icon: React.ElementType; hi: string; en: string }) {
+  return (
+    <div className="kh-fade flex flex-col items-center px-6 py-10 text-center">
+      <span className="grid h-16 w-16 place-items-center rounded-full bg-[var(--sand)] text-[var(--muted)]">
+        <Icon size={28} />
+      </span>
+      <p className="display mt-4 text-xl">{hi}</p>
+      <p className="mt-1 max-w-[18rem] text-[var(--muted)]">{en}</p>
     </div>
   );
 }
@@ -316,7 +555,7 @@ export function Bi({ hi, en, className = "" }: { hi: string; en: string; classNa
   return (
     <span className={`leading-tight ${className}`}>
       <span className="block">{hi}</span>
-      <span className="block text-[0.8em] font-medium opacity-70">{en}</span>
+      <span className="block text-[0.82em] font-normal text-[var(--muted)]">{en}</span>
     </span>
   );
 }

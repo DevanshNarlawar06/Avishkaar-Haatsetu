@@ -108,7 +108,7 @@ export function VerificationWorkspace({ artisanId }: { artisanId: string }) {
           <CloudOff className="size-10 text-brick" aria-hidden />
           <h2 className="mt-3 text-xl font-bold">This record could not be loaded</h2>
           <p className="mt-1 text-base text-muted-foreground">
-            The Haath-Katha API did not answer, or no producer has the ID <span className="font-mono">{artisanId}</span>.
+            The HaatSetu API did not answer, or no producer has the ID <span className="font-mono">{artisanId}</span>.
           </p>
           <Button asChild className="mt-5">
             <Link href={QUEUE}>Back to the queue</Link>
@@ -166,7 +166,7 @@ export function VerificationWorkspace({ artisanId }: { artisanId: string }) {
             </p>
           </div>
         </div>
-        <Badge className="self-start border-ink bg-saffron text-ink sm:self-auto">Pending Level 1 review</Badge>
+        <Badge className="self-start border-transparent bg-saffron text-ink sm:self-auto">Pending Level 1 review</Badge>
       </div>
 
       <div aria-live="polite">
@@ -241,8 +241,8 @@ export function VerificationWorkspace({ artisanId }: { artisanId: string }) {
             </p>
             <div
               className={cn(
-                "relative flex min-h-[340px] items-center justify-center overflow-auto rounded-xl border-2 border-ink/15 bg-secondary p-4",
-                fullscreen && "fixed inset-4 z-50 border-ink bg-paper p-8 shadow-2xl",
+                "relative flex min-h-[340px] items-center justify-center overflow-auto rounded-xl border border-border bg-secondary p-4",
+                fullscreen && "fixed inset-4 z-50 border-border bg-paper p-8 shadow-2xl",
               )}
             >
               {fullscreen ? (
@@ -281,7 +281,7 @@ export function VerificationWorkspace({ artisanId }: { artisanId: string }) {
             <CardDescription>Three levels. Level 1 is required today.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <fieldset className="rounded-xl border-2 border-ink p-4">
+            <fieldset className="rounded-xl border border-border p-4">
               <legend className="px-1 text-sm font-bold uppercase tracking-wider">Level 1 · Identity</legend>
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <CheckCircle2 className={cn("size-4", artisan.verification_document_url ? "text-teal" : "text-brick")} aria-hidden />
@@ -305,7 +305,7 @@ export function VerificationWorkspace({ artisanId }: { artisanId: string }) {
               </div>
             </fieldset>
 
-            <div className="rounded-xl border-2 border-dashed border-ink/25 p-4">
+            <div className="rounded-xl border border-dashed border-input p-4">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Level 2 · Credential</p>
                 <Badge variant="secondary">Coming next</Badge>
@@ -313,7 +313,7 @@ export function VerificationWorkspace({ artisanId }: { artisanId: string }) {
               <p className="mt-2 text-sm text-muted-foreground">Status: {artisan.pehchan_status || "Not started"}</p>
             </div>
 
-            <div className="rounded-xl border-2 border-dashed border-ink/25 p-4">
+            <div className="rounded-xl border border-dashed border-input p-4">
               <div className="flex items-center justify-between">
                 <p className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Level 3 · Workspace</p>
                 <Badge variant="secondary">Optional</Badge>
@@ -334,7 +334,7 @@ export function VerificationWorkspace({ artisanId }: { artisanId: string }) {
               </Button>
             </div>
 
-            <div className="space-y-2 border-t-2 border-ink/10 pt-4">
+            <div className="space-y-2 border-t border-border pt-4">
               <Button size="lg" className="w-full bg-teal hover:bg-teal/90" onClick={approve} disabled={busy}>
                 <CheckCircle2 aria-hidden />
                 Approve Level 1
@@ -355,7 +355,7 @@ export function VerificationWorkspace({ artisanId }: { artisanId: string }) {
       </div>
 
       <Sheet open={reasonOpen} onOpenChange={setReasonOpen}>
-        <SheetContent side="right" className="w-full border-l-2 border-ink bg-cream sm:max-w-md">
+        <SheetContent side="right" className="w-full border-l border-border bg-cream sm:max-w-md">
           <SheetHeader>
             <SheetTitle className="text-xl font-bold">Ask for more information</SheetTitle>
             <SheetDescription>Choose what is missing. It is saved on the producer&apos;s record as action required.</SheetDescription>
@@ -367,7 +367,7 @@ export function VerificationWorkspace({ artisanId }: { artisanId: string }) {
                 key={r}
                 className={cn(
                   "flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-2 p-3 text-base",
-                  reason === r ? "border-ink bg-accent" : "border-ink/15 hover:bg-secondary",
+                  reason === r ? "border-primary bg-accent" : "border-border hover:bg-secondary",
                 )}
               >
                 <input

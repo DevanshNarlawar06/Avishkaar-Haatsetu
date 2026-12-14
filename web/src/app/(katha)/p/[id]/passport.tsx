@@ -2,21 +2,24 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, CalendarDays, ChevronDown, Clock, Fingerprint, Hand, MapPin, ScanLine, ShieldCheck, Store } from "lucide-react";
+import { ChevronDown, Hand, ScanLine, ShieldCheck, Store } from "lucide-react";
 
-import { CountUp, ErrorNote, Mark, Seal, Skeleton, vars } from "@/components/katha/ui";
+import { CountUp, ErrorNote, Mark, PassportCover, Seal, Skeleton, vars } from "@/components/katha/ui";
 import { api, type PublicPassport, rupees } from "@/lib/katha/api";
+import { BRAND } from "@/lib/brand";
 import { type LocalCheck, verifyFragment } from "@/lib/katha/passport";
 
+/* What a buyer sees after scanning the QR on a tag. In this order:
+   is it real, who made it, where the money goes. The cryptography is there
+   for anyone who asks, folded away at the end. */
 export default function PassportView({ productId }: { productId: string }) {
   const [data, setData] = useState<PublicPassport | null>(null);
   const [local, setLocal] = useState<LocalCheck>({ state: "none" });
   const [error, setError] = useState<string | null>(null);
-  const [showTech, setShowTech] = useState(false);
   const loaded = useRef(false);
 
   useEffect(() => {
-    if (loaded.current) return;
+    if (loaded.current) return; // count one scan per visit, even in dev double-render
     loaded.current = true;
     const fragment = window.location.hash;
     api
@@ -37,10 +40,13 @@ export default function PassportView({ productId }: { productId: string }) {
   if (error && local.state !== "valid")
     return (
       <Frame>
-        <div className="py-10 text-center">
+        <div className="flex flex-col items-center py-12 text-center">
           <Seal ok={false} label="Not verified" />
-          <h1 className="mt-4 text-3xl font-extrabold">We could not check this passport</h1>
-          <div className="mx-auto mt-4 max-w-sm">
+          <h1 className="mt-6 text-[2rem]">We could not check this passport</h1>
+          <p className="mt-2 max-w-sm text-[var(--muted)]">
+            The link may be wrong, or our server could not be reached. Ask the seller to show you the passport again.
+          </p>
+          <div className="mt-5 w-full max-w-sm text-left">
             <ErrorNote message={error} />
           </div>
         </div>
@@ -52,8 +58,8 @@ export default function PassportView({ productId }: { productId: string }) {
       <Frame>
         <div className="flex flex-col items-center gap-4 py-10">
           <Skeleton className="h-32 w-32 rounded-full" />
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-9 w-64" />
+          <Skeleton className="h-72 w-full" />
         </div>
       </Frame>
     );
@@ -62,109 +68,112 @@ export default function PassportView({ productId }: { productId: string }) {
   const offline = !data && local.state === "valid" ? local.payload : null;
   const ok = data ? data.verified && local.state !== "invalid" : true;
   const p = data?.product;
-  const maker = data?.maker_name ?? (offline?.maker as string) ?? "";
-  const village = data?.village ?? (offline?.vill as string);
-  const hours = data?.hours_of_work ?? (offline?.hours as number);
+  const maker = data?.maker_name ?? (offline?.maker as string) ?? "the maker";
+  const first = maker.split(" ")[0];
+  const village = data?.village ?? (offline?.vill as string | undefined);
+  const place = [village, data?.state_code ?? (offline?.dist as string | undefined)].filter(Boolean).join(", ");
+  const hours = data?.hours_of_work ?? (offline?.hours as number | undefined);
   const title = p?.title_en || p?.title_hi || (offline?.title as string) || "Handmade piece";
-  const issued = data?.issued_at ?? (offline?.iat as string);
+  const craft = data?.craft || (offline?.mat as string | undefined) || p?.material;
+  const issued = data?.issued_at ?? (offline?.iat as string | undefined);
   const money = data?.money;
 
   return (
-    <Frame>
-      {/* Seal */}
-      <section className="flex flex-col items-center pt-6 text-center">
-        <Seal ok={ok} size={150} label={ok ? "Origin verified" : "Not verified"} />
-        <p className={`kh-rise mt-5 text-sm font-bold uppercase tracking-[0.18em] ${ok ? "text-[var(--mehndi)]" : "text-[var(--manjistha)]"}`} style={vars({ "--i": 8 })}>
-          {ok ? "असली · Origin verified" : "जाँच विफल · Not verified"}
+    <Frame glow>
+      {/* Verdict */}
+      <section className="flex flex-col items-center pt-4 text-center">
+        <Seal ok={ok} size={148} label={ok ? "Origin verified" : "Not verified"} />
+        <p
+          className={`kh-rise mt-6 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold ${
+            ok ? "bg-[var(--sage-soft)] text-[var(--sage)]" : "bg-[var(--danger-soft)] text-[var(--danger)]"
+          }`}
+          style={vars({ "--i": 8 })}
+        >
+          <ShieldCheck size={16} /> {ok ? "असली · Verified handmade" : "जाँच विफल · Not verified"}
         </p>
-        <h1 className="kh-rise mt-1 text-4xl font-extrabold" style={vars({ "--i": 9 })}>
-          {title}
+        <h1 className="kh-rise mt-4 text-[2.3rem] leading-[1.08]" style={vars({ "--i": 9 })}>
+          Made by hand by {maker}
+          {village ? <span className="text-[var(--clay)]"> in {village}</span> : null}.
         </h1>
-        <p className="kh-rise mt-2 text-lg" style={vars({ "--i": 10 })}>
-          made by hand by <b>{maker}</b>
-          {village ? <> in {village}</> : null}
-        </p>
         {!ok && (
-          <p className="kh-rise mt-3 max-w-md rounded-2xl bg-[#fff3f1] p-3 text-[var(--manjistha)]" style={vars({ "--i": 11 })}>
+          <p className="kh-rise mt-4 rounded-[20px] bg-[var(--danger-soft)] p-4 text-[var(--danger)]" style={vars({ "--i": 10 })}>
             This record does not match its signature. It may have been changed or copied. Ask the seller before you buy.
           </p>
         )}
       </section>
 
-      {/* Photo and facts */}
+      {/* The piece */}
       {p?.image_url && (
-        <div className="kh-rise mx-auto mt-6 aspect-[4/3] w-full overflow-hidden rounded-3xl border-4 border-[var(--card)] shadow-xl" style={vars({ "--i": 11 })}>
+        <div className="kh-rise mt-8 aspect-[4/3] w-full overflow-hidden rounded-[30px] shadow-[var(--shadow-lg)]" style={vars({ "--i": 10 })}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={p.image_url} alt={title} className="h-full w-full object-cover" />
         </div>
       )}
 
-      <section className="mt-6 grid grid-cols-2 gap-3">
-        {[
-          { icon: Hand, k: "Maker", v: maker, extra: data?.beneficiary_verified ? "Registered artisan" : undefined },
-          { icon: MapPin, k: "Made in", v: [village, data?.state_code].filter(Boolean).join(", ") || "—" },
-          { icon: Clock, k: "Hours of handwork", v: hours ? `${hours} hours` : "—" },
-          { icon: Fingerprint, k: "Craft", v: data?.craft || p?.material || "—" },
-        ].map((f, i) => (
-          <div key={f.k} className="kh-pop kh-card p-4" style={vars({ "--i": i + 12 })}>
-            <f.icon size={18} className="text-[var(--manjistha)]" />
-            <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">{f.k}</p>
-            <p className="font-bold leading-tight">{f.v}</p>
-            {f.extra && (
-              <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-[var(--mehndi)]">
-                <BadgeCheck size={12} /> {f.extra}
-              </p>
-            )}
-          </div>
-        ))}
+      {/* The passport itself */}
+      <section className="kh-rise mt-6" style={vars({ "--i": 11 })}>
+        <PassportCover id={productId} title={title} maker={maker} place={place} hours={hours} craft={craft} issued={issued} ok={ok}>
+          {data?.beneficiary_verified && (
+            <p className="flex items-center gap-2 text-sm">
+              <ShieldCheck size={16} /> Registered artisan, checked by a programme officer
+            </p>
+          )}
+        </PassportCover>
       </section>
 
       {/* Where the money goes */}
       {money && money.price > 0 && (
-        <section className="kh-rise kh-card mt-5 p-5" style={vars({ "--i": 16 })}>
-          <h2 className="text-xl font-extrabold">Where your {rupees(money.price)} goes</h2>
-          <p className="text-sm text-[var(--muted)]">Worked out from her hours and costs, not a guess.</p>
-          <div className="mt-4 flex h-5 overflow-hidden rounded-full bg-[var(--khadi)]">
+        <section className="kh-rise kh-card mt-6 p-6" style={vars({ "--i": 12 })}>
+          <p className="eyebrow">Where your money goes</p>
+          <h2 className="mt-1 text-[1.6rem]">
+            Of {rupees(money.price)}, <span className="text-[var(--sage)]">{rupees(money.wage)}</span> pays {first}’s hours.
+          </h2>
+          <div className="mt-5 flex h-4 gap-1 overflow-hidden rounded-full">
             {[
-              { v: money.wage, c: "var(--mehndi)" },
+              { v: money.wage, c: "var(--sage)" },
               { v: money.material, c: "var(--haldi)" },
-              { v: money.other, c: "var(--neel)" },
+              { v: money.other, c: "var(--clay-bright)" },
             ].map((s, i) => (
-              <span key={i} className="kh-grow block h-full" style={vars({ "--w": `${(s.v / money.price) * 100}%`, "--i": i, background: s.c })} />
+              <span key={i} className="kh-grow block h-full rounded-full" style={vars({ "--w": `${(s.v / money.price) * 100}%`, "--i": i, background: s.c })} />
             ))}
           </div>
-          <dl className="mt-4 space-y-2.5">
+          <dl className="mt-5 space-y-3">
             {[
-              { c: "var(--mehndi)", k: `Her wage · ${money.hours} h × ₹${money.wage_per_hour}`, v: money.wage },
+              { c: "var(--sage)", k: `${first}’s wage · ${money.hours} h × ₹${money.wage_per_hour}`, v: money.wage },
               { c: "var(--haldi)", k: "Materials", v: money.material },
-              { c: "var(--neel)", k: "Tools, wear, travel and margin", v: money.other },
+              { c: "var(--clay-bright)", k: "Tools, wear, travel and margin", v: money.other },
             ].map((r) => (
               <div key={r.k} className="flex items-center gap-3">
                 <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: r.c }} />
-                <dt className="flex-1 text-[0.98rem]">{r.k}</dt>
-                <dd className="display font-extrabold tabular-nums">
+                <dt className="flex-1">{r.k}</dt>
+                <dd className="num text-lg">
                   <CountUp value={r.v} prefix="₹" />
                 </dd>
               </div>
             ))}
           </dl>
+          <p className="mt-4 text-sm text-[var(--muted)]">Worked out from the hours and costs, not a guess. Sales go to the maker.</p>
         </section>
       )}
 
       {/* Journey */}
-      <section className="kh-rise mt-5" style={vars({ "--i": 17 })}>
-        <h2 className="mb-3 text-xl font-extrabold">Its journey</h2>
-        <ol className="relative ml-4 space-y-5 border-l-2 border-dashed border-[var(--line)] pl-6">
+      <section className="kh-rise mt-8" style={vars({ "--i": 13 })}>
+        <h2 className="mb-4 text-[1.5rem]">Its journey</h2>
+        <ol className="relative ml-4 space-y-6 border-l border-dashed border-[var(--line-strong)] pl-7">
           {[
             { icon: Hand, t: `Made by ${maker}`, d: hours ? `${hours} hours of handwork${village ? ` in ${village}` : ""}` : village },
-            { icon: ShieldCheck, t: "Passport signed", d: issued ? new Date(issued).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "On listing" },
-            { icon: ScanLine, t: "Checked by you", d: data ? `Scan number ${data.scan_count}` : "Checked offline from the signed link" },
-          ].map((s, i) => (
-            <li key={s.t} className="kh-rise relative" style={vars({ "--i": i + 18 })}>
-              <span className="absolute -left-[42px] grid h-8 w-8 place-items-center rounded-full bg-[var(--neel)] text-white">
+            {
+              icon: ShieldCheck,
+              t: "Passport signed",
+              d: issued ? new Date(issued).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "When it was listed",
+            },
+            { icon: ScanLine, t: "Checked by you", d: data ? `Scan number ${data.scan_count.toLocaleString("en-IN")}` : "Checked offline from the signed link" },
+          ].map((s) => (
+            <li key={s.t} className="relative">
+              <span className="absolute -left-[46px] grid h-9 w-9 place-items-center rounded-full bg-[var(--ink)] text-[var(--paper)]">
                 <s.icon size={16} />
               </span>
-              <p className="font-bold">{s.t}</p>
+              <p className="font-semibold">{s.t}</p>
               {s.d && <p className="text-sm text-[var(--muted)]">{s.d}</p>}
             </li>
           ))}
@@ -172,60 +181,65 @@ export default function PassportView({ productId }: { productId: string }) {
       </section>
 
       {data?.maker_slug && (
-        <Link href={`/m/${data.maker_slug}?item=${productId}&c=passport`} className="kh-rise kh-btn kh-btn-haldi kh-btn-lg mt-6 w-full" style={vars({ "--i": 21 })}>
-          <Store size={20} /> More from {maker.split(" ")[0]}
+        <Link href={`/m/${data.maker_slug}?item=${productId}&c=passport`} className="kh-btn kh-btn-primary kh-btn-lg mt-10 w-full">
+          <Store size={20} /> More from {first}
         </Link>
       )}
 
       {/* How we know */}
-      <section className="mt-6">
-        <button className="flex w-full items-center justify-between rounded-2xl border border-[var(--line)] bg-[var(--card)] px-4 py-3 text-left font-semibold" onClick={() => setShowTech(!showTech)} aria-expanded={showTech}>
-          How do we know?
-          <ChevronDown size={18} className={`transition-transform ${showTech ? "rotate-180" : ""}`} />
-        </button>
-        {showTech && (
-          <div className="kh-fade mt-2 space-y-2 rounded-2xl bg-[var(--card)] p-4 text-sm text-[var(--muted)]">
-            <p>
-              When this piece was listed, Haath-Katha signed a short record of it (maker, village, hours, craft) with a private key.
-              Anyone can check that signature with the public key; changing one letter breaks it.
-            </p>
-            <p>
-              <b>Server check:</b> {data ? (data.verified ? "passed" : "failed") : "not reached"}.{" "}
-              <b>Your browser’s own check:</b>{" "}
-              {local.state === "valid"
-                ? `passed${local.keySource === "server" ? " (key supplied by the server)" : " (with the pinned key)"}`
-                : local.state === "invalid"
-                  ? "failed"
-                  : local.state === "unsupported"
-                    ? "not supported in this browser"
-                    : "no signed link (opened without scanning the QR)"}
-              .
-            </p>
-            {data?.public_key_hex && <p className="break-all font-mono text-xs">Public key: {data.public_key_hex}</p>}
-            {issued && (
-              <p className="flex items-center gap-1">
-                <CalendarDays size={14} /> Signed {new Date(issued).toISOString()}
-              </p>
-            )}
-          </div>
-        )}
-      </section>
+      <details className="group mt-6">
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-[20px] bg-[var(--surface)] px-5 py-4 font-semibold shadow-[var(--shadow)]">
+          How do we know it is real?
+          <ChevronDown size={18} className="transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="mt-2 space-y-2 rounded-[20px] bg-[var(--surface)] p-5 text-sm text-[var(--muted)]">
+          <p>
+            When this piece was listed, {BRAND.name} signed a short record of it (maker, village, hours, craft) with a private key. Anyone can
+            check that signature with the public key; changing one letter breaks it.
+          </p>
+          <p>
+            <b className="text-[var(--ink)]">Server check:</b> {data ? (data.verified ? "passed" : "failed") : "not reached"}.{" "}
+            <b className="text-[var(--ink)]">Your browser’s own check:</b>{" "}
+            {local.state === "valid"
+              ? `passed${local.keySource === "server" ? " (key supplied by the server)" : " (with the pinned key)"}`
+              : local.state === "invalid"
+                ? "failed"
+                : local.state === "unsupported"
+                  ? "not supported in this browser"
+                  : "no signed link (opened without scanning the QR)"}
+            .
+          </p>
+          {data?.public_key_hex && <p className="break-all font-mono text-xs">Public key: {data.public_key_hex}</p>}
+          {issued && <p>Signed {new Date(issued).toISOString()}</p>}
+        </div>
+      </details>
     </Frame>
   );
 }
 
-function Frame({ children }: { children: React.ReactNode }) {
+function Frame({ children, glow = false }: { children: React.ReactNode; glow?: boolean }) {
   return (
-    <div className="kh-print min-h-dvh">
-      <div className="kh-border" />
-      <div className="mx-auto max-w-[560px] px-5 pb-16 pt-4">
-        <div className="flex items-center justify-between">
-          <span className="flex items-center gap-2 text-sm font-semibold text-[var(--neel)]">
-            <Mark size={26} /> Craft Passport
-          </span>
-          <span className="text-xs text-[var(--muted)]">हाथ-कथा</span>
+    <div className="kh-page relative min-h-dvh overflow-x-clip">
+      {glow && (
+        <div aria-hidden className="kh-glow-wrap kh-grain pointer-events-none absolute inset-x-0 top-0 h-[520px] overflow-hidden">
+          <div className="kh-glow kh-breathe" style={{ height: 460 }} />
         </div>
+      )}
+      <div className="relative mx-auto max-w-[560px] px-5 pb-16 pt-5">
+        <header className="flex items-center justify-between">
+          <Link href="/landing" className="flex items-center gap-2" aria-label={`${BRAND.name} home`}>
+            <Mark size={28} />
+            <span className="display text-lg">{BRAND.name.toLowerCase()}</span>
+          </Link>
+          <span className="eyebrow">Craft Passport</span>
+        </header>
         {children}
+        <footer className="mt-14 text-center text-sm text-[var(--muted)]">
+          <Mark size={26} bare />
+          <p className="mt-2">
+            {BRAND.name} · {BRAND.tagline}
+          </p>
+        </footer>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import PassportView from "./passport";
 
 export const metadata: Metadata = {
-  title: "Craft Passport · Haath-Katha",
+  title: "Craft Passport",
   description: "Check who made this piece, where, and where the money goes.",
 };
 

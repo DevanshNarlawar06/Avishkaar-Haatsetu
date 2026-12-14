@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { CONSOLE_NAV, VERTICALS, isActive } from "@/components/shell/nav";
+import { OfficerBadge } from "@/components/shell/officer-gate";
 import { Wordmark } from "@/components/shell/wordmark";
 import { BRAND } from "@/lib/brand";
 import { cn } from "@/lib/utils";
@@ -24,7 +25,7 @@ export function ConsoleNav({ onNavigate }: { onNavigate?: () => void }) {
             className={cn(
               "flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] transition-colors",
               active
-                ? "bg-saffron font-semibold text-ink shadow-[3px_3px_0_0_var(--hs-ink)]"
+                ? "bg-saffron font-semibold text-ink shadow-sm"
                 : "text-cream/85 hover:bg-cream/10 hover:text-cream",
             )}
           >
@@ -63,12 +64,13 @@ export function VerticalsPanel() {
 export function Sidebar() {
   return (
     <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col gap-6 overflow-y-auto bg-sidebar px-4 py-5 text-sidebar-foreground lg:flex">
-      <Link href="/" className="rounded-xl px-2" aria-label={`${BRAND.name} home`}>
+      <Link href="/landing" className="rounded-xl px-2" aria-label={`${BRAND.name} home`}>
         <Wordmark showTagline onDark />
       </Link>
       <ConsoleNav />
       <div className="mt-auto space-y-4">
         <VerticalsPanel />
+        <OfficerBadge />
         <p className="px-2 text-xs leading-relaxed text-cream/70">{BRAND.console}</p>
       </div>
     </aside>
