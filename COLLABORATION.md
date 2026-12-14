@@ -79,7 +79,7 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 Newest first.
 
 ### 2026-12-14 (later) · Sarthak (Claude) · `feat/languages-onboarding-supabase`
-**API is hosted now:** https://haatsetu-api-oop4.onrender.com (Render, free plan, so the first call after 15 idle minutes takes about 50 s). The Android app can point at it under Settings → HaatSetu API address. It uses the same Supabase database as the local backend.
+**API is hosted now:** https://haatsetu-api-oop4.onrender.com (Render, free plan, so the first call after 15 idle minutes takes about 50 s). The live site https://haathsetu.vercel.app uses it (`NEXT_PUBLIC_API_URL`), so nobody's laptop needs to be on. `/status?api=http://localhost:8000/api/v1` points one browser back at a local backend. The Android app can point at it under Settings → HaatSetu API address. It uses the same Supabase database as the local backend.
 
 **Database: Supabase now.** The new project `haatsetu` (Mumbai) has every table, and Sarthak's local backend uses it, so what you make in the studio is stored there, not in `dev.db`. To use it, ask Sarthak for the `DATABASE_URL` line for `api/.env`; without it `dev_local.py` still falls back to SQLite. Setup details and the Render steps are in `docs/deploy.md` §1 and §3. One thing is left to do by hand: put the Supabase secret key in `SUPABASE_SERVICE_KEY`, so photos go to Storage.
 
