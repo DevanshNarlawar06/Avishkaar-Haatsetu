@@ -256,6 +256,32 @@ def test_share_channels_return_a_share_payload_with_a_tracked_link(ctx):
     assert done.json()["state"] == "published"
 
 
+def test_share_posts_approved_later_return_a_share_payload(ctx):
+    """Drafted first, approved in a second call, as the Android app does.
+
+    The post comes back from the database with its channel as a plain string,
+    which used to make the share publisher fail with a 500.
+    """
+    kit_id = make_kit(ctx).json()["kit"]["id"]
+    channels = ["whatsapp_status", "whatsapp_chat", "instagram", "facebook"]
+    posts = (
+        ctx["client"]
+        .post(
+            "/api/v1/posts",
+            headers=ctx["auth"]("meena"),
+            json={"kit_id": kit_id, "channels": channels, "approve": False},
+        )
+        .json()
+    )
+    assert {p["state"] for p in posts} == {"awaiting_approval"}
+    for post in posts:
+        r = ctx["client"].post(f"/api/v1/posts/{post['id']}/approve", headers=ctx["auth"]("meena"))
+        assert r.status_code == 200, (post["channel"], r.text)
+        body = r.json()
+        assert body["state"] == "publishing"
+        assert body["share_payload"]["channel"] == post["channel"]
+
+
 def test_price_can_never_go_below_the_floor(ctx):
     kit = ready_kit(ctx)
     floor = kit["product"]["price_floor"]

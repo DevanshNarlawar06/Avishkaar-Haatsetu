@@ -200,7 +200,10 @@ class ShareIntentPublisher(ChannelPublisher):
         return S.PUBLISHING
 
 
-def publisher_for(channel: Channel) -> ChannelPublisher:
+def publisher_for(channel: Channel | str) -> ChannelPublisher:
+    # A post read back from the database carries its channel as a plain
+    # string, so turn it into the enum before anyone calls .value on it.
+    channel = Channel(channel)
     if channel == Channel.PAGE:
         return MakerPagePublisher()
     return ShareIntentPublisher(channel)

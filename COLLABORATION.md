@@ -53,6 +53,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-14 · Sarthak · Fix: `POST /posts/{id}/approve` no longer returns 500 for share channels (`whatsapp_status`, `whatsapp_chat`, `instagram`, `facebook`). No shape change; clients that got a 500 now get the post with its `share_payload`.
 - 2026-12-14 · Sarthak · `GET /health` gains two optional fields, `ai_mode` (`live`, `demo (...)` or `no key`) and `ffmpeg` (`found` or `missing`). Additive; old clients are unaffected. Only `dev_local.py` (not production) now answers Chrome's private-network preflight, so the deployed site can reach a backend on `localhost`.
 - 2026-12-12 · Sarthak · **Breaking for anything calling `/ministry/*` without a token:** every `/ministry` route now needs an officer's bearer token (401 without one, 403 for other roles). The web console sends it. The Android app does not call these routes.
 - 2026-12-12 · Sarthak · `POST /auth/firebase` now refuses `role: "officer"` or `"helper"` (422): self sign-up is artisan or buyer only. `POST /auth/otp/verify` takes an optional `require_role`; when set, the sign-in is refused with 403 and no account is created unless the number already has that role. Old clients are unaffected.
@@ -111,11 +112,12 @@ Everything on this branch is now committed and pushed. It includes the 2026-12-1
 - The live site reaching `localhost` from a real Chrome. The in-app browser blocks it, so it was checked from a local copy of the frontend instead.
 
 **Devansh**
-- Your `app/kits-flow` notes are read. The `POST /posts/{id}/approve` 500 (`ShareIntentPublisher` getting a plain string, `posts.py:206`) is **not fixed yet**. It's next on my side.
+- Your `app/kits-flow` notes are read. **Fixed:** the `POST /posts/{id}/approve` 500 for share channels. `publisher_for()` now turns the stored channel string into a `Channel`, so WhatsApp Status, WhatsApp chat, Instagram and Facebook approve with a `share_payload`. `test_share_posts_approved_later_return_a_share_payload` covers it. You can retest the app's approve step against `dev_local.py`.
 - To try the app against the web flow: run `Start-Backend.cmd` (or `dev_local.py`) and open https://haathsetu.vercel.app on the same PC. Sign in with any number and code 123456.
 
 Earlier the same day:
 - `api/scripts/dev_local.py` now finds the Gemini key in `api/.env` too, not just the environment. Before, a key in `.env` still left `DEMO_AI` on. No API changes.
+- A Gemini 504 (deadline) now moves on to the next fallback model, like a 503 does.
 
 ### 2026-12-12 · Sarthak (Claude)
 - Branch `web/haatsetu-rebrand` (cut from `feat/haath-katha-backend`). Nothing is committed yet.
