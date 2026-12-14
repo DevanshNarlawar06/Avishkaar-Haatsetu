@@ -6,15 +6,9 @@
 
 ### Made by hand. *Sold by the maker.*
 
-The voice-first marketplace for India's makers.
+A marketing engine for India's makers.
 
-[**Open the app**](https://haathsetu.vercel.app) · [**Landing page**](https://haathsetu.vercel.app/landing) · [**Watch the film**](https://haathsetu.vercel.app/media/haatsetu-film.mp4)
-
-<a href="https://haathsetu.vercel.app/media/haatsetu-film.mp4">
-  <img src="docs/readme/film.gif" width="720" alt="Highlights from the HaatSetu launch film">
-</a>
-
-<sub>Highlights, without sound. Click to watch the full one-minute film.</sub>
+[**Open the app**](https://haathsetu.vercel.app) · [**Landing page**](https://haathsetu.vercel.app/landing) · [**Download the Android APK**](https://github.com/DevanshNarlawar06/Tech-4-Bharat-Haathsetu/raw/main/submission/HaatSetu.apk) · [**Watch the film**](https://haathsetu.vercel.app/media/haatsetu-film.mp4)
 
 </div>
 
@@ -22,7 +16,11 @@ The voice-first marketplace for India's makers.
 
 ## Why we built this
 
-Many of India's artisans make beautiful things, but selling online asks for English, long forms and guesswork about price. **HaatSetu lets a maker just talk.** She speaks about her work in her own language and adds a photo. HaatSetu writes the listing, works out a fair price and creates a signed **Craft Passport** that a buyer can check. Nothing is shared until she says yes.
+In June 2025, Prada walked sandals down a Milan runway that looked like **Kolhapuri chappals**, and named India only after a public outcry. The craft was never the problem. Kolhapur's makers already had the skill, and even a GI tag. What they did not have was the story, the reach and the brand.
+
+**That was the gap we saw: marketing.** So we changed direction completely. We had been building a marketplace. Now we build the thing that gets a maker seen.
+
+A maker just talks. She speaks about her work in her own language and adds a photo. HaatSetu writes the story and captions, cleans up the photo, works out a fair price and creates a signed **Craft Passport** that a buyer can check. Nothing is shared until she says yes.
 
 *Haat* is the weekly village market. *Setu* is a bridge.
 
@@ -30,53 +28,139 @@ Many of India's artisans make beautiful things, but selling online asks for Engl
 
 <table>
 <tr>
-<td width="50%"><img src="docs/readme/voice.jpg" alt="A voice note being turned into text"><br><b>1. Speak.</b> Talk about the piece. No typing.</td>
-<td width="50%"><img src="docs/readme/studio.jpg" alt="A Kolhapuri chappal on a clean studio background"><br><b>2. Snap.</b> The photo comes back in studio light.</td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/readme/price.jpg" alt="Fair price worked out from materials and hours"><br><b>3. Get a fair price.</b> It never drops below a fair wage.</td>
-<td width="50%"><img src="docs/readme/passport.jpg" alt="Craft Passport on a phone, signature verified"><br><b>4. Carry proof.</b> A buyer scans the QR and checks it.</td>
+<td width="25%" align="center"><img src="docs/readme/voice.jpg" alt="A voice note being turned into text"><br><b>1. Speak</b></td>
+<td width="25%" align="center"><img src="docs/readme/studio.jpg" alt="A Kolhapuri chappal on a clean studio background"><br><b>2. Snap</b></td>
+<td width="25%" align="center"><img src="docs/readme/price.jpg" alt="Fair price worked out from materials and hours"><br><b>3. Get a fair price</b></td>
+<td width="25%" align="center"><img src="docs/readme/passport.jpg" alt="Craft Passport with a verified signature"><br><b>4. Carry proof</b></td>
 </tr>
 </table>
 
-**The price floor, in plain numbers:** materials + (hours × ₹60) + 12% for tools and packing. For ₹600 of material and 10 hours of work, that is **₹1,344**. The AI cannot go below it.
+## The film
 
-## The design
+<div align="center">
 
-The landing page and the film share one look: large light type, one italic accent, and bold colour fields.
+<a href="https://haathsetu.vercel.app/media/haatsetu-film.mp4">
+  <img src="docs/readme/film.gif" width="640" alt="Highlights from the HaatSetu film">
+</a>
 
-<a href="https://haathsetu.vercel.app/landing"><img src="docs/readme/hero.jpg" alt="Landing page: Made by hand. Sold by the maker."></a>
-<a href="https://haathsetu.vercel.app/landing"><img src="docs/readme/reel.jpg" alt="Landing page: a few clips become a reel"></a>
-<a href="https://haathsetu.vercel.app/landing"><img src="docs/readme/passport-card.jpg" alt="Landing page: every piece carries proof of who made it"></a>
+<sub>Highlights, without sound. Click to watch the full one-minute film.</sub>
 
-<div align="center"><img src="docs/readme/palette.svg" width="720" alt="Colours: clay, indigo, kattha, haldi, paper and ink"></div>
-
-- **Fonts:** Geist and Instrument Serif on the landing page. Mukta for Hindi. Fraunces in the artisan app.
-- **The mark:** an arch with a dot under it. The arch is the bridge, and the dot is the maker.
-- Full rules: [`BRAND.md`](BRAND.md) and [`DESIGN.md`](DESIGN.md).
+</div>
 
 ## Built with
 
-| Part | Technology |
-| --- | --- |
-| Website | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui |
-| Server | Python 3.12, FastAPI, SQLModel, Alembic |
-| AI | Google Gemini (voice to listing, studio photos) |
-| Database and storage | SQLite on a laptop; Postgres with pgvector on Supabase when hosted |
-| Craft Passport | Ed25519 digital signatures, QR codes |
-| Reels | ffmpeg |
-| Android app | Java shell around a web app |
-| Hosting | Vercel (website); the server can be hosted on Render |
+<div align="center">
+
+<sub><b>Website</b></sub><br>
+<img src="https://img.shields.io/badge/Next.js%2016-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 16">
+<img src="https://img.shields.io/badge/React%2019-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 19">
+<img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
+<img src="https://img.shields.io/badge/Tailwind%20CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+<img src="https://img.shields.io/badge/shadcn%2Fui-111111?style=for-the-badge&logo=shadcnui&logoColor=white" alt="shadcn/ui">
+
+<sub><b>Server</b></sub><br>
+<img src="https://img.shields.io/badge/Python%203.12-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12">
+<img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI">
+<img src="https://img.shields.io/badge/SQLModel-7E56C2?style=for-the-badge&logo=sqlalchemy&logoColor=white" alt="SQLModel">
+
+<sub><b>AI and media</b></sub><br>
+<img src="https://img.shields.io/badge/Google%20Gemini-4C6EF5?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Google Gemini">
+<img src="https://img.shields.io/badge/LightGBM-2E7D32?style=for-the-badge&logo=lightning&logoColor=white" alt="LightGBM">
+<img src="https://img.shields.io/badge/FFmpeg-007808?style=for-the-badge&logo=ffmpeg&logoColor=white" alt="FFmpeg">
+
+<sub><b>Data</b></sub><br>
+<img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite">
+<img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL">
+<img src="https://img.shields.io/badge/Supabase-1C1C1C?style=for-the-badge&logo=supabase&logoColor=3FCF8E" alt="Supabase">
+<img src="https://img.shields.io/badge/Firebase-DD2C00?style=for-the-badge&logo=firebase&logoColor=white" alt="Firebase">
+
+<sub><b>App and hosting</b></sub><br>
+<img src="https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android">
+<img src="https://img.shields.io/badge/Java-E76F00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java">
+<img src="https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel">
+<img src="https://img.shields.io/badge/Render-000000?style=for-the-badge&logo=render&logoColor=white" alt="Render">
+
+</div>
+
+## Architecture
+
+Apps and public pages talk to one API. Behind it, separate engines do one job each.
 
 ```mermaid
-flowchart LR
-    M["Maker<br/>voice + photo"] --> W["Web or Android app"]
-    W --> A["FastAPI server"]
-    A --> G["Gemini<br/>listing + photo"]
-    A --> P["Fair price rules"]
-    A --> S["Signed Craft Passport"]
-    S --> B["Buyer scans the QR"]
+flowchart TB
+    subgraph clients["Who uses it"]
+        direction LR
+        W["Maker's web studio<br/>/"]
+        AND["Android app"]
+        BUY["Buyer pages<br/>/m/slug · /p/id · /r/code"]
+        OFF["Officer console<br/>/console"]
+    end
+
+    subgraph api["FastAPI · /api/v1"]
+        direction LR
+        AUTH["Sign-in and roles<br/>/auth · /helpers"]
+        KIT["Kits and jobs<br/>/kits · /jobs · /profile"]
+        POST["Posts and sales<br/>/posts · /enquiries · /orders"]
+        PUB["Public<br/>/public · /r"]
+        CAT["Catalogue<br/>/products · /catalog · /sync"]
+        GOV["Programme<br/>/verification · /ministry"]
+    end
+
+    subgraph engines["Engines"]
+        direction LR
+        LIST["Listing engine<br/>voice to story and captions"]
+        PHOTO["Photo studio<br/>redraw, or cut out offline"]
+        PRICE["Fair price engine<br/>wage floor, then market band"]
+        GATE["Approval gate<br/>maker's yes, audit trail"]
+        REEL["Reel engine<br/>shot list to video"]
+        PASS["Craft Passport<br/>Ed25519 sign and verify"]
+        TRACK["Tracked links<br/>counts real opens"]
+        FIND["Visual search<br/>CLIP, not switched on yet"]
+    end
+
+    subgraph outside["Services and storage"]
+        direction LR
+        GEM["Google Gemini"]
+        DB[("SQLite or Postgres")]
+        FILES[("Local disk or<br/>Supabase Storage")]
+        FF["ffmpeg"]
+        FB["Firebase Auth"]
+    end
+
+    clients --> api
+
+    AUTH --> FB
+    KIT --> LIST & PHOTO & PRICE
+    KIT --> REEL
+    POST --> GATE
+    PUB --> PASS & TRACK
+    CAT --> PRICE & FIND
+    GOV --> DB
+
+    LIST --> GEM
+    PHOTO --> GEM
+    REEL --> FF
+    GATE --> PRICE
+    engines --> DB
+    engines --> FILES
+
+    classDef engine fill:#E8571F,stroke:#5A1E14,color:#fff
+    classDef later fill:#F2F1EF,stroke:#888,color:#555,stroke-dasharray:4 4
+    class LIST,PHOTO,PRICE,GATE,REEL,PASS,TRACK engine
+    class FIND later
 ```
+
+### The engines
+
+| Engine | What it does |
+| --- | --- |
+| **Listing** | One Gemini call turns the voice note and photos into a story, captions and a reel shot list. It moves to another model if one is busy. |
+| **Photo studio** | Gemini redraws the piece on a clean background. A background cut-out is the offline fallback. |
+| **Fair price** | The floor is plain sums: materials + (hours × ₹60) + 12%. A LightGBM model may suggest a higher band once trained. The floor always wins. |
+| **Approval gate** | No post leaves without the maker's yes. Every step is logged. The price floor is checked again here. |
+| **Reel** | Builds a captioned video from short clips of the maker at work. |
+| **Craft Passport** | Signs who made what, where and in how many hours. A changed letter fails the check. |
+| **Tracked links** | Counts how many people opened a link. |
 
 ## User guide
 
@@ -154,10 +238,4 @@ To check that everything is up, open `/status` on the website. To host your own 
 
 ---
 
-<div align="center">
-
-**Team Luminescence** · AVISHKAAR Season 4 · Digital Empowerment for Rural Communities
-
 <sub>Craft photos are from Wikimedia Commons. Credits are in the landing page footer.</sub>
-
-</div>
