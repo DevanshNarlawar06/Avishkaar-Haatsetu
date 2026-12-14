@@ -18,3 +18,6 @@ class Health(BaseModel):
     database: str
     listing_provider: str
     price_model: str
+    # Optional so older clients keep parsing. Read by the web app's /status page.
+    ai_mode: str | None = None
+    ffmpeg: str | None = None

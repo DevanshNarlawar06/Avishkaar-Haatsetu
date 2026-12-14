@@ -5,12 +5,16 @@ from app.api.v1.routes import (
     catalog,
     health,
     images,
+    kits,
     listings,
     ministry,
     passports,
     pricing,
     products,
+    public,
+    reels,
     search,
+    studio,
     verification,
 )
 
@@ -27,3 +31,10 @@ api_router.include_router(passports.router)
 api_router.include_router(search.router)
 api_router.include_router(verification.router)
 api_router.include_router(ministry.router)
+
+# Haath-Katha
+api_router.include_router(kits.router)
+api_router.include_router(reels.router)
+api_router.include_router(studio.router)
+api_router.include_router(public.router)
+api_router.include_router(public.links)

@@ -13,3 +13,6 @@ data/models/*.joblib
 data/seed/*.csv
 !data/seed/.gitkeep
 .DS_Store
+data/media/
+data/dev.db
+data/dev_keys.json

@@ -7,6 +7,8 @@ class PassportOut(BaseModel):
     payload_b64: str
     signature_b64: str
     public_key_hex: str
+    # The link the QR opens: passport page with the signed record after #.
+    url: str | None = None
 
 
 class VerifyRequest(BaseModel):

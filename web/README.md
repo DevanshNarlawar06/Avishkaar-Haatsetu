@@ -1,16 +1,25 @@
-# HaatSetu Web
+# HaatSetu web
 
-Ministry dashboard for HaatSetu, the market linkage and cataloguing platform for
-government supported artisans. SIH 2026, problem statement 26090.
+The web side of HaatSetu. It has the public landing page, the programme console, and, in `src/app/(katha)/`, three artisan pages: the studio (`/studio`), the maker's public page (`/m/[slug]`) and the Craft Passport page (`/p/[id]`). Brand: [`/BRAND.md`](../BRAND.md). Design system: [`/DESIGN.md`](../DESIGN.md).
 
-This repository is the ministry facing surface only. The artisan app and the
-buyer storefront both come out of the Flutter repository, and the API is
-separate again.
+| Route | What it is |
+| --- | --- |
+| `/` | Landing page, English and Hindi (`/?lang=hi`) |
+| `/studio` | Artisan studio: sign in, speak a piece, photos, price, share, questions, profile |
+| `/m/[slug]` | A maker's public page |
+| `/p/[id]` | Craft Passport scan page (checks the signature in the browser) |
+| `/console` | Programme overview: headline figures, income, schemes, channels, clusters |
+| `/console/verification` | Producer verification queue (live API) |
+| `/console/verification/[id]` | Level 1 identity check for one producer (live API) |
+| `/console/beneficiaries` | Onboarding against target, by welfare scheme |
+| `/console/clusters` | Cluster performance, grouped by vertical |
+| `/console/passports` | How origin passports are signed and checked |
+
+Old URLs (`/producer-verification`, `/clusters`, …) redirect to their `/console` pages.
 
 ## Stack
 
-Next.js 16 with the App Router, TypeScript, Tailwind v4, shadcn/ui on Radix,
-Recharts for the charts, Lucide for icons.
+Next.js 16 (App Router), TypeScript, Tailwind v4, shadcn/ui on Radix, Recharts, Lucide.
 
 ## Running it
 
@@ -18,38 +27,20 @@ Recharts for the charts, Lucide for icons.
 npm install
 npm run dev      # http://localhost:3000
 npm run build
-npm run start
 ```
 
-## Theme
+`NEXT_PUBLIC_API_URL` points the verification pages at an API
+(default `https://haatsetu-api.onrender.com/api/v1`).
 
-The brand name and taglines live in `src/lib/brand.ts`, so a rename is a one-file change.
-`src/app/globals.css` holds the palette.
+## Where things live
 
-| Token | Value | Used for |
-| --- | --- | --- |
-| `--background` | `#F6F4EC` | page ground, warm paper |
-| `--primary` / `--brand-leaf` | `#1D4B39` | leaf green: buttons, hero, wordmark |
-| `--ring` / `--chart-1` / `--brand-marigold` | `#E08A1E` | marigold, the accent |
-| `--sidebar` | `#133429` | the one dark surface |
-| `--brand-indigo` / `--chart-3` | `#4253A6` | targets |
-| `--brand-success` | `#2F8552` | positive movement |
-
-Type is Plus Jakarta Sans, with JetBrains Mono for code and Mukta for Devanagari.
-Use the `.tabular` class on any number that sits in a column.
-
-## Data
-
-`src/lib/data.ts` stands in for the API. Every figure is fabricated for the
-prototype, and the page says so at the foot. When the API lands, replace that
-module with fetches and nothing above it moves.
-
-## What is built
-
-Only the Overview page. The other sidebar sections are marked as planned and
-are deliberately inert rather than linking to routes that do not exist.
-
-Overview covers the four headline measures, median artisan income against
-income at intake, beneficiaries by scheme against target, listings against
-orders fulfilled, sales by channel, cluster performance, and Craft Passport
-issuance and verification.
+- `src/content/home.ts` – all landing copy, one dictionary per language.
+  Add a language by adding a block and an entry in `LOCALES`.
+- `src/lib/brand.ts` – product name, taglines, links.
+- `src/app/globals.css` – console tokens; `src/app/(katha)/katha.css` – the Mitti system for the artisan and public pages. See `/DESIGN.md`.
+- `src/components/katha/ui.tsx` – shared artisan components (Shell, TabBar, PassportCover, Seal, Sheet, toasts).
+- `src/components/shell/nav.ts` – console navigation (sidebar and phone menu).
+- `src/lib/data.ts` – sample figures for the console. Every number is made up and
+  each page says so.
+- `src/lib/api.ts` – API client. Functions return `null` on failure so pages can
+  say "could not reach the API" instead of showing placeholder data.

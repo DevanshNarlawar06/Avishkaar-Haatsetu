@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from sqlmodel import select
 
 from app.api.deps import CurrentArtisan, SessionDep
@@ -11,6 +11,7 @@ from app.models.artisan import ArtisanProfile
 from app.models.passport import CraftPassport, PassportScan
 from app.models.product import Product
 from app.schemas.passport import PassportOut, VerifyRequest, VerifyResponse
+from app.services.passport.public import passport_url, qr_svg
 from app.services.passport.signing import (
     decode_payload,
     sign_passport,
@@ -38,6 +39,12 @@ def issue(product_id: uuid.UUID, artisan: CurrentArtisan, session: SessionDep) -
             craft=product.technique or product.category or "handicraft",
             state_code=product.state_code or (profile.state_code if profile else "unknown"),
             hours_of_work=product.hours_of_work,
+            title=product.title_en or product.title_hi,
+            materials=product.material,
+            maker=artisan.name if artisan.name not in ("New artisan", "New user") else None,
+            village=profile.village if profile else None,
+            district=profile.district if profile else None,
+            gi_craft=profile.gi_craft if profile else None,
         )
     except AppError as exc:
         raise exc.as_http() from exc
@@ -60,7 +67,22 @@ def issue(product_id: uuid.UUID, artisan: CurrentArtisan, session: SessionDep) -
         payload_b64=signed.payload_b64,
         signature_b64=signed.signature_b64,
         public_key_hex=signed.public_key_hex,
+        url=passport_url(product.id, signed.qr_content),
     )
+
+
+@router.get("/{product_id}/qr.svg", response_class=Response)
+def passport_qr(product_id: uuid.UUID, session: SessionDep) -> Response:
+    """The printable tag: a QR that opens the passport page with the signed
+    record in the link. Public, because the tag is meant to be printed."""
+    passport = session.exec(
+        select(CraftPassport).where(CraftPassport.product_id == product_id)
+    ).first()
+    if passport is None:
+        raise NotFoundError("No passport for this product").as_http()
+    url = passport_url(product_id, f"{passport.payload_b64}.{passport.signature_b64}")
+    return Response(content=qr_svg(url), media_type="image/svg+xml",
+                    headers={"cache-control": "public, max-age=86400"})
 
 
 @router.post("/verify", response_model=VerifyResponse)

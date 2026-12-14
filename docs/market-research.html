@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haath-Katha market research</title>
+<meta name="claude:search" content="A long market research report on digital marketing tools for rural Indian handicraft artisans. It sizes the market with sourced numbers, maps competitors on a positioning chart, states the gap, and turns insights into a prioritised feature list, rebrand name options and a visual design language with colour swatches. Styled like a hand-block printer's sample book in indigo, madder red and turmeric.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Hind:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a strategy report for a founding team; direct, sourced, decisions stated plainly.
+IDEA: a hand-block printer's sample book: each section is a printed swatch on undyed cloth.
+PICTURE: the "100 artisans" drop-off: dyed thread strips that shrink from phone to online sale.
+COLOUR and TYPE: madder red fields, indigo support, turmeric as the one sharp accent; Baloo 2 + Hind (Indian type foundry).
+LAYOUT: full-width dyed bands, content to 1240px, tables stack on phones, sticky section links above 900px.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#F6F1E6,#16140F);--card:light-dark(#FFFDF8,#211E17);--ink:light-dark(#1B1A17,#EFE9DC);--mut:light-dark(#57524A,#B9B1A2);
+--line:light-dark(#DDD3C0,#3A342A);--neel:light-dark(#1F2E6B,#9DB0F0);--manj:light-dark(#A3302A,#EE7B70);--haldi:#E2A019;--mehndi:light-dark(#4F6B2E,#A9C77E);
+--neelbg:#1F2E6B;--manjbg:#A3302A}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Hind,"Noto Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Baloo 2",Hind,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(34px,5.4vw,56px);font-weight:800}
+h2{font-size:clamp(28px,3.6vw,40px);font-weight:800;color:var(--manj)}
+h3{font-size:21px;font-weight:700;line-height:1.2}
+p{margin:0 0 1em;max-width:70ch}
+a{color:var(--neel)}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:380px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.bar i{animation:none!important}}
+/* hero */
+.hero{background:var(--manjbg);color:#FFF8EE;padding-bottom:0}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:end}
+.hero p{color:#FBE6DC;font-size:18px}
+.hero .kick{font-weight:600;color:#FFD98A;margin-bottom:.6em}
+.hero h1{color:#fff}
+.swatch{background:var(--card);color:var(--ink);border-radius:14px 14px 0 0;padding:24px 24px 28px;box-shadow:0 -6px 0 var(--haldi) inset}
+.swatch h3{margin-bottom:4px}.swatch small{color:var(--mut);display:block;margin-bottom:14px;font-size:14px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:10px;align-items:center;margin:10px 0}
+.bar span{font-size:15px;display:block;margin-bottom:3px}
+.bar b{font:700 22px/1 "Baloo 2";text-align:right;white-space:nowrap}
+.bar i{display:block;height:16px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--neel) 0 10px,color-mix(in srgb,var(--neel) 82%,#fff) 10px 12px);width:var(--w);animation:grow 1.1s cubic-bezier(.2,.7,.2,1)}
+@keyframes grow{from{width:0}}
+.bar.hot i{background:repeating-linear-gradient(90deg,var(--manj) 0 10px,color-mix(in srgb,var(--manj) 80%,#fff) 10px 12px)}
+.bar.want i{background:repeating-linear-gradient(90deg,var(--mehndi) 0 10px,color-mix(in srgb,var(--mehndi) 80%,#fff) 10px 12px)}
+/* nav */
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line);white-space:nowrap}
+nav.scroll a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;padding:10px 12px;border-radius:8px;min-height:44px;display:inline-flex;align-items:center}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--card);outline:2px solid var(--neel)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+/* kpis */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:20px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.k b{display:block;font:800 clamp(30px,3.4vw,40px)/1 "Baloo 2";color:var(--neel);white-space:nowrap}
+.k span{display:block;font-weight:600;margin:6px 0 4px}
+.k small{color:var(--mut);font-size:14px;line-height:1.4;display:block}
+.k.r b{color:var(--manj)}.k.g b{color:var(--mehndi)}
+.src{font-size:13px;color:var(--mut)}
+/* tables */
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;font-size:15.5px}
+th,td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font:700 15px "Baloo 2";background:color-mix(in srgb,var(--neel) 10%,var(--card))}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap}
+.p1{background:var(--manjbg);color:#fff}.p2{background:var(--neelbg);color:#fff}.p3{background:color-mix(in srgb,var(--mut) 25%,transparent);color:var(--ink)}
+/* insight cards */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.ins{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px}
+.ins .num{font:800 34px/1 "Baloo 2";color:var(--manj);display:block;margin-bottom:8px}
+.ins p{font-size:16px;margin-bottom:.6em}.ins .so{font-size:15px;color:var(--neel);font-weight:600;margin:0}
+/* dark bands */
+.neel{background:var(--neelbg);color:#EEF0FA}.neel h2{color:#FFD98A}.neel p{color:#D9DDF2}.neel a{color:#FFD98A}
+.gap{font:700 clamp(22px,2.6vw,30px)/1.3 "Baloo 2";max-width:34ch;color:#fff;margin:0 0 18px}
+.cols3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:20px}
+.cols3>div{border-top:3px solid var(--haldi);padding-top:12px}
+.cols3 h3{color:#fff}
+/* palette */
+.pal{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.sw{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.sw div{height:84px}.sw p{margin:0;padding:10px 12px;font-size:14px;line-height:1.4}.sw p b{font-size:16px;display:block}
+.motif{height:28px;background:
+radial-gradient(circle at 14px 14px,var(--manj) 5px,transparent 6px) 0 0/28px 28px,
+radial-gradient(circle at 0 0,var(--neel) 6px,transparent 7px) 0 0/28px 28px,
+radial-gradient(circle at 28px 28px,var(--neel) 6px,transparent 7px) 0 0/28px 28px;opacity:.85;margin:8px 0 0}
+.phone{background:var(--card);border:2px solid var(--ink);border-radius:26px;padding:16px;max-width:300px;margin:auto}
+.phone .scr{border-radius:16px;background:var(--bg);padding:14px}
+.mic{width:96px;height:96px;border-radius:50%;background:var(--manjbg);margin:14px auto 8px;display:grid;place-items:center;box-shadow:0 0 0 8px color-mix(in srgb,var(--manj) 25%,transparent)}
+.mic svg{width:40px;height:40px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;border-radius:12px;font:700 18px "Baloo 2";margin-top:10px}
+.btn.a{background:var(--haldi);color:#1B1A17}.btn.b{background:var(--neelbg);color:#fff}
+.do{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.do ul{margin:0;padding-left:1.1em}.do li{margin:.35em 0}
+.name{font:800 30px/1 "Baloo 2";color:var(--neel)}
+.rec{background:var(--card);border:2px solid var(--manj);border-radius:14px;padding:22px;margin-bottom:18px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+ol.srcs{font-size:14.5px;color:var(--mut);padding-left:1.3em}ol.srcs li{margin:.3em 0}
+footer{font-size:14px;color:var(--mut)}
+@media(max-width:860px){.hero .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:8.4em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.6em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--mut)}.stack td:empty{display:none}.stack td.n{white-space:normal}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="in">
+  <div style="padding-bottom:clamp(28px,4vw,56px)">
+   <p class="kick">Haath-Katha (formerly HaatSetu) · market research and product direction · December 2026</p>
+   <h1>Artisans don't need another marketplace. They need someone to do their marketing.</h1>
+   <p>India has 64.66 lakh handloom and handicraft artisans, a ₹33,000 crore export trade and 548 million rural internet users. Yet under 1% of artisans sell online. Marketplaces already exist. What artisans lack is the marketing work around them: the story, the photo, the reel, the WhatsApp follow-up, the festival push and the repeat buyer. This report sizes that gap, maps who is in the space, and turns the findings into features, a name and a visual language.</p>
+  </div>
+  <div class="swatch" aria-label="Of every 100 artisans">
+   <h3>Out of every 100 Indian artisans</h3>
+   <small>Each row uses a different source and base, so read them as rough proportions. Sources 5, 9 and 10.</small>
+   <div id="bars"></div>
+  </div>
+ </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+ <a href="#numbers">Market in numbers</a><a href="#demand">Where buyers are</a><a href="#landscape">Competitors</a><a href="#insights">Insights</a><a href="#gap">The gap</a><a href="#features">Features</a><a href="#name">Rebrand</a><a href="#design">Design language</a><a href="#model">Model and metrics</a><a href="#risks">Risks</a><a href="#sources">Sources</a>
+</nav>
+
+<main>
+<section class="band" id="numbers"><div class="in">
+ <h2>The market is large and growing slowly. The artisan's share of it is tiny.</h2>
+ <p>Supply is huge and handmade has heritage value, yet exports grew about 1% last year. The domestic market grows around 6% a year. Growth will come from moving demand online, where artisans are almost absent, more than from new demand.</p>
+ <div class="kpis" id="kpis"></div>
+ <p class="src" style="margin-top:12px">Figures marked "our calculation" are derived from the cited numbers and are estimates, not published figures.</p>
+</div></section>
+
+<section class="band" id="demand" style="background:color-mix(in srgb,var(--neel) 7%,var(--bg))"><div class="in">
+ <h2>Buyers are on Reels and WhatsApp, in their own language, around festivals</h2>
+ <p>Buyers discover products through short video, then talk to the seller on chat. A listing alone gets little attention, so artisan marketing has to happen on these channels.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Channel or moment</th><th>Scale</th><th>What it means for artisan marketing</th><th>Source</th></tr></thead>
+  <tbody id="demandRows"></tbody>
+ </table></div>
+</div></section>
+
+<section class="band" id="landscape"><div class="in">
+ <h2>Every existing option is either a shop window or a generic tool</h2>
+ <p>Players fall into five groups. Marketplaces give reach but expect the seller to do the marketing. Curated brands do the marketing but under their own name, for a few thousand artisans. Generic AI tools are not made for a first-time seller who speaks Bhojpuri. Nobody builds the artisan's own brand and does the work for them.</p>
+ <div class="fig" id="map" role="img" aria-label="Positioning map: horizontal axis, who does the marketing work, from the artisan to done for the artisan; vertical axis, marketing depth, from listing only to demand generation and repeat buyers. Marketplaces sit low left, curated brands upper right but under their own brand, generic AI tools in the middle. The open space is top right: done for the artisan, under the artisan's own brand."></div>
+ <div class="legend"><span><i style="background:var(--neel)"></i>Marketplaces and networks</span><span><i style="background:var(--mut)"></i>Government</span><span><i style="background:var(--mehndi)"></i>Curated craft brands</span><span><i style="background:var(--haldi)"></i>Generic marketing and AI tools</span><span><i style="background:var(--manj)"></i>HaatSetu today and the target</span></div>
+ <div class="scroll" style="margin-top:22px"><table class="stack">
+  <thead><tr><th>Player</th><th>Type</th><th>Scale (as reported)</th><th>Marketing it does for the artisan</th><th>What's missing</th></tr></thead>
+  <tbody id="compRows"></tbody>
+ </table></div>
+</div></section>
+
+<section class="band" id="insights" style="background:color-mix(in srgb,var(--manj) 6%,var(--bg))"><div class="in">
+ <h2>Ten insights that shape the product</h2>
+ <p>Each insight states a fact, what it tells us, and the product decision that follows.</p>
+ <div class="grid2" id="insGrid"></div>
+</div></section>
+
+<section class="band neel" id="gap"><div class="in">
+ <h2>The gap</h2>
+ <p class="gap">No product today takes an artisan's voice and phone photos and runs their marketing for them: their own brand and story, on the channels where buyers already are, followed up until the sale and the repeat order, with a fair price and proof of authenticity.</p>
+ <p>HaatSetu today solves the first step, turning voice and a photo into a good listing. Marketing is everything after that. The listing is where marketing starts.</p>
+ <div class="cols3">
+  <div><h3>From listing tool to marketing team</h3><p>The artisan speaks once. The app makes the listing, a reel, a WhatsApp catalog card, a status post and a festival offer, then schedules them.</p></div>
+  <div><h3>From a platform's brand to the artisan's own</h3><p>Every artisan gets a maker page, a story and a passport under their own name. Buyers follow the maker, not a store.</p></div>
+  <div><h3>From one sale to repeat buyers</h3><p>Buyers who enquire are saved, thanked, asked for a review and told when new work is ready. Repeat buyers cost far less to win than new ones.</p></div>
+ </div>
+</div></section>
+
+<section class="band" id="features"><div class="in">
+ <h2>Features, ranked by how directly they close the gap</h2>
+ <p><span class="pill p1">Must</span> builds the core marketing loop and belongs in the next demo. <span class="pill p2">Should</span> makes it stick and grow. <span class="pill p3">Later</span> needs partners, scale or money. Each feature names the insight behind it and the number that shows it works.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Priority</th><th>Feature</th><th>What the artisan experiences</th><th>Insight</th><th>Success metric</th></tr></thead>
+  <tbody id="featRows"></tbody>
+ </table></div>
+ <h3 style="margin-top:30px">The core loop in one sentence</h3>
+ <p><b>Speak and snap → story, listing and reel made for you → you say yes → posted to WhatsApp, Instagram and your maker page → enquiries answered in your language with your approval → sale at a fair price → review asked → buyer told when new work is ready.</b></p>
+ <h3>What to change in the current HaatSetu</h3>
+ <div class="do">
+  <div class="ins"><h3>Keep and promote</h3><ul><li>Voice-to-listing in local languages</li><li>Photo studio (it is the most important marketing asset)</li><li>Fair-price floor based on the artisan's wage</li><li>Signed origin passport, now also used as a selling point</li><li>"Nothing happens without her yes" approval gate</li></ul></div>
+  <div class="ins"><h3>Reframe</h3><ul><li>"Publish to channels" becomes a marketing calendar with posts made and scheduled for her</li><li>The storefront becomes a maker page that can be shared as a link</li><li>The programme console becomes a cluster marketing dashboard for NGOs and SHG federations, who are the paying customers</li></ul></div>
+  <div class="ins"><h3>Park for now</h3><ul><li>Beneficiary and scheme tracking as the headline</li><li>Direct ONDC and GeM integrations (link out instead)</li><li>Trained price models and micro-credit</li></ul></div>
+ </div>
+</div></section>
+
+<section class="band" id="name" style="background:color-mix(in srgb,var(--neel) 7%,var(--bg))"><div class="in">
+ <h2>Rebrand: name the outcome, not the plumbing</h2>
+ <p>"HaatSetu" means "bridge from the village market". It describes moving goods, which fits a listing tool. If the product is about marketing, the name should be about being seen, being known and telling the story. It must also be easy to say in every Indian language, short enough for a WhatsApp link, and clearly different from Amazon Karigar and the government Pehchan card.</p>
+ <div class="rec">
+  <span class="pill p1">Chosen name</span>
+  <p class="name" style="margin:12px 0 6px">Haath-Katha <span style="font-size:22px;color:var(--mut);font-weight:600">· हाथकथा</span></p>
+  <p style="margin:0">"The story of the hand." It says what the product does: every piece is sold with the maker's story. It reads the same in Hindi, Marathi, Bengali and Gujarati, works as a brand for buyers ("a Haath-Katha piece") and for artisans ("my Haath-Katha page"), and is short enough for a link: haathkatha.in/meera. Tagline: <i>Har haath ki apni kahaani</i> (every hand has its own story).</p>
+ </div>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Name</th><th>Meaning</th><th>Strength</th><th>Risk</th><th>Fit /10</th></tr></thead>
+  <tbody id="nameRows"></tbody>
+ </table></div>
+ <p class="src" style="margin-top:12px">Before committing: search the Indian trademark registry (classes 9, 35 and 42), domains (.in and .com) and Instagram and Play Store handles. I have not checked whether any of these names is available.</p>
+</div></section>
+
+<section class="band" id="design"><div class="in">
+ <h2>Design language: printed by hand, built for a first-time phone user</h2>
+ <p>The current design (indigo, saffron, brick and cream with hard-shadow cards) is accessible and consistent. But it looks like most "Indian startup" designs and does not show the craft. The proposed direction is called <b>Chhaap</b> (block print). Its colours come from natural dyes, its patterns from block prints, and its photographs show real makers and real work. It has two moods. The artisan app is plain and loud. The buyer side is calm and editorial.</p>
+ <h3 style="margin-top:22px">Palette from natural dyes</h3>
+ <div class="pal" id="pal"></div>
+ <div class="motif" aria-hidden="true"></div>
+ <p class="src" style="margin-top:10px">Contrast, WCAG 2.2 (AA body text needs 4.5:1): Kajal on Khadi 15.4 · Neel on Khadi 11.2 · white on Neel 12.6 · white on Manjistha 7.0 · Kajal on Haldi 7.7 · Manjistha on Khadi 6.2 · Mehndi on Khadi 5.4. Haldi on Khadi is only 2.0, so Haldi is never used for text on light ground.</p>
+
+ <div class="do" style="margin-top:26px;align-items:start">
+  <div>
+   <h3>Artisan app: loud, simple, spoken</h3>
+   <ul>
+    <li><b>One big microphone per screen.</b> Voice is the main input. Typing is always optional.</li>
+    <li><b>Picture, word and sound together.</b> Every action has an icon and a word, and a Listen button reads it aloud.</li>
+    <li><b>Show the result, not the process.</b> After she speaks, show the finished reel and post, then ask "Bhej dein?" (send it?).</li>
+    <li><b>Money and reach in plain words.</b> "42 people saw your saree this week · 3 asked the price." No charts in the artisan app.</li>
+    <li><b>Big targets.</b> Body 18px, buttons 56px or taller, one main action at the bottom of the thumb zone.</li>
+    <li><b>Works on a ₹7,000 phone on 2G.</b> System fonts for Indian scripts, images under 100 KB, a clear offline queue.</li>
+   </ul>
+  </div>
+  <div class="phone" aria-label="Sketch of the artisan app home screen">
+   <div class="scr">
+    <div style="font:700 15px Hind;color:var(--mut)">नमस्ते मीरा जी</div>
+    <div style="font:800 22px/1.15 'Baloo 2'">Aaj kya banaya?</div>
+    <div class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+    <div style="text-align:center;font-weight:600">Bolkar bataiye · Tell us</div>
+    <div class="btn a">Is hafte: 42 logon ne dekha</div>
+    <div class="btn b">3 grahak ne daam poochha</div>
+   </div>
+  </div>
+ </div>
+
+ <div class="do" style="margin-top:26px">
+  <div class="ins"><h3>Type</h3><ul><li><b>Baloo 2</b> for headings. It is made by an Indian type foundry and has matching designs for Devanagari, Bengali, Gujarati, Tamil, Telugu, Kannada, Malayalam, Gurmukhi and Odia.</li><li><b>Hind</b> (web) or system Noto (app) for body text.</li><li>Four sizes only. Do not use small capitals or tracked labels.</li></ul></div>
+  <div class="ins"><h3>Pattern and imagery</h3><ul><li>Each craft and region gets its own <b>block-print pattern token</b> (dabu dots, ajrakh stars, kantha running stitch), used on the maker page, the passport and the reel end card.</li><li>Photographs show the maker's hands and face and the real workshop. Do not use stock models or AI-generated people.</li><li>Product shots on plain khadi or a wall colour from the studio, with soft daylight.</li></ul></div>
+  <div class="ins"><h3>Buyer side: calm and editorial</h3><ul><li>Large photography, lots of space, and the maker's name above the product name.</li><li>The passport is shown as a <b>printed swing tag</b> with QR, district, GI status and hours of work.</li><li>Prices show the wage floor: "₹1,850 · Meera earns at least ₹1,200 of this".</li></ul></div>
+  <div class="ins"><h3>Avoid</h3><ul><li>Folk-art clip art and decorative mandalas as filler</li><li>Gradients and glossy "AI" sparkle icons</li><li>Saying "AI" anywhere in the artisan app. Say what it does: "Your reel is ready."</li><li>Showing meaning by colour alone</li></ul></div>
+ </div>
+</div></section>
+
+<section class="band" id="model" style="background:color-mix(in srgb,var(--mehndi) 8%,var(--bg))"><div class="in">
+ <h2>Who pays, and how we know it is working</h2>
+ <div class="grid2">
+  <div class="ins"><h3>Business model</h3>
+   <p><b>Institutions pay per artisan.</b> NGOs, SHG federations, craft councils and state handicraft corporations already spend money on artisan market access. A per-artisan seat for marketing plus a cluster dashboard is a budget line they already have.</p>
+   <p><b>Artisans pay only on sales.</b> The app is free to use. A small fee (around 3–5%) applies only to orders that come through the maker page, and is capped. This keeps the promise that the fee never cuts into her wage floor.</p>
+   <p><b>Brands and corporate gifting pay for sourcing.</b> Verified, passport-backed bulk orders for festivals.</p>
+  </div>
+  <div class="ins"><h3>Sizing (our estimate)</h3>
+   <p>64.66 lakh artisans × 57.4% personal phone ownership (rural women, NFHS-6, as a proxy) ≈ <b>37 lakh artisans who could use the app themselves</b>. Fewer than 65,000 sell online today.</p>
+   <p>Illustrative: if 1% of them (37,000) are funded at ₹1,200 per year through an institution, that is about <b>₹4.4 crore a year</b> before any sales fee. Funding 5% would bring about ₹22 crore.</p>
+   <p class="src">These are planning numbers built from the cited figures, not forecasts. Test the per-artisan price with two or three NGOs first.</p>
+  </div>
+  <div class="ins"><h3>North-star metric</h3>
+   <p><b>Marketing-sourced income per artisan per month</b>: money from orders that came through content or links made by the app.</p>
+   <p>Supporting metrics: share of artisans who post at least once a week; enquiry-to-order rate; repeat-buyer share; average price compared with her previous trader price; time from speaking to a published post (target: under 3 minutes).</p>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="risks"><div class="in">
+ <h2>Risks and how to test them early</h2>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Risk</th><th>Why it matters</th><th>Cheapest test</th></tr></thead>
+  <tbody id="riskRows"></tbody>
+ </table></div>
+</div></section>
+
+<section class="band" id="sources" style="background:color-mix(in srgb,var(--neel) 7%,var(--bg))"><div class="in">
+ <h2>Sources</h2>
+ <p>Researched in December 2026. Company figures are self-reported. Where sources disagreed, the more conservative or more official number is used.</p>
+ <ol class="srcs" id="srcList"></ol>
+ <details><summary>Notes on the numbers</summary>
+  <p>The "out of 100" chart combines different studies and bases: phone ownership is for rural women aged 15–49 (NFHS-6), digital-selling training and interest come from a Digital Empowerment Foundation survey of about 2,000 handicraft workers, and "sells online" is the under-1% figure reported by IDR. The rows show rough proportions and are not one survey.</p>
+  <p>Social commerce estimates range from about $9 billion (IMARC, Ken Research) to $29 billion (Mordor) because they define the market differently. The lower figure is used here.</p>
+ </details>
+ <footer style="margin-top:22px">Prepared for the Haath-Katha team (Team Luminescence), formerly HaatSetu · December 2026</footer>
+</div></section>
+</main>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+const bars=[["Own a phone they use themselves","57",""],["Have used the internet","59",""],["Received any digital-selling training","20","hot"],["Sell online today","1","hot"],["Want to learn social media marketing","90","want"]];
+$('bars').innerHTML=bars.map(([l,v,c])=>`<div class="bar ${c}"><div><span>${esc(l)}</span><i style="--w:${Math.max(+v,1.5)}%"></i></div><b>${v==="1"?"&lt;1":esc(v)}</b></div>`).join('');
+
+const kpis=[
+["64.66 lakh","Handloom and handicraft artisans","About 64% are women. A separate study estimates 1.13 crore craft workers.","",1],
+["₹270/day","Value added per craft worker","Below minimum wage in most states. This is value added, not take-home pay.","r",2],
+["$4.86B","India handicrafts market, 2025","Grows about 6.1% a year to about $7.4B by 2032.","",3],
+["₹33,123 cr","Handicraft exports, FY 2024-25","Up about 1.1% on FY 2023-24 (our calculation). Flat growth.","r",4],
+["<1%","Artisans who sell online","The online channel brings in 0.2% of handloom weavers' sales (Handloom Census 2019-20).","r",5],
+["548M","Rural internet users","57% of India's 958 million active users, growing about 4× faster than urban.","g",6],
+["588M","Short-video viewers","61% of internet users. Rural viewers slightly outnumber urban viewers.","g",6],
+["~$9B","Social commerce, 2025","Estimates range up to $29B depending on the definition used.","g",7],
+["445","Handicraft GI tags","About 54% of India's 831 registered GIs (Dec 2025). Each is a ready-made marketing story.","",8],
+["7.7%","Indian small businesses selling online","5 million of 65 million SMBs (Meta and Bain, our calculation). The gap is wider for artisans.","r",11],
+["91%","Online adults who chat with businesses weekly","Kantar 2025, cited by Meta. Chat is where the sale closes.","g",11],
+["₹54,500 cr","Online festive sales in 11 days, 2025","About ₹4,950 crore a day (our calculation). Ethnic wear led, especially in tier-2 cities and smaller towns.","g",12]];
+$('kpis').innerHTML=kpis.map(([b,s,t,c,src])=>`<div class="k ${c}"><b>${esc(b)}</b><span>${esc(s)}</span><small>${esc(t)} <span class="src">[${src}]</span></small></div>`).join('');
+
+const demand=[
+["Instagram Reels and Shorts","588M short-video viewers; tier-2 towns and smaller account for about 63% of engagement","Discovery happens on video, so every product needs a 15–30 second reel. Making one is the hardest step for an artisan.","6, 13"],
+["WhatsApp chat and catalog","91% of online adults chat with businesses weekly; Meta launched Business AI for Indian small businesses in May 2026","The sale closes in chat. Enquiries need fast replies in her language, with prices she has approved.","11"],
+["Own language","22 Indian languages with voice support on Bhashini; 86% want content in their regional language (ShareChat/Moj survey)","Content must be made in the buyer's language, not just the maker's. Voice input and multilingual output are both needed.","14, 13"],
+["Festive peaks","₹54,500 crore online in 11 festive days in 2025; tier-3 and smaller towns ≈ 60% of new online shoppers","Marketing should follow a calendar: Diwali, Rakhi, weddings, Onam, Pongal, Eid. Reminders go out 3–4 weeks before each.","12"],
+["Corporate and bulk gifting","One gifting platform reports corporate gifting demand up 60% year on year, including GI handmade sets","A B2B lead channel, sold on proof of authenticity and impact. Clusters can pool supply for large orders.","12"],
+["Export buyers","₹33,123 crore exports; Etsy reopened Indian seller onboarding in 2025, for international buyers only","An advanced route. The passport and English story let a maker page be shown to export buyers.","4, 15"]];
+$('demandRows').innerHTML=demand.map(r=>`<tr>${r.map((c,i)=>`<td${i==3?' class="src"':''}>${esc(c)}</td>`).join('')}</tr>`).join('');
+
+const comps=[
+["Amazon Karigar","Marketplace","Claims 15 lakh artisans benefited; reporting found about 12 of roughly 6,000 Kutch artisans actively selling (0.2%)","Festival storefronts, Karigar Mela","The seller still makes photos, English listings and prices. Low reach for small sellers. The buyer remembers Amazon, not her.","neel",.22,.36],
+["Flipkart Samarth","Marketplace","Claims 1.8M livelihoods impacted","Onboarding help through NGO partners","Same as above. Marketing happens inside Flipkart's search only.","neel",.28,.3],
+["Meesho","Marketplace","15 lakh+ registered sellers; 74% of festive demand from tier-2/3","Zero commission, reseller sharing","Ranks on low price. Handmade work can't compete with factory copies on price.","neel",.18,.24],
+["ONDC / DigiHaat","Open network","Says about 1M artisans, weavers and food processors reached; Kanchipuram pilot: 8 weavers, 700+ orders, ₹21 lakh+","Discovery across buyer apps","Assumes a literate seller who uses a seller app. No help with storytelling.","neel",.12,.16],
+["Etsy","Global marketplace","Reopened Indian onboarding in 2025; export only; GSTIN needed","Global handmade audience, ads","English only, needs GST, international shipping. Out of reach for most rural makers.","neel",.1,.46],
+["Tribes India, GeM, state emporia","Government","National retail chain and procurement portal","Melas, showrooms, government buying","One channel each, procurement-led. No ongoing marketing for the maker.","mut",.5,.14],
+["iTokri, Okhai, Gaatha, GoCoop, Jaypore","Curated craft brands","iTokri: ₹24.3 cr revenue FY25 with 10,000+ artisans (≈₹24,300 per artisan a year, our calc). Okhai: 25,000 artisans. Gaatha: ~75% of sale to artisan","Full marketing: photography, stories, social media, customers","Done under the curator's brand. Small intake. The artisan builds no direct buyer base of her own.","mehndi",.84,.62],
+["WhatsApp Business + Meta Business AI","Generic tool","Business AI launched in India May 2026; catalogs, chat replies","AI answers buyers from the catalog","Assumes she can set up a catalog and write descriptions. No content creation, no story, no price floor.","haldi",.34,.56],
+["Canva, Conqer AI and similar","Generic AI marketing","Posters and posts for small businesses, sometimes over WhatsApp","Templates, auto-posting","Made for shopkeepers. Generic templates, no craft story, no authenticity, Hindi or English only.","haldi",.46,.5],
+["HaatSetu today","Our prototype","Hackathon prototype","Voice-to-listing, photo studio, fair price, passport","Stops at the listing. No content, no follow-up, no repeat buyers.","manj",.62,.3]];
+$('compRows').innerHTML=comps.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td></tr>`).join('');
+
+const map=document.createElementNS('http://www.w3.org/2000/svg','svg');$('map').appendChild(map);
+const col=k=>getComputedStyle(document.body).getPropertyValue('--'+k).trim();
+const short={"iTokri, Okhai, Gaatha, GoCoop, Jaypore":"Curated brands","WhatsApp Business + Meta Business AI":"WhatsApp + Meta AI","Canva, Conqer AI and similar":"Poster AI tools","Tribes India, GeM, state emporia":"Govt channels","ONDC / DigiHaat":"ONDC","Amazon Karigar":"Karigar","Flipkart Samarth":"Samarth","HaatSetu today":"HaatSetu"};
+const draw=()=>{const W=map.clientWidth,H=map.clientHeight,sm=W<520,pl=sm?18:44,pb=sm?36:44,pt=14,pr=10,iw=W-pl-pr,ih=H-pt-pb;
+ const X=v=>pl+v*iw,Y=v=>pt+(1-v)*ih,ink=col('ink'),mut=col('mut'),line=col('line');
+ let s=`<rect x="${X(.68)}" y="${Y(1)}" width="${X(1)-X(.68)}" height="${Y(.7)-Y(1)}" rx="10" fill="${col('manj')}" opacity=".12"/>`;
+ s+=`<line x1="${pl}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(0)}" stroke="${ink}"/><line x1="${pl}" y1="${Y(0)}" x2="${pl}" y2="${Y(1)}" stroke="${ink}"/>`;
+ s+=`<line x1="${X(.5)}" y1="${Y(0)}" x2="${X(.5)}" y2="${Y(1)}" stroke="${line}" stroke-dasharray="4 4"/><line x1="${pl}" y1="${Y(.5)}" x2="${X(1)}" y2="${Y(.5)}" stroke="${line}" stroke-dasharray="4 4"/>`;
+ s+=`<text x="${pl}" y="${H-10}" font-size="13" fill="${mut}">${sm?'Artisan does it':'Artisan does the work'}</text><text x="${X(1)}" y="${H-10}" font-size="13" fill="${mut}" text-anchor="end">${sm?'Done for her':'Done for the artisan'}</text>`;
+ if(!sm)s+=`<text transform="translate(16 ${Y(.5)}) rotate(-90)" font-size="13" fill="${mut}" text-anchor="middle">Marketing depth: listing → demand → repeat buyers</text>`;
+ const pts=comps.map(c=>({n:sm&&short[c[0]]?short[c[0]]:(short[c[0]]&&W<900?short[c[0]]:c[0]),k:c[5],x:c[6],y:c[7]}));
+ pts.push({n:sm?'Target':'Target: her brand, done for her',k:'manj',x:.86,y:.88,t:1});
+ for(const p of pts){const cx=X(p.x),cy=Y(p.y),right=p.x>.6;const c=col(p.k==='mut'?'mut':p.k);
+  s+=`<circle cx="${cx}" cy="${cy}" r="${p.t?9:7}" fill="${p.t?'none':c}" stroke="${c}" stroke-width="${p.t?3:0}"/>`;
+  s+=`<text x="${right?cx-12:cx+12}" y="${cy+4}" font-size="${sm?12:13.5}" font-weight="${p.t?700:500}" fill="${ink}" text-anchor="${right?'end':'start'}">${esc(p.n)}</text>`;}
+ s+=`<path d="M${X(.64)} ${Y(.33)} C ${X(.72)} ${Y(.55)}, ${X(.78)} ${Y(.75)}, ${X(.84)} ${Y(.84)}" fill="none" stroke="${col('manj')}" stroke-width="2" stroke-dasharray="5 4"/>`;
+ map.setAttribute('viewBox',`0 0 ${W} ${H}`);map.innerHTML=s;};
+const ro=new ResizeObserver(draw);ro.observe(map);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+const ins=[
+["<1%","Artisans aren't online, and listings didn't fix that","Under 1% sell online even after a decade of Karigar, Samarth and ONDC. About 12 of 6,000 Kutch artisans are active on Amazon.","Being listed is not the problem. Being seen and chosen is. Build marketing, not another listing pipe."],
+["90%","Artisans want to learn social media marketing","90% of about 2,000 surveyed handicraft workers want to learn it, but only 20% have had any digital-selling training.","The demand exists. Teach by doing it for them, with simple prompts, instead of running courses."],
+["61%","Buyers discover through short video","588M Indians watch short video. Most growth is outside the metros.","Auto-make a reel from her photos and voice for every product. This is the single most valuable feature."],
+["91%","The sale closes in chat","91% of online adults chat with businesses every week.","A WhatsApp-first assistant that drafts replies in the buyer's language, with prices she has approved."],
+["≤10%","A story alone doesn't earn a premium","In a small study, buyers paid at most about 10% more for hand-printed over machine-printed, and design and colour mattered more than the artisan's story.","Lead with great photos and design. Use the story and passport to win trust and justify price, not as the main pitch."],
+["0.2%","Platforms keep the customer","Marketplaces own the buyer relationship. Curated brands sell under their own name. The artisan ends up with no buyers of her own.","Give every maker her own page, follower list and repeat-buyer messages. Her customer list is the asset."],
+["445","GI is unused marketing","445 handicraft GI tags exist, but the GI story rarely appears at the point of sale.","Every passport and post automatically adds GI, region and technique, with a short explainer for buyers."],
+["₹4,950 cr/day","Demand peaks around festivals","Online festive sales averaged about ₹4,950 crore a day across 11 days in 2025. Tier-3 and smaller towns are about 60% of new shoppers.","A festival marketing calendar that prepares offers and posts 3–4 weeks early, plus stock reminders."],
+["57%","Her phone may be shared or basic","57% of rural women own a phone they use themselves. Many share a phone or rely on a child to help.","Design for shared devices and a helper role (a child or SHG sakhi) with her approval, voice-only use, offline queue and small downloads."],
+["₹270/day","Underpricing comes from fear, not ignorance","Value added is about ₹270 a day, and source-to-retail markups of 1:10 are common.","Show the wage floor on every price and in every buyer message. Fair pay becomes part of the pitch."]];
+$('insGrid').innerHTML=ins.map(([n,h,f,s])=>`<div class="ins"><span class="num">${esc(n)}</span><h3>${esc(h)}</h3><p>${esc(f)}</p><p class="so">→ ${esc(s)}</p></div>`).join('');
+
+const feats=[
+["p1","Must","Bolo aur Becho: one voice note makes everything","She talks for 30 seconds and adds 3 photos. Out come a listing, a story, a 20-second reel, a WhatsApp catalog card, a status image and an Instagram caption in two languages.","Under 1% online; 90% want social marketing","Time from speaking to ready posts under 3 minutes"],
+["p1","Must","Reel maker","Auto-cut reel from her photos and short clips: hands at work, the finished piece, her name and village, price, and an end card with the block-print pattern. Her voice or a narrated voice-over.","61% short-video reach","Reels posted per artisan per week"],
+["p1","Must","Maker page and link","haathkatha.in/meera: her face, craft, GI, passport, products and a WhatsApp order button. One link for her bio, her status and printed tags.","Platforms keep the customer","Page visits → enquiries"],
+["p1","Must","Approval gate in voice","Every post, reply and price is read aloud. She says haan or na. Nothing goes out without her yes.","Trust; shared phones","Share of actions approved by the artisan"],
+["p1","Must","WhatsApp reply helper","When a buyer asks the price, size or delivery, a drafted reply in the buyer's language, within her price floor, is waiting for one tap.","91% chat weekly","Median reply time; enquiry → order rate"],
+["p1","Must","Fair-price floor (keep)","Price built from her hours, materials and a wage floor, shown to buyers as 'Meera earns at least ₹X'.","₹270/day; 1:10 markups","Price compared with her previous trader price"],
+["p2","Should","Festival marketing calendar","Pushes ideas 3–4 weeks before Diwali, Rakhi, the wedding season and regional festivals: 'Make 10 more diyas? Here is your Diwali post.'","Festive peaks","Festive revenue compared with last year"],
+["p2","Should","Buyer list and repeat messages","Every enquiry and buyer is saved. Thank-you note, review request, and a 'new work ready' broadcast to past buyers.","Platforms keep the customer","Repeat-buyer share; reviews collected"],
+["p2","Should","Origin passport as a selling point (keep)","QR swing tag and a digital badge on every post: maker, village, GI, technique, hours of work. Buyers scan it and see her video.","445 GI; authenticity","Passport scans → visits"],
+["p2","Should","Spoken weekly report","A Sunday voice note: 'This week 42 people saw your work, 3 asked, 1 bought. Your blue dupatta did best; make two more?'","Low literacy","Weekly active artisans"],
+["p2","Should","Helper (Sathi) mode","A child, SHG sakhi or NGO field worker can shoot, edit and post for her on their own phone, with her approval on hers.","57% own a phone","Artisans activated per helper"],
+["p2","Should","Cluster campaigns","An NGO or federation runs one campaign for 50 makers, such as a 'Chanderi Diwali edit', with a shared reel and storefront, and each maker credited by name.","Curated brands' reach, without losing the maker's name","Cluster GMV; makers per campaign"],
+["p3","Later","Creator collaborations","Match makers with small regional creators for honest reviews and studio visits. The fee is shown, and paid content is labelled.","Discovery on Reels","Cost per enquiry from collaborations"],
+["p3","Later","Bulk and corporate gifting leads","Verified bulk orders matched to clusters that can deliver in time, with a passport-backed impact report for the buyer.","Gifting demand +60%","B2B orders per cluster"],
+["p3","Later","Marketplace and export sync","Push the same listing to ONDC, Meesho, Amazon Karigar and Etsy when she is ready. Done through links first, integrations later.","Reach","Listings live on 2 or more channels"],
+["p3","Later","Paid boosts with a cap","A ₹100 boost of her best reel to nearby cities, only with her spoken yes and a hard spending cap.","Reach","Return on boost spend"]];
+$('featRows').innerHTML=feats.map(([c,p,f,e,i,m])=>`<tr><td><span class="pill ${c}">${p}</span></td><td><b>${esc(f)}</b></td><td>${esc(e)}</td><td>${esc(i)}</td><td>${esc(m)}</td></tr>`).join('');
+
+const names=[
+["Haath-Katha (हाथकथा)","Story of the hand","Says what the product does: sells the maker's story. Works for buyers and artisans; easy to say in most Indian languages","\"Katha\" may sound like a content app rather than a commerce one","9"],
+["HaatSetu (keep)","Bridge from the village market","Existing work, deck and APK. Already pitched to judges","Describes moving goods, not marketing. Close to many 'Setu' government brands","6"],
+["Saakh (साख)","Reputation and standing","Marketing as building her reputation. Short, strong, sounds premium","Also means credit or creditworthiness. May suggest a lending app","7"],
+["Bolta Haath","The hand that speaks","Voice-first, memorable, playful","Two words, harder to brand; awkward in the south and northeast","6"],
+["Chhaap (छाप)","Print, imprint, mark","Ties to block printing and to 'leaving your mark'. Short","Slang for counterfeit ('chhaap maal') in some regions","5"],
+["Kahaani Haat","Market of stories","Clear meaning; keeps 'haat' continuity","Longer; 'Kahaani' is widely used by other brands","7"],
+["Karigari","Craftsmanship","Instantly understood","Too close to Amazon Karigar; generic","4"]];
+$('nameRows').innerHTML=names.map(r=>`<tr>${r.map((c,i)=>`<td${i==4?' class="n"':''}>${i==0?'<b>'+esc(c)+'</b>':esc(c)}</td>`).join('')}</tr>`).join('');
+
+const pal=[["Neel","#1F2E6B","Indigo. Primary actions, buyer-side headings, passport"],["Manjistha","#A3302A","Madder red. Brand colour, the mic, recording, wage floor"],["Haldi","#E2A019","Turmeric. The one 'do this next' button. Never text on light ground"],["Mehndi","#4F6B2E","Henna green. Sold, done, growth only"],["Khadi","#F6F1E6","Undyed cotton. Page background"],["Kajal","#1B1A17","Lamp black. Text and outlines"]];
+$('pal').innerHTML=pal.map(([n,h,u])=>`<div class="sw"><div style="background:${h}"></div><p><b>${esc(n)} · ${h}</b>${esc(u)}</p></div>`).join('');
+
+const risks=[
+["Artisans don't post regularly","Marketing only works if it keeps going; one post does nothing","Run a 4-week pilot with 10 artisans and one NGO. Measure weekly posting and enquiries with no reminders, then with voice reminders."],
+["Reels look generic or AI-made","Buyers scroll past anything that looks fake; the craft's value is in the realness","Test 10 auto-made reels against 10 helper-made reels and compare views and saves."],
+["Meta, Meesho or Amazon add the same AI features","Meta's Business AI (May 2026) already answers chats from catalogs","Our advantage is everything before the catalog (voice, story, photo, price floor, passport) and the artisan's own brand across platforms. Build the cluster and NGO channel quickly."],
+["No one pays","Artisans can't pay upfront; NGO budgets are slow","Get letters of intent from 2–3 NGOs or SHG federations at a stated per-artisan price before building the paid features."],
+["Shared phone and consent","Helpers could post or set prices without her agreement","Voice approval on her own number. An activity log read aloud to her. Helpers cannot change the price floor."],
+["Fake handmade claims","One fake passport damages trust for everyone","Signed passports issued only after NGO or cluster verification. Allow buyers to report a listing."]];
+$('riskRows').innerHTML=risks.map(r=>`<tr>${r.map((c,i)=>`<td>${i==0?'<b>'+esc(c)+'</b>':esc(c)}</td>`).join('')}</tr>`).join('');
+
+const srcs=[
+["Ministry of Textiles via PIB, handloom and handicraft artisans (Dec 2025)","https://pib.gov.in/PressReleasePage.aspx?PRID=2200859"],
+["IHD–Crafts Council of India study as reported by The Week (May 2026); see also YourStory (Aug 2026)","https://www.theweek.in/leisure/lifestyle/2026/05/26/traditional-saree-artisans-struggle.html"],
+["IMARC Group, India handicrafts market; Ken Research India handicrafts market 2026–2032","https://www.imarcgroup.com/india-handicrafts-market"],
+["PIB backgrounder: handicraft exports ₹33,122.79 cr in 2024-25; EPCH 38th Annual Report","https://pib.gov.in/PressReleasePage.aspx?PRID=2200859"],
+["IDR / Sattva, 'Indian artisans are still missing from e-commerce platforms' (Jan 2023), citing the Handloom Census and a Digital Empowerment Foundation survey","https://idronline.org/article/ecosystem-development/indian-artisans-are-still-missing-from-e-commerce-platforms/"],
+["IAMAI–Kantar Internet in India 2025, via Business Today and Manifest","https://www.businesstoday.in/amp/technology/news/story/indias-internet-user-base-tops-950-million-as-rural-growth-ai-drive-adoption-513353-2026-01-29"],
+["IMARC / Mordor Intelligence, India social commerce market","https://www.mordorintelligence.com/industry-reports/india-social-commerce-market"],
+["IBEF, Geographical Indications of India; PIB GI document (2026)","https://www.ibef.org/discover-india/giofindia-2025"],
+["NFHS-6 analysis, rural women's internet use and phone ownership (The News Minute)","https://www.thenewsminute.com/news/womens-internet-use-nearly-doubles-but-access-gaps-remain"],
+["Digital Empowerment Foundation survey via IDR (as source 5)","https://idronline.org/article/ecosystem-development/indian-artisans-are-still-missing-from-e-commerce-platforms/"],
+["Meta–Bain SMB figures and Kantar 2025 as cited by Meta; Meta, 'Introducing Business AI on WhatsApp for Small Businesses in India' (May 2026)","https://about.fb.com/news/2026/05/introducing-business-ai-on-whatsapp-for-small-businesses-in-india/"],
+["Redseer festive 2025 via Entrepreneur India; corporate gifting and Hansa Research via Business News This Week","https://india.entrepreneur.com/news-and-trends/festive-spikes-remain-but-indias-e-commerce-is-becoming/498823"],
+["Campaign India (Redseer short-video engagement); ShareChat/Moj regional-language survey","https://campaignindia.in/article/indias-video-split-short-clips-surge-long-form-holds-ground/505079"],
+["PIB on Bhashini language coverage (2026)","https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/feb/doc202629784101.pdf"],
+["Etsy India seller onboarding rules (ShipGlobal guide)","https://shipglobal.in/blogs/etsy-new-sellers/"],
+["Rest of World, Amazon Karigar and Kutch artisans (2024)","https://restofworld.org/2024/amazon-karigar-india-handicraft-makers"],
+["Amazon India, Karigar programme; Flipkart Samarth five-year impact (YourStory)","https://www.aboutamazon.in/md/news/small-business/how-amazon-karigar-is-reshaping-the-future-of-handmade-products"],
+["ONDC with SellerApp and Delhivery, Kanchipuram weavers; DigiHaat coverage (IANS)","https://ondc.org/blog/ondc-partners-sellerapp-and-delhivery-drive-up-sales-for-kanjeevaram-weavers-2"],
+["Meesho festive 2025, Business Standard","https://www.business-standard.com/companies/news/meesho-shopsy-smaller-cities-festive-sales-surge-125092401093_1.html"],
+["iTokri revenue and artisans (YourStory company profile; Tribune 2026)","https://yourstory.com/companies/itokri"],
+["Six marketplaces empowering artisans (YourStory: Gaatha, Okhai, GoCoop)","https://yourstory.com/smbstory/six-marketplaces-empowering-artisans-across-india"],
+["IJSR consumer study on hand-printed textiles, willingness to pay","https://www.ijsr.net/archive/v15i8/SR26820143714.pdf"],
+["Voice AI for rural silk artisans (Resham Sutra / ASME); KalaSetu prototype (AWS Builder Center); Conqer AI","https://www.asme.org/Topics-Resources/Content/Voice-AI-App-Helps-Rural-Women-Silk-Artisans"]];
+$('srcList').innerHTML=srcs.map(([t,u])=>`<li><a href="${esc(u)}">${esc(t)}</a></li>`).join('');
+}
+</script>
+</body>
+</html>

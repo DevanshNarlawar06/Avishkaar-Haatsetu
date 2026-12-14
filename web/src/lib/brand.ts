@@ -1,13 +1,30 @@
 /**
- * The product's name and copy live here, so a rename is a one-file change.
+ * The product's name and fixed copy. A rename is a one-file change.
+ * See /BRAND.md for the reasoning behind the name, mark, colours and voice.
  */
 export const BRAND = {
   name: "HaatSetu",
-  // Split for the two-tone wordmark.
-  nameParts: ["Haat", "Setu"] as const,
+  nameHi: "हाटसेतु",
+  /** Short promise, used in titles and the landing hero. */
+  headline: "Made by hand. Sold by the maker.",
+  headlineHi: "हाथ का हुनर, सीधा बाज़ार तक।",
   tagline: "From the village haat to every market",
   taglineHi: "गाँव के हाट से हर बाज़ार तक",
   description:
-    "Voice-first digital market linkage for rural producers. Artisans, weavers, SHG food makers, forest-produce collectors and small rural manufacturers: one platform for listing, fair pricing, provenance and impact tracking.",
+    "Artisans speak about their work and HaatSetu turns it into a listing, a fair price and a signed Craft Passport that any buyer can check. Nothing goes out without the maker's yes.",
   console: "Rural Livelihoods Programme Console",
+  repo: "https://github.com/DevanshNarlawar06/Avishkaar-Haatsetu",
+  apk: "https://github.com/DevanshNarlawar06/Avishkaar-Haatsetu/raw/main/submission/HaatSetu.apk",
+} as const;
+
+/** Brand colours, for places CSS variables cannot reach (SVG files, meta tags). */
+export const COLORS = {
+  clay: "#C2491A",
+  clayBright: "#EE7A3C",
+  kattha: "#5A1E14",
+  ink: "#2A1611",
+  haldi: "#E9A23B",
+  gold: "#F3D9A4",
+  sage: "#3F6B45",
+  paper: "#FBF7F2",
 } as const;

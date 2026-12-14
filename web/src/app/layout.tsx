@@ -1,49 +1,85 @@
-import type { Metadata } from "next";
-import { JetBrains_Mono, Mukta, Plus_Jakarta_Sans } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono, Instrument_Serif, Mukta, Noto_Serif_Devanagari } from "next/font/google";
 import "./globals.css";
 
-import { BRAND } from "@/lib/brand";
+import { BRAND, COLORS } from "@/lib/brand";
 
-/* Plus Jakarta Sans for the interface: friendly, readable, and its figures
-   hold up in dense tables. Mukta carries the Devanagari, so Hindi labels sit
-   at the same weight as the English beside them. */
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+/* HaatSetu type, matched to the launch film:
+   - Geist for everything Latin: a clean, neutral sans, set large and light
+     with tight tracking for display lines.
+   - Instrument Serif italic for the odd accent word inside a headline.
+   - Mukta carries Devanagari (Geist has none), so Hindi falls through to it.
+   - Noto Serif Devanagari stays for the few serif Hindi display lines. */
+const display = Geist({
+  variable: "--font-display",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
-const jetbrains = JetBrains_Mono({
-  variable: "--font-jetbrains",
+const body = Geist({
+  variable: "--font-body",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
   display: "swap",
 });
 
-const mukta = Mukta({
-  variable: "--font-mukta",
-  subsets: ["devanagari", "latin"],
-  weight: ["400", "600"],
+const accent = Instrument_Serif({
+  variable: "--font-accent",
+  subsets: ["latin"],
+  weight: "400",
+  style: ["italic", "normal"],
+  display: "swap",
+});
+
+const devaSans = Mukta({
+  variable: "--font-deva-sans",
+  subsets: ["devanagari"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+const serifDeva = Noto_Serif_Devanagari({
+  variable: "--font-serif-deva",
+  subsets: ["devanagari"],
+  weight: ["500", "600", "700"],
+  display: "swap",
+});
+
+const code = Geist_Mono({
+  variable: "--font-code",
+  subsets: ["latin"],
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: `${BRAND.name} Programme Console`,
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  title: {
+    default: `${BRAND.name} · ${BRAND.headline}`,
+    template: `%s · ${BRAND.name}`,
+  },
   description: BRAND.description,
+  applicationName: BRAND.name,
+  icons: { icon: "/logo.svg", apple: "/logo.svg" },
+  openGraph: {
+    siteName: BRAND.name,
+    title: `${BRAND.name} · ${BRAND.headline}`,
+    description: BRAND.description,
+    type: "website",
+  },
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = {
+  themeColor: COLORS.paper,
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${jakarta.variable} ${jetbrains.variable} ${mukta.variable} h-full antialiased`}
+      className={`${display.variable} ${body.variable} ${accent.variable} ${devaSans.variable} ${serifDeva.variable} ${code.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-background">{children}</body>
+      <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
 }

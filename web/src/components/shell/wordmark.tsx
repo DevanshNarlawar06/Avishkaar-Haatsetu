@@ -1,36 +1,28 @@
-import { BRAND } from "@/lib/brand";
+import { BRAND, COLORS } from "@/lib/brand";
 import { cn } from "@/lib/utils";
+import { BrandWordmark } from "@/components/brand-wordmark";
 
 /**
- * The HaatSetu mark: a bridge arch (setu) over a market stall awning (haat).
+ * The HaatSetu mark: one arch and a dot. The arch is the setu (a bridge) and
+ * the doorway of the village haat; the dot under it is the maker, kept at the
+ * centre. Same drawing as /public/logo.svg. See /BRAND.md.
  */
-export function LogoMark({ className }: { className?: string }) {
+export function LogoMark({
+  className,
+  tile = true,
+  onDark = false,
+}: {
+  className?: string;
+  /** Draw on the clay tile (app icon). Without it the bare arch is used. */
+  tile?: boolean;
+  onDark?: boolean;
+}) {
+  const arch = tile ? COLORS.paper : onDark ? COLORS.paper : COLORS.clay;
   return (
-    <svg
-      viewBox="0 0 32 32"
-      aria-hidden
-      className={cn("size-8 shrink-0", className)}
-    >
-      <rect width="32" height="32" rx="9" fill="var(--brand-marigold)" />
-      {/* awning */}
-      <path
-        d="M7 13.5 9.5 9h13l2.5 4.5c0 1.4-1.1 2.5-2.5 2.5s-2.5-1.1-2.5-2.5c0 1.4-1.1 2.5-2.5 2.5s-2.5-1.1-2.5-2.5c0 1.4-1.1 2.5-2.5 2.5S7 14.9 7 13.5Z"
-        fill="#133429"
-      />
-      {/* bridge */}
-      <path
-        d="M6 25c2.6-4.2 6.1-6.3 10-6.3s7.4 2.1 10 6.3"
-        fill="none"
-        stroke="#FFF7E8"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <path
-        d="M11 21.2v3.8M16 18.8v6.2M21 21.2v3.8"
-        stroke="#FFF7E8"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
+    <svg viewBox="0 0 48 48" aria-hidden className={cn("size-9 shrink-0", className)}>
+      {tile && <rect width="48" height="48" rx="13" fill={COLORS.clay} />}
+      <path d="M11 37V24a13 13 0 0 1 26 0v13" fill="none" stroke={arch} strokeWidth="4.4" strokeLinecap="round" />
+      <circle cx="24" cy="30" r="4.2" fill={COLORS.haldi} />
     </svg>
   );
 }
@@ -39,36 +31,31 @@ export function Wordmark({
   className,
   showTagline = false,
   onDark = false,
+  size = "md",
 }: {
   className?: string;
   showTagline?: boolean;
   onDark?: boolean;
+  size?: "sm" | "md" | "lg";
 }) {
-  const [first, second] = BRAND.nameParts;
+  const mark = { sm: "size-7", md: "size-9", lg: "size-12" }[size];
   return (
-    <div className={cn("flex items-center gap-2.5", className)}>
-      <LogoMark />
-      <div className="flex min-w-0 flex-col">
-        <span
-          className={cn(
-            "text-[19px] font-extrabold leading-none tracking-tight",
-            onDark ? "text-white" : "text-[var(--brand-leaf)]",
-          )}
-        >
-          {first}
-          <span className="text-[var(--brand-marigold)]">{second}</span>
-        </span>
+    <span className={cn("inline-flex items-center gap-2.5", className)}>
+      <LogoMark className={mark} />
+      <span className="flex min-w-0 flex-col">
+        <BrandWordmark
+          height={{ sm: 16, md: 20, lg: 28 }[size]}
+          className={onDark ? "text-[#FBF7F2]" : "text-[#1D1D1F]"}
+        />
         {showTagline ? (
           <span
-            className={cn(
-              "mt-1 truncate font-[family-name:var(--font-mukta)] text-[11px] leading-none",
-              onDark ? "text-sidebar-foreground/65" : "text-muted-foreground",
-            )}
+            lang="hi"
+            className={cn("mt-1 truncate text-xs leading-none", onDark ? "text-[#FBF7F2]/75" : "text-muted-foreground")}
           >
             {BRAND.taglineHi}
           </span>
         ) : null}
-      </div>
-    </div>
+      </span>
+    </span>
   );
 }
