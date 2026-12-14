@@ -27,7 +27,7 @@ def qr_png(data: str, scale: int = 8) -> bytes:
 
     out = io.BytesIO()
     segno.make(data, error="m").save(
-        out, kind="png", scale=scale, border=2, dark="#1F2E6B", light="#F6F1E6"
+        out, kind="png", scale=scale, border=2, dark="#2A1611", light="#FFFFFF"
     )
     return out.getvalue()
 
@@ -37,6 +37,6 @@ def qr_svg(data: str, scale: int = 6) -> str:
 
     out = io.BytesIO()
     segno.make(data, error="m").save(
-        out, kind="svg", scale=scale, border=2, dark="#1F2E6B", light="#F6F1E6", xmldecl=False
+        out, kind="svg", scale=scale, border=2, dark="#2A1611", light="#FFFFFF", xmldecl=False
     )
     return out.getvalue().decode()

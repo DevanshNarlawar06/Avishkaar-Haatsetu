@@ -24,10 +24,21 @@ def health() -> Health:
         host = urlsplit(settings.DATABASE_URL).hostname or "unknown"
         database = f"unreachable ({host}): {type(exc).__name__}"
 
+    import shutil
+
+    if settings.demo_ai:
+        ai_mode = "demo (sample content, no Gemini key)"
+    elif settings.listing_api_key:
+        ai_mode = "live"
+    else:
+        ai_mode = "no key"
+
     return Health(
         status="ok",
         environment=settings.ENVIRONMENT,
         database=database,
         listing_provider=settings.LISTING_PROVIDER,
         price_model="trained" if PriceBandModel().is_trained else "not trained",
+        ai_mode=ai_mode,
+        ffmpeg="found" if shutil.which(settings.FFMPEG_BIN) else "missing",
     )

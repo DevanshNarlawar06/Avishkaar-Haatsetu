@@ -9,7 +9,7 @@ from fastapi import APIRouter, status
 from sqlmodel import select
 
 from app.api.deps import CurrentUser, SessionDep
-from app.core.errors import NotFoundError, UnauthorizedError
+from app.core.errors import ForbiddenError, NotFoundError, UnauthorizedError
 from app.core.security import create_access_token
 from app.models.artisan import ArtisanProfile, Role, User
 from app.schemas.auth import FirebaseSignIn, OtpRequest, OtpVerify, Token
@@ -33,6 +33,8 @@ def verify_otp(body: OtpVerify, session: SessionDep) -> Token:
         raise UnauthorizedError("Incorrect code").as_http()
 
     user = session.exec(select(User).where(User.phone == body.phone)).first()
+    if body.require_role is not None and (user is None or user.role != body.require_role):
+        raise ForbiddenError(f"This number is not registered as {body.require_role}").as_http()
     if user is None:
         # First sign in creates an artisan. Buyers and officers are created
         # deliberately, not by walking in through this door.
