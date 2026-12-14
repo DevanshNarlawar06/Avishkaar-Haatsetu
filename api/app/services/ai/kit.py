@@ -185,6 +185,9 @@ class VoiceProfile(BaseModel):
     transcript: str = ""
 
 
+# Quick models for short clips where someone is waiting on the answer.
+FAST_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
+
 PROFILE_PROMPT = """An Indian artisan is introducing herself in her own language.
 Pull out only what she says: name, village, district, craft, how many years she
 has done it, and the languages she speaks (ISO codes like hi, mr, bn). Leave a
@@ -201,14 +204,26 @@ def extract_profile(audio: bytes, audio_mime: str) -> VoiceProfile:
             languages=["hi"],
             transcript="[demo mode]",
         )
-    client, types = _client()
+    _, types = _client()
+    from google import genai
+
+    # She is waiting on the form. The default model thinks first and took 85 s
+    # on Render; picking a few fields out of a short clip needs no thinking.
+    # Lite models first, no thinking, 20 s per call, 35 s in all.
+    client = genai.Client(
+        api_key=settings.listing_api_key, http_options=types.HttpOptions(timeout=20_000)
+    )
     try:
         response = gemini_call.generate(
             client,
+            models=FAST_MODELS,
+            deadline_s=35,
             contents=[types.Part.from_bytes(data=audio, mime_type=audio_mime), PROFILE_PROMPT],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=VoiceProfile,
+                temperature=0.1,
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
             ),
         )
     except Exception as exc:  # noqa: BLE001

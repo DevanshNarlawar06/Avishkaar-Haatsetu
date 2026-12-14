@@ -56,6 +56,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     res = await fetch(`${API_BASE}${path}`, { ...init, headers, cache: "no-store" });
   } catch {
+    if (init.signal?.aborted) {
+      throw new ApiError(0, "timeout", "That took too long. Please try again, or type it in.");
+    }
     throw new ApiError(0, "offline", "Could not reach HaatSetu. Check your connection.");
   }
   if (res.status === 401 && session) clearSession();
@@ -275,7 +278,13 @@ export const api = {
   profileFromVoice: (audio: Blob) => {
     const fd = new FormData();
     fd.append("audio", audio, "intro.wav");
-    return request<Partial<Profile> & { transcript: string }>("/profile/voice", { method: "POST", body: fd });
+    // The server gives up on a busy model in about 35 s; a minute covers a
+    // sleeping Render instance waking up too. Never leave her on a spinner.
+    return request<Partial<Profile> & { transcript: string }>("/profile/voice", {
+      method: "POST",
+      body: fd,
+      signal: AbortSignal.timeout(60_000),
+    });
   },
 
   createKit: (fd: FormData) => request<{ kit: Kit; job?: Job; reused: boolean }>("/kits", { method: "POST", body: fd }),
