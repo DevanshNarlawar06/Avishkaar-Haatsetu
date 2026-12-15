@@ -1,13 +1,15 @@
 """Puts the three pricing layers together.
 
 Layer one is the wage floor, which is arithmetic and non negotiable.
-Layer two is the learned band from LightGBM.
+Layer two is the market band: LightGBM once it has been trained on real sales,
+and until then the rule based band in rules.py, which needs no training.
 Layer three reconciles them, and the floor always wins.
 """
 
 from dataclasses import dataclass
 
 from app.core.logging import get_logger
+from app.services.pricing import rules
 from app.services.pricing.features import PriceInput
 from app.services.pricing.floor import FloorBreakdown, compute_floor
 from app.services.pricing.model import PriceBandModel
@@ -29,33 +31,27 @@ class PriceSuggestion:
     note: str
 
 
-def _fallback_band(floor: int) -> tuple[int, int, int]:
-    """Used before the model is trained, and if loading it fails.
-
-    A markup on the floor. Honest, explainable, and never below cost, which is
-    better than refusing to answer while an artisan waits on a bad connection.
-    """
-    return round(floor * 1.25), round(floor * 1.55), round(floor * 2.0)
-
-
 def suggest_price(
     item: PriceInput,
     wage_per_hour: int | None = None,
+    comparable_prices: list[int] | None = None,
 ) -> PriceSuggestion:
     breakdown = compute_floor(item.material_cost, item.hours_of_work, wage_per_hour)
     floor = breakdown.floor
 
     model_used = False
-    try:
-        p10, p50, p90 = (int(round(v)) for v in _model.predict([item])[0])
-        model_used = True
-    except (FileNotFoundError, ImportError, ValueError, OSError) as exc:
-        # OSError matters as much as the others. LightGBM's wheel does not
-        # bundle libomp, so on a machine without it `import lightgbm` fails at
-        # dlopen. Pricing must degrade to the cost based band rather than
-        # returning a 500 while an artisan waits.
-        log.warning("price_model_unavailable", error=str(exc))
-        p10, p50, p90 = _fallback_band(floor)
+    note = ""
+    if _model.is_trained:
+        try:
+            p10, p50, p90 = (int(round(v)) for v in _model.predict([item])[0])
+            model_used = True
+        except (FileNotFoundError, ImportError, ValueError, OSError) as exc:
+            # OSError matters as much as the others. LightGBM's wheel does not
+            # bundle libomp, so on a machine without it `import lightgbm` fails
+            # at dlopen. Pricing must degrade rather than return a 500.
+            log.warning("price_model_unavailable", error=str(exc))
+    if not model_used:
+        p10, p50, p90, note = rules.band(item, floor, comparable_prices)
 
     # The whole ethical position in three lines. The market may push a price
     # up. Nothing in this system can push it below the maker's wage.
@@ -64,11 +60,10 @@ def suggest_price(
     p50 = max(p50, p10)
     p90 = max(p90, p50)
 
-    note = (
-        "Raised to the fair wage floor"
-        if lifted
-        else ("Based on comparable sales" if model_used else "Based on cost and a standard margin")
-    )
+    if lifted:
+        note = "Raised to the fair wage floor"
+    elif model_used:
+        note = "Based on comparable sales"
 
     return PriceSuggestion(
         p10=p10,

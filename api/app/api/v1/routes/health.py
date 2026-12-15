@@ -38,7 +38,16 @@ def health() -> Health:
         environment=settings.ENVIRONMENT,
         database=database,
         listing_provider=settings.LISTING_PROVIDER,
-        price_model="trained" if PriceBandModel().is_trained else "not trained",
+        price_model="trained" if PriceBandModel().is_trained else "rules (no training needed)",
         ai_mode=ai_mode,
         ffmpeg="found" if shutil.which(settings.FFMPEG_BIN) else "missing",
+        voice=_voice(),
     )
+
+
+def _voice() -> str:
+    """Who hears voice notes. Names how many Groq keys, never the keys."""
+    keys = len({k for k in (settings.GROQ_API_KEY, settings.GROQ_API_KEY_FALLBACK) if k})
+    if keys and not settings.demo_ai:
+        return f"groq ({keys} key{'s' if keys > 1 else ''}), gemini as fallback"
+    return "gemini (no Groq key)"

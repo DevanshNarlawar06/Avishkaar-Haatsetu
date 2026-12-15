@@ -45,7 +45,7 @@
   --shadow: 0 1px 2px rgba(42, 22, 17, 0.04), 0 14px 34px -22px rgba(90, 30, 20, 0.38);
   --shadow-lg: 0 2px 4px rgba(42, 22, 17, 0.05), 0 30px 60px -30px rgba(90, 30, 20, 0.5);
 
-  font-family: var(--font-body), var(--font-deva-sans), system-ui, sans-serif;
+  font-family: var(--font-body), var(--font-deva-sans), "Nirmala UI", "Noto Sans", "Noto Nastaliq Urdu", system-ui, sans-serif;
   font-size: 17px;
   line-height: 1.55;
   letter-spacing: -0.005em;
@@ -59,7 +59,7 @@
 .katha h2,
 .katha h3,
 .katha .display {
-  font-family: var(--font-display), var(--font-deva-sans), system-ui, sans-serif;
+  font-family: var(--font-display), var(--font-deva-sans), "Nirmala UI", "Noto Sans", "Noto Nastaliq Urdu", system-ui, sans-serif;
   font-weight: 500;
   letter-spacing: -0.035em;
   line-height: 1.08;

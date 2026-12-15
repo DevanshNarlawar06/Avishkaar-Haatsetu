@@ -11,7 +11,15 @@ export const API_BASE = resolveApiBase();
 const TOKEN_KEY = "hk.token";
 const USER_KEY = "hk.user";
 
-export type Session = { token: string; userId: string; name: string; role: string };
+/** `onboarded` is false for a new artisan until she finishes onboarding. Missing on older sessions: treat as done. */
+export type VoiceAnswer = {
+  field: string;
+  transcript: string;
+  value: string | number | null;
+  follow_up: string | null;
+};
+
+export type Session = { token: string; userId: string; name: string; role: string; onboarded?: boolean };
 
 export function getSession(): Session | null {
   if (typeof window === "undefined") return null;
@@ -27,7 +35,7 @@ export function getSession(): Session | null {
 
 export function saveSession(s: Session) {
   localStorage.setItem(TOKEN_KEY, s.token);
-  localStorage.setItem(USER_KEY, JSON.stringify({ userId: s.userId, name: s.name, role: s.role }));
+  localStorage.setItem(USER_KEY, JSON.stringify({ userId: s.userId, name: s.name, role: s.role, onboarded: s.onboarded }));
 }
 
 export function clearSession() {
@@ -55,6 +63,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     res = await fetch(`${API_BASE}${path}`, { ...init, headers, cache: "no-store" });
   } catch {
+    if (init.signal?.aborted) {
+      throw new ApiError(0, "timeout", "That took too long. Please try again, or type it in.");
+    }
     throw new ApiError(0, "offline", "Could not reach HaatSetu. Check your connection.");
   }
   if (res.status === 401 && session) clearSession();
@@ -261,19 +272,35 @@ export type PublicPassport = {
 export const api = {
   requestOtp: (phone: string) => request<{ message: string }>("/auth/otp/request", { method: "POST", body: json({ phone }) }),
   verifyOtp: (phone: string, code: string) =>
-    request<{ access_token: string; role: string; user_id: string; name: string }>("/auth/otp/verify", {
+    request<{ access_token: string; role: string; user_id: string; name: string; onboarded?: boolean }>("/auth/otp/verify", {
       method: "POST",
       body: json({ phone, code }),
     }),
 
   home: () => request<Home>("/home"),
   profile: () => request<Profile>("/profile"),
+  finishOnboarding: () => request<Profile>("/onboarding/done", { method: "POST" }),
   updateProfile: (body: Partial<Profile> & { name?: string }) =>
     request<Profile>("/profile", { method: "PATCH", body: json(body) }),
+  /** One spoken answer to one question. `followUpAsked`: this answers our follow-up. */
+  voiceAnswer: (field: string, audio: Blob, opts: { language?: string; followUpAsked?: boolean } = {}) => {
+    const fd = new FormData();
+    fd.append("audio", audio, "answer.wav");
+    fd.append("field", field);
+    if (opts.language) fd.append("language", opts.language);
+    if (opts.followUpAsked) fd.append("follow_up_asked", "true");
+    return request<VoiceAnswer>("/voice/answer", { method: "POST", body: fd, signal: AbortSignal.timeout(60_000) });
+  },
   profileFromVoice: (audio: Blob) => {
     const fd = new FormData();
     fd.append("audio", audio, "intro.wav");
-    return request<Partial<Profile> & { transcript: string }>("/profile/voice", { method: "POST", body: fd });
+    // The server gives up on a busy model in about 35 s; a minute covers a
+    // sleeping Render instance waking up too. Never leave her on a spinner.
+    return request<Partial<Profile> & { transcript: string }>("/profile/voice", {
+      method: "POST",
+      body: fd,
+      signal: AbortSignal.timeout(60_000),
+    });
   },
 
   createKit: (fd: FormData) => request<{ kit: Kit; job?: Job; reused: boolean }>("/kits", { method: "POST", body: fd }),

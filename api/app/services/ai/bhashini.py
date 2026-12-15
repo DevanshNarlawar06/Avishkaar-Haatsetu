@@ -112,6 +112,54 @@ class BhashiniProvider(ListingProvider):
 
         return response.json()["pipelineResponse"][0]["output"][0]["source"]
 
+    def translate_many(self, texts: list[str], source: str, target: str) -> list[str]:
+        """Translate a batch in one call. Bhashini takes several inputs at once."""
+        if not self.healthy():
+            raise ProviderUnavailableError("Bhashini credentials are not set")
+        if not texts:
+            return []
+
+        self._ensure_config()
+        assert self._callback_url and self._inference_key
+
+        body: dict[str, Any] = {
+            "pipelineTasks": [
+                {
+                    "taskType": "translation",
+                    "config": {
+                        "language": {"sourceLanguage": source, "targetLanguage": target},
+                        "serviceId": TRANSLATION_SERVICE_ID,
+                    },
+                }
+            ],
+            "inputData": {"input": [{"source": t} for t in texts]},
+        }
+
+        try:
+            response = httpx.post(
+                self._callback_url,
+                json=body,
+                headers={"Authorization": self._inference_key},
+                timeout=60,
+            )
+            if response.status_code == 401:
+                self._ensure_config(force=True)
+                response = httpx.post(
+                    self._callback_url,
+                    json=body,
+                    headers={"Authorization": self._inference_key},
+                    timeout=60,
+                )
+            response.raise_for_status()
+            output = response.json()["pipelineResponse"][0]["output"]
+        except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+            raise ProviderUnavailableError(f"Bhashini translation failed: {exc}") from exc
+
+        out = [o.get("target") or "" for o in output]
+        if len(out) != len(texts):
+            raise ProviderUnavailableError("Bhashini returned a different number of lines")
+        return out
+
     def generate(
         self,
         audio: bytes,

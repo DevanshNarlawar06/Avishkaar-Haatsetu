@@ -22,10 +22,17 @@ services:
         generateValue: true
       - key: GEMINI_API_KEY
         sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_API_KEY_FALLBACK
+        sync: false
       - key: GEMINI_LISTING_API_KEY
         sync: false
+      # Database is the Supabase project "haatsetu" (Mumbai). Use the session
+      # pooler URL with the haatsetu_api role (see docs/deploy.md); Render has
+      # no IPv6, so the direct db.<ref>.supabase.co host will not connect.
       - key: SUPABASE_URL
-        sync: false
+        value: https://gntizrastycpwcexyefj.supabase.co
       - key: SUPABASE_SERVICE_KEY
         sync: false
       - key: FIREBASE_PROJECT_ID
@@ -34,6 +41,14 @@ services:
         sync: false
       - key: PASSPORT_PUBLIC_KEY_HEX
         sync: false
+      # Bhashini (bhashini.gov.in/ulca): translation into all 22 languages.
+      # Without these the API translates with Gemini instead.
+      - key: BHASHINI_USER_ID
+        sync: false
+      - key: BHASHINI_ULCA_API_KEY
+        sync: false
+      - key: PUBLIC_WEB_URL
+        value: https://haathsetu.vercel.app
 
       - key: GEMINI_MODEL
         value: gemini-3.5-flash

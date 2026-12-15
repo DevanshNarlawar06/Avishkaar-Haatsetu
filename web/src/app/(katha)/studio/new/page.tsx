@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Camera, Check, Mic, Pause, Play, Plus, RotateCcw, ShieldCheck, Square, Upload, X } from "lucide-react";
 
-import { ErrorNote, Shell, StepList, vars } from "@/components/katha/ui";
+import { Bi, ErrorNote, Shell, StepList, vars } from "@/components/katha/ui";
+import { VoiceQuestion } from "@/components/katha/voice-question";
 import { api, newClientId, type Job } from "@/lib/katha/api";
 import { type Recorder, startRecording, useReleaseMic, toWav } from "@/lib/katha/audio";
 
@@ -16,6 +17,15 @@ const PROMPTS = [
   { hi: "कितना समय लगा?", en: "How long did it take?" },
   { hi: "क्या ख़ास है?", en: "What makes it special?" },
 ];
+
+// Asked one at a time. The first is needed; the rest can be skipped.
+const QUESTIONS = [
+  { field: "what", hi: "यह क्या है? किस चीज़ से बना है?", en: "What is this piece? What is it made of?" },
+  { field: "how", hi: "आपने इसे कैसे बनाया?", en: "How did you make it?" },
+  { field: "how_long", hi: "इसे बनाने में कितना समय लगा?", en: "How long did it take to make?" },
+  { field: "special", hi: "इसमें क्या ख़ास है?", en: "What makes it special?" },
+] as const;
+type Answers = Partial<Record<(typeof QUESTIONS)[number]["field"], string>>;
 
 const HEAD: Record<Stage, [string, string]> = {
   speak: ["बोलिए", "Tell us about the piece"],
@@ -35,6 +45,10 @@ export default function NewPiece() {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>("speak");
   const [audio, setAudio] = useState<Blob | null>(null);
+  // One question at a time by default; "one long voice note" is still there.
+  const [answers, setAnswers] = useState<Answers>({});
+  const [qi, setQi] = useState(0);
+  const [longNote, setLongNote] = useState(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [hours, setHours] = useState<string>("");
   const [material, setMaterial] = useState<string>("");
@@ -45,15 +59,19 @@ export default function NewPiece() {
 
   const stepIndex = { speak: 0, photos: 1, details: 2, making: 3 }[stage];
 
+  const said = Object.fromEntries(Object.entries(answers).filter(([, v]) => v?.trim()));
+  const hasStory = longNote ? !!audio : !!said.what;
+
   async function submit() {
-    if (!audio) return;
+    if (!hasStory) return;
     setError(null);
     setJob(null);
     setStage("making");
     const fd = new FormData();
     // Same client_id on a retry: the API returns the kit it already made.
     fd.append("client_id", clientId.current);
-    fd.append("audio", audio, "voice.wav");
+    if (longNote && audio) fd.append("audio", audio, "voice.wav");
+    else fd.append("answers", JSON.stringify(said));
     photos.forEach((p) => fd.append("photos", p, p.name));
     if (hours) fd.append("hours_of_work", hours);
     if (material) fd.append("material_cost", material);
@@ -83,24 +101,26 @@ export default function NewPiece() {
 
   // Leaving mid-way loses the recording: ask first.
   useEffect(() => {
-    if (!audio || stage === "making") return;
+    if ((!audio && !Object.keys(answers).length) || stage === "making") return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [audio, stage]);
+  }, [audio, answers, stage]);
 
   const back = () => setStage(stage === "details" ? "photos" : "speak");
+  const asking = stage === "speak" && !longNote;
+  const q = QUESTIONS[qi];
 
   return (
     <Shell
       glow={stage === "speak" || stage === "making"}
-      back={stage === "speak" ? "/studio" : undefined}
-      onBack={stage === "photos" || stage === "details" ? back : undefined}
-      title={HEAD[stage][0]}
-      subtitle={HEAD[stage][1]}
-      listen={SAY[stage]}
+      back={stage === "speak" && !(asking && qi > 0) ? "/studio" : undefined}
+      onBack={asking && qi > 0 ? () => setQi(qi - 1) : stage === "photos" || stage === "details" ? back : undefined}
+      title={asking ? undefined : HEAD[stage][0]}
+      subtitle={asking ? undefined : HEAD[stage][1]}
+      listen={asking ? undefined : SAY[stage]}
     >
-      {stage !== "making" && (
+      {stage !== "making" && !asking && (
         <div className="mb-6 mt-2 flex gap-1.5" aria-label={`Step ${stepIndex + 1} of 3`}>
           {[0, 1, 2].map((i) => (
             <span key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--line)]">
@@ -113,7 +133,35 @@ export default function NewPiece() {
         </div>
       )}
 
-      {stage === "speak" && <Speak audio={audio} setAudio={setAudio} onNext={() => setStage("photos")} />}
+      {asking && (
+        <>
+          <VoiceQuestion
+            key={q.field}
+            field={q.field}
+            hi={q.hi}
+            en={q.en}
+            value={answers[q.field] ?? ""}
+            onChange={(v) => setAnswers((a) => ({ ...a, [q.field]: v }))}
+            onNext={() => (qi < QUESTIONS.length - 1 ? setQi(qi + 1) : setStage("photos"))}
+            step={qi + 1}
+            total={QUESTIONS.length}
+            optional={qi > 0}
+          />
+          {qi === 0 && (
+            <button className="kh-btn kh-btn-quiet mt-2 w-full text-sm" onClick={() => setLongNote(true)}>
+              <Bi hi="एक ही बार में सब बोलना है?" en="Rather say it all in one voice note?" />
+            </button>
+          )}
+        </>
+      )}
+      {stage === "speak" && longNote && (
+        <>
+          <Speak audio={audio} setAudio={setAudio} onNext={() => setStage("photos")} />
+          <button className="kh-btn kh-btn-quiet mt-2 w-full text-sm" onClick={() => setLongNote(false)}>
+            <Bi hi="एक-एक सवाल पूछिए" en="Ask me one question at a time" />
+          </button>
+        </>
+      )}
       {stage === "photos" && <Photos photos={photos} setPhotos={setPhotos} onNext={() => setStage("details")} />}
       {stage === "details" && (
         <Details hours={hours} setHours={setHours} material={material} setMaterial={setMaterial} onNext={submit} />
@@ -152,7 +200,7 @@ export default function NewPiece() {
           {job?.status === "failed" && <ErrorNote message={job.error || "Something went wrong while making your piece."} />}
           {error && <ErrorNote message={error} onRetry={submit} />}
           {(job?.status === "failed" || error) && (
-            <button className="kh-btn kh-btn-ghost w-full" onClick={() => setStage("speak")}>
+            <button className="kh-btn kh-btn-ghost w-full" onClick={() => { setQi(0); setStage("speak"); }}>
               <RotateCcw size={18} /> फिर से बोलिए · Record again
             </button>
           )}

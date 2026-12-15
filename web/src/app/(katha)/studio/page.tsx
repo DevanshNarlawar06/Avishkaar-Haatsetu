@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { BadgeCheck, ChevronRight, Mic, Package } from "lucide-react";
 
-import { CountUp, Empty, ErrorNote, Shell, Skeleton, vars } from "@/components/katha/ui";
+import { LanguagePicker } from "@/components/katha/language-picker";
+import { Bi, CountUp, Empty, ErrorNote, Shell, Skeleton, vars } from "@/components/katha/ui";
 import { api, type Home, type Kit, rupees } from "@/lib/katha/api";
 
 /* Home is three things, in order of how often she needs them:
@@ -37,18 +38,19 @@ export default function StudioHome() {
         <span className="display grid h-11 w-11 place-items-center rounded-full bg-[var(--ink)] text-lg text-[var(--paper)]">
           {(firstName ?? "न").slice(0, 1)}
         </span>
-        <p className="kh-fade text-[1.05rem] leading-tight">
-          नमस्ते{firstName ? `, ${firstName}` : ""}
-          <span className="block text-sm text-[var(--muted)]">Welcome back</span>
+        <p className="kh-fade min-w-0 flex-1 text-[1.05rem] leading-tight">
+          {/* Only the greeting is translated: a name must never go through the translator. */}
+          <Bi hi="नमस्ते" en="Welcome back" />
+          {firstName && <span className="block truncate font-semibold">{firstName}</span>}
         </p>
+        <LanguagePicker onChange={(code) => api.updateProfile({ preferred_language: code }).catch(() => {})} />
       </header>
 
       {/* 1. Speak */}
       <section className="flex flex-col items-center pb-2 pt-10 text-center">
-        <h1 className="kh-rise text-[2.2rem]">आज क्या बनाया?</h1>
-        <p className="kh-rise mt-1 text-[var(--muted)]" style={vars({ "--i": 1 })}>
-          What did you make today?
-        </p>
+        <h1 className="kh-rise text-[2.2rem]">
+          <Bi hi="आज क्या बनाया?" en="What did you make today?" className="[&>span:last-child]:mt-1 [&>span:last-child]:text-base" />
+        </h1>
         <Link
           href="/studio/new"
           aria-label="Speak about a new piece · नई चीज़ के बारे में बोलिए"
@@ -62,10 +64,7 @@ export default function StudioHome() {
           </span>
         </Link>
         <p className="kh-rise display mt-4 text-xl" style={vars({ "--i": 3 })}>
-          दबाइए और बोलिए
-        </p>
-        <p className="kh-rise text-sm text-[var(--muted)]" style={vars({ "--i": 3 })}>
-          Tap and tell us about a new piece
+          <Bi hi="दबाइए और बोलिए" en="Tap and tell us about a new piece" className="[&>span:last-child]:mt-1 [&>span:last-child]:font-[var(--font-body)] [&>span:last-child]:text-sm" />
         </p>
       </section>
 

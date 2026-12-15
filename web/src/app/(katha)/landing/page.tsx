@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, BadgeCheck, Download, Hand, Heart, IndianRupee, MessageCircle, Send, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BadgeCheck, Download, Hand, Heart, IndianRupee, Languages, MessageCircle, Send, ShieldCheck } from "lucide-react";
 
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { Mark, PassportCover } from "@/components/katha/ui";
 import { CRAFTS } from "@/content/crafts";
 import { COPY, type Copy, LOCALES, type Locale, resolveLocale } from "@/content/home";
+import { isRtl } from "@/i18n/languages";
 import { BRAND } from "@/lib/brand";
 
 import { FilmPlayer } from "./film-player";
@@ -26,7 +27,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
   const t = COPY[locale];
 
   return (
-    <div lang={locale} className="lp relative overflow-x-clip">
+    <div lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className="lp relative overflow-x-clip">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-black focus:px-4 focus:py-2 focus:text-white">
         {t.skip}
       </a>
@@ -38,7 +39,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         <Reel t={t} locale={locale} />
         <Passport t={t} />
         <Promises t={t} />
-        <Closing t={t} />
+        <Closing t={t} locale={locale} />
       </main>
       <Footer t={t} />
     </div>
@@ -71,20 +72,27 @@ function Nav({ t, locale }: { t: Copy; locale: Locale }) {
           </nav>
         </div>
         <div className="ml-auto flex items-center gap-2 md:ml-0">
-          <div className="lp-pill lp-pill-tight" role="group" aria-label="Language">
-            {LOCALES.map((l) => (
-              <Link
-                key={l.code}
-                href={`/landing?lang=${l.code}`}
-                lang={l.code}
-                aria-current={l.code === locale ? "true" : undefined}
-                className={l.code === locale ? "!bg-black !text-white" : ""}
-              >
-                {l.short}
-              </Link>
-            ))}
-          </div>
-          <Link href="/" className="lp-btn lp-btn-dark lp-btn-sm">
+          <details className="lp-lang">
+            <summary className="lp-pill lp-pill-tight" aria-label="Language">
+              <Languages size={16} aria-hidden />
+              <span lang={locale}>{LOCALES.find((l) => l.code === locale)?.label}</span>
+            </summary>
+            <div className="lp-lang-menu" role="list">
+              {LOCALES.map((l) => (
+                <Link
+                  key={l.code}
+                  role="listitem"
+                  href={`/landing?lang=${l.code}`}
+                  lang={l.code}
+                  aria-current={l.code === locale ? "true" : undefined}
+                >
+                  <span>{l.label}</span>
+                  <small>{l.english}</small>
+                </Link>
+              ))}
+            </div>
+          </details>
+          <Link href={`/?lang=${locale}`} className="lp-btn lp-btn-dark lp-btn-sm">
             {t.cta}
             <span className="lp-btn-dot">
               <ArrowRight size={16} />
@@ -128,7 +136,7 @@ function Hero({ t, locale }: { t: Copy; locale: Locale }) {
           {t.hero.body}
         </p>
         <div className="kh-rise mt-10 flex flex-wrap justify-center gap-3" style={{ animationDelay: "180ms" }}>
-          <Link href="/" className="lp-btn lp-btn-dark">
+          <Link href={`/?lang=${locale}`} className="lp-btn lp-btn-dark">
             {t.hero.primary}
             <span className="lp-btn-dot">
               <ArrowRight size={18} />
@@ -341,14 +349,14 @@ function Promises({ t }: { t: Copy }) {
 
 /* ---------- Closing: the film's end card ---------- */
 
-function Closing({ t }: { t: Copy }) {
+function Closing({ t, locale }: { t: Copy; locale: Locale }) {
   return (
     <section className="px-5 py-32 text-center sm:py-44">
       <BrandWordmark height={96} className="mx-auto max-w-full" style={{ height: "auto", width: "min(620px, 86vw)" }} />
       <p className="soft mt-7 text-[1.15rem] sm:text-[1.35rem]">{t.closing.tagline}</p>
       <h2 className="mx-auto mt-16 max-w-2xl text-[2rem] sm:text-[2.6rem]">{t.closing.title}</h2>
       <div className="mt-10 flex flex-wrap justify-center gap-3">
-        <Link href="/" className="lp-btn lp-btn-dark">
+        <Link href={`/?lang=${locale}`} className="lp-btn lp-btn-dark">
           {t.closing.primary}
           <span className="lp-btn-dot">
             <ArrowRight size={18} />

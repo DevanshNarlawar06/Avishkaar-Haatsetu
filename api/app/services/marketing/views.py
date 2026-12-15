@@ -6,7 +6,7 @@ from __future__ import annotations
 from sqlmodel import Session, col, select
 
 from app.core.config import settings
-from app.models.artisan import ArtisanProfile, User
+from app.models.artisan import ArtisanProfile, User, is_onboarded
 from app.models.marketing import Job, MarketingKit, Post
 from app.models.passport import CraftPassport
 from app.models.product import Product, ProductImage
@@ -132,6 +132,7 @@ def profile_out(session: Session, user: User) -> ProfileOut:
         wage_per_hour=profile.wage_per_hour if profile else None,
         is_verified=bool(profile and profile.is_verified),
         page_url=f"{settings.PUBLIC_WEB_URL.rstrip('/')}/m/{slug}" if slug else None,
+        onboarded=is_onboarded(user),
     )
 
 

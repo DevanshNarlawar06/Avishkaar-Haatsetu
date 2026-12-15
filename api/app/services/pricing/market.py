@@ -163,13 +163,19 @@ def ask_market(
             "floor alone, and set confidence to low."
         )
 
-    client = genai.Client(api_key=settings.listing_api_key)
+    # A hard timeout per call and a deadline overall. Without them a busy
+    # model held the request for minutes; with them the route falls back to
+    # the rule band (rules.py) in seconds.
+    client = genai.Client(
+        api_key=settings.listing_api_key, http_options=types.HttpOptions(timeout=15_000)
+    )
 
     try:
         from app.services.ai import gemini_call
 
         response = gemini_call.generate(
             client,
+            deadline_s=25,
             contents=PROMPT.format(
                 description=description or "not described",
                 material=material or "unknown",

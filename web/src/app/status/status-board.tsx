@@ -21,6 +21,7 @@ type Health = {
   price_model: string;
   ai_mode?: string;
   ffmpeg?: string;
+  voice?: string;
 };
 
 async function timed(url: string, init?: RequestInit) {
@@ -58,7 +59,7 @@ async function runChecks(api: string): Promise<Check[]> {
   }
 
   if (!health) {
-    for (const name of ["Database", "AI (listings)", "Price model", "ffmpeg (reels)", "Catalogue", "Reel templates", "Auth guard"]) {
+    for (const name of ["Database", "AI (listings)", "Voice", "Price model", "ffmpeg (reels)", "Catalogue", "Reel templates", "Auth guard"]) {
       checks.push({ name, state: "down", detail: "skipped: backend not reachable" });
     }
     return checks;
@@ -75,9 +76,20 @@ async function runChecks(api: string): Promise<Check[]> {
     detail: `${health.listing_provider}: ${health.ai_mode ?? "unknown"}`,
   });
   checks.push({
+    name: "Voice",
+    // Gemini alone still works, so no Groq key is a warning, not an outage.
+    state: health.voice?.startsWith("groq") ? "ok" : "warn",
+    detail: health.voice ?? "unknown (older API)",
+  });
+  checks.push({
     name: "Price model",
-    state: health.price_model === "trained" ? "ok" : "warn",
-    detail: health.price_model === "trained" ? "trained" : "not trained: fair-price floor only",
+    state: health.price_model === "trained" || health.price_model?.startsWith("rules") ? "ok" : "warn",
+    detail:
+      health.price_model === "trained"
+        ? "trained model"
+        : health.price_model?.startsWith("rules")
+          ? "craft margins + comparables, floor first"
+          : health.price_model,
   });
   checks.push({
     name: "ffmpeg (reels)",

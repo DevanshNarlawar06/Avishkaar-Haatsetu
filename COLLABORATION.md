@@ -44,6 +44,11 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Web deploy on Vercel (`haathsetu.vercel.app`): app at `/`, landing at `/landing`, hidden `/status` page | Sarthak (with Claude) | `web/haatsetu-rebrand` | live, needs review |
 | Web restyle after the launch film: Geist + Instrument Serif type, film wordmark, new landing with the demo film | Sarthak (with Claude) | `web/haatsetu-rebrand` | live, needs review |
 | One-click local backend (`Start-Backend.cmd`) | Sarthak (with Claude) | `web/haatsetu-rebrand` | done |
+| Database moved to Supabase (`haatsetu`, Mumbai); local backend uses it via `api/.env` | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
+| 22 languages: language switch, Bhashini/Gemini translation API, landing in all 22 | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
+| Onboarding: language → story → sign-in → about you → wage | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
+| Pricing without training: craft margins + comparables, floor first | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
+| API on Render: https://haatsetu-api-oop4.onrender.com (deploys `feat/languages-onboarding-supabase`; switch to `main` after merge) | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | live |
 | Android app: adopt Mitti tokens + new `logo.svg` (see `DESIGN.md`) | _open (Devansh)_ | | |
 | Android app: switch to kits + posts endpoints | _open_ | | |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
@@ -52,6 +57,12 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 ## API changes
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
+
+- 2026-12-15 · Sarthak · New: `POST /voice/answer` (form: `audio`, `field`, optional `language`, `follow_up_asked`) returns `{field, transcript, value, follow_up}`: one spoken answer to one question, with one follow-up question when the answer was vague. Changed (additive): `POST /kits` takes `answers` (JSON of what/how/how_long/special) and `audio` is now optional when `answers` is sent. Old clients that send `audio` keep working.
+- 2026-12-15 · Sarthak · Changed (additive): `GET /health` gains `voice` (who hears voice notes). New optional settings `GROQ_API_KEY` and `GROQ_API_KEY_FALLBACK`: when set, Groq Whisper transcribes every voice note (profile, kit, change requests, old listing call) and Gemini gets text instead of audio. No key, a Groq failure, or a language Whisper doesn't know (or, mai, sat, ks, kok, doi, mni, brx) falls back to Gemini audio as before. No request or response shape changed.
+- 2026-12-14 · Sarthak · New, public: `GET /i18n/languages` (23 languages and the active provider) and `POST /i18n/translate` `{target, source="en", texts[]}` → `{target, texts[]}` (at most 80 lines and 12,000 characters, 30 calls a minute per address). Uses Bhashini when `BHASHINI_*` keys are set, then Gemini, else it returns the text unchanged. Additive.
+- 2026-12-14 · Sarthak · Onboarding: `Token` (from `/auth/otp/verify` and `/auth/firebase`), `GET /auth/me` and `ProfileOut` gain `onboarded: bool`. New `POST /onboarding/done` marks it. Users who already set their name count as onboarded. Migration `b2d0_onboarding` adds one nullable column, `users.onboarded_at`. Additive; old clients ignore the field.
+- 2026-12-14 · Sarthak · Pricing: with no trained model, the band now comes from `services/pricing/rules.py` (craft margin table plus comparables when there are 3 or more) instead of a flat 1.25/1.55/2.0 markup. `PriceResponse.method` is now `rules`, `trained`, `market` or `reasoned`; it used to be `cost`. `/health` `price_model` reads `rules (no training needed)`. Same shapes otherwise.
 
 - 2026-12-14 · Sarthak · Fix: `POST /posts/{id}/approve` no longer returns 500 for share channels (`whatsapp_status`, `whatsapp_chat`, `instagram`, `facebook`). No shape change; clients that got a 500 now get the post with its `share_payload`.
 - 2026-12-14 · Sarthak · `GET /health` gains two optional fields, `ai_mode` (`live`, `demo (...)` or `no key`) and `ffmpeg` (`found` or `missing`). Additive; old clients are unaffected. Only `dev_local.py` (not production) now answers Chrome's private-network preflight, so the deployed site can reach a backend on `localhost`.
@@ -68,6 +79,31 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 ## Handoff notes
 
 Newest first.
+
+### 2026-12-15 · Sarthak (Claude) · `feat/languages-onboarding-supabase`
+
+- **Voice was slow, not broken.** `/profile/voice` took 85 s on Render because it used the default thinking model. It now uses the lite models with no thinking and answers in about 11 s live (6 s locally).
+- **Groq hears voice now** (`api/app/services/ai/groq.py`). Two keys: the second takes over on 429/401/403/5xx. Then Gemini. Tests: `api/tests/test_groq.py`.
+- **One question at a time.** New piece and onboarding now ask one question per screen (`web/src/components/katha/voice-question.tsx`), show what was heard, and ask one follow-up when an answer was vague. The listing is then written by one Gemini call from the answers as text. "Rather say it all in one voice note?" keeps the old screen.
+- **To switch it on:** put `GROQ_API_KEY` and `GROQ_API_KEY_FALLBACK` on Render (and in `api/.env` for local). `/status` shows a "Voice" row that says which provider is hearing.
+
+### 2026-12-14 (later) · Sarthak (Claude) · `feat/languages-onboarding-supabase`
+**API is hosted now:** https://haatsetu-api-oop4.onrender.com (Render, free plan, so the first call after 15 idle minutes takes about 50 s). The live site https://haathsetu.vercel.app uses it (`NEXT_PUBLIC_API_URL`), so nobody's laptop needs to be on. `/status?api=http://localhost:8000/api/v1` points one browser back at a local backend. The Android app can point at it under Settings → HaatSetu API address. It uses the same Supabase database as the local backend.
+
+**Database: Supabase now.** The new project `haatsetu` (Mumbai) has every table, and Sarthak's local backend uses it, so what you make in the studio is stored there, not in `dev.db`. To use it, ask Sarthak for the `DATABASE_URL` line for `api/.env`; without it `dev_local.py` still falls back to SQLite. Setup details and the Render steps are in `docs/deploy.md` §1 and §3. One thing is left to do by hand: put the Supabase secret key in `SUPABASE_SERVICE_KEY`, so photos go to Storage.
+
+**Languages.** All 22 scheduled languages plus English.
+- **Landing page:** `/landing?lang=ta` and so on. A language menu replaces the EN/HI pills. Copy lives in `web/src/content/home/*.json`. `en.json` and `hi.json` are hand-written; the other 21 come from `api/scripts/translate_content.py --force` and are committed. Urdu, Kashmiri and Sindhi render right to left. A native speaker should read them before a real launch: they are machine translations.
+- **App:** the first screen asks for the language. `Bi`, `Empty`, the tab bar, sign-in and home follow it. For anything other than Hindi or English, the English line is translated live by `POST /i18n/translate` and cached on the phone. Screens that still have inline `हिंदी · English` text stay as they are for now. Switching to `<Bi>` translates them.
+- **Bhashini:** the adapter now batch-translates (`BhashiniProvider.translate_many`). It's off until someone registers at bhashini.gov.in/ulca and sets `BHASHINI_USER_ID` and `BHASHINI_ULCA_API_KEY`. Until then Gemini translates, using the lite models with a 30-second timeout. The docs mark Bhashini as free for proof-of-concept use only; production needs their paid plan.
+
+**Onboarding.** For a new person: language → four story screens (speak, the fair price, the Craft Passport, your yes) → phone sign-in → about you (by voice or typing) → hourly wage. Language and story are remembered on the phone; the rest on the account (`onboarded`). See `web/src/components/katha/onboarding.tsx`.
+
+**Pricing.** No training needed. The rule band uses a margin table for each kind of craft (`rules.py`, one readable row each, so argue with the numbers there), pulled towards real listings once a craft has three or more. The floor still wins. LightGBM is used automatically if a trained model ever appears.
+
+**Auth.** Phone OTP is unchanged (code 123456 until there's an SMS gateway). Profiles live in the Supabase database. We decided not to switch to Supabase Auth yet.
+
+Checked: 114 API tests pass. Web typecheck, lint and build are clean. In the browser on the Supabase database, a new number went through language (Tamil) → story → sign-in → about you → wage → studio in Tamil. The landing page works in Urdu (RTL) and the other languages.
 
 ### 2026-12-14 · Sarthak (Claude) · `web/haatsetu-rebrand`
 Everything on this branch is now committed and pushed. It includes the 2026-12-12 rebrand work below, which was uncommitted until today.

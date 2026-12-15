@@ -11,7 +11,7 @@ from sqlmodel import select
 from app.api.deps import CurrentUser, SessionDep
 from app.core.errors import ForbiddenError, NotFoundError, UnauthorizedError
 from app.core.security import create_access_token
-from app.models.artisan import ArtisanProfile, Role, User
+from app.models.artisan import ArtisanProfile, Role, User, is_onboarded
 from app.schemas.auth import FirebaseSignIn, OtpRequest, OtpVerify, Token
 from app.schemas.common import Message
 from app.services.auth.firebase import verify_id_token
@@ -48,6 +48,7 @@ def verify_otp(body: OtpVerify, session: SessionDep) -> Token:
         role=user.role,
         user_id=str(user.id),
         name=user.name,
+        onboarded=is_onboarded(user),
     )
 
 
@@ -59,6 +60,7 @@ def me(user: CurrentUser) -> dict:
         "phone": user.phone,
         "role": user.role,
         "preferred_language": user.preferred_language,
+        "onboarded": is_onboarded(user),
     }
 
 
@@ -132,4 +134,5 @@ def firebase_sign_in(body: FirebaseSignIn, session: SessionDep) -> Token:
         role=user.role,
         user_id=str(user.id),
         name=user.name,
+        onboarded=is_onboarded(user),
     )

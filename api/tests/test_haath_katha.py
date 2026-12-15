@@ -491,3 +491,42 @@ def test_reel_renders_from_clips(ctx, tmp_path):
     assert done["video_url"].endswith(".mp4") and 5 < done["seconds"] <= settings.REEL_MAX_SECONDS
     kit = ctx["client"].get(f"/api/v1/kits/{kit_id}", headers=ctx["auth"]("meena")).json()
     assert kit["reel_url"] == done["video_url"]
+
+
+def test_a_new_artisan_is_onboarded_once(ctx):
+    client = ctx["client"]
+    phone = "+919800011122"
+    client.post("/api/v1/auth/otp/request", json={"phone": phone})
+    token = client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": "123456"}).json()
+    assert token["onboarded"] is False
+    h = {"Authorization": f"Bearer {token['access_token']}"}
+    assert client.get("/api/v1/auth/me", headers=h).json()["onboarded"] is False
+
+    client.patch("/api/v1/profile", json={"name": "Meena", "preferred_language": "ta"}, headers=h)
+    done = client.post("/api/v1/onboarding/done", headers=h)
+    assert done.status_code == 200 and done.json()["onboarded"] is True
+    assert done.json()["preferred_language"] == "ta"
+
+    again = client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": "123456"}).json()
+    assert again["onboarded"] is True
+
+
+def test_languages_lists_all_scheduled_languages(ctx):
+    client = ctx["client"]
+    body = client.get("/api/v1/i18n/languages").json()
+    codes = {x["code"] for x in body["languages"]}
+    assert len(codes) == 23 and {"sat", "mni", "ks", "brx", "kok"} <= codes
+
+
+def test_translate_returns_the_text_when_no_provider_answers(ctx, monkeypatch):
+    client = ctx["client"]
+    from app.services.i18n import translate as tx
+
+    def off(*a):
+        raise tx.ProviderUnavailableError("off")
+
+    monkeypatch.setattr(tx, "_gemini", off)
+    r = client.post("/api/v1/i18n/translate", json={"target": "ta", "texts": ["Hello there"]})
+    assert r.status_code == 200 and r.json()["texts"] == ["Hello there"]
+    bad = client.post("/api/v1/i18n/translate", json={"target": "xx", "texts": ["a"]})
+    assert bad.status_code >= 400
