@@ -6,6 +6,7 @@ POST /kits answers at once with a job; the Making screen polls /jobs/{id}.
 """
 
 import uuid
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Header, Query, UploadFile
@@ -17,13 +18,19 @@ from app.api.v1.routes.verification import sniff_type
 from app.core.errors import AppError, BelowWageFloorError, NotFoundError
 from app.core.logging import get_logger
 from app.models.base import utcnow
-from app.models.marketing import Job, KitStatus, MarketingKit
+from app.models.marketing import Job, JobStatus, KitStatus, MarketingKit
 from app.models.product import Product, ProductStatus
 from app.schemas.marketing import KitCreated, KitOut, KitUpdate
 from app.services.images.cutout import normalise
 from app.services.marketing import audit, jobs, media
 from app.services.marketing.acting import resolve_artisan
-from app.services.marketing.kits import KIT_STEPS, apply_pricing, run_kit_job
+from app.services.marketing.kits import (
+    KIT_STEPS,
+    STUDIO_JOB,
+    apply_pricing,
+    run_kit_job,
+    run_studio_job,
+)
 from app.services.marketing.posts import check_floor
 from app.services.marketing.views import job_out, kit_out
 
@@ -352,4 +359,66 @@ async def revise_kit(
 
     background.add_task(run_kit_job, job.id, kit.id, audio_bytes, "audio/wav", images, note, said)
     session.refresh(kit)
+    return KitCreated(kit=kit_out(session, kit), job=job_out(job))
+
+
+@router.post("/{kit_id}/studio", response_model=KitCreated)
+async def redo_studio(
+    kit_id: uuid.UUID,
+    user: CurrentUser,
+    session: SessionDep,
+    background: BackgroundTasks,
+    photo: Annotated[UploadFile | None, File()] = None,
+    keep_background: Annotated[bool, Form()] = False,
+    artisan_id: Annotated[uuid.UUID | None, Form()] = None,
+) -> KitCreated:
+    """Try the studio photo again, with a new photo, or with her own background.
+
+    Works on a listing that is already live. The kit stays "ready" meanwhile;
+    poll the job, then read the kit again.
+    """
+    artisan = resolve_artisan(session, user, artisan_id)
+    kit = _owned_kit(session, kit_id, artisan.id)
+    if kit.status != KitStatus.READY:
+        raise AppError("This piece is not ready yet").as_http()
+
+    fresh = None
+    if photo is not None:
+        raw = await photo.read()
+        if len(raw) > MAX_PHOTO_BYTES:
+            raise AppError("A photo is too large").as_http()
+        try:
+            fresh = await run_in_threadpool(normalise, raw)
+        except AppError as exc:
+            raise exc.as_http() from exc
+    if fresh is None and not kit.image_urls:
+        raise AppError("Add a photo first").as_http()
+
+    running = session.exec(
+        select(Job).where(
+            Job.kind == STUDIO_JOB,
+            Job.result_ref == str(kit.id),
+            col(Job.status).in_((JobStatus.QUEUED, JobStatus.RUNNING)),
+            col(Job.updated_at) > utcnow() - timedelta(minutes=5),
+        )
+    ).first()
+    if running is not None:
+        # A second tap: show her the one already going.
+        return KitCreated(kit=kit_out(session, kit), job=job_out(running), reused=True)
+
+    job = jobs.create_job(session, STUDIO_JOB, user.id, ("studio",))
+    job.result_ref = str(kit.id)
+    session.add(job)
+    audit.record(
+        session,
+        actor_id=user.id,
+        artisan_id=artisan.id,
+        action="kit.photo_redone",
+        entity="kit",
+        entity_id=kit.id,
+        before={"post_image_url": kit.post_image_url},
+        after={"new_photo": fresh is not None, "keep_background": keep_background},
+    )
+    session.commit()
+    background.add_task(run_studio_job, job.id, kit.id, fresh, keep_background)
     return KitCreated(kit=kit_out(session, kit), job=job_out(job))

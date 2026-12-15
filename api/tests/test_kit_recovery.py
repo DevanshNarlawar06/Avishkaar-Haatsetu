@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.core.errors import ProviderUnavailableError
 from app.models.base import utcnow
 from app.models.marketing import Job, JobStatus, KitStatus, MarketingKit, MediaFile
+from app.models.product import ProductImage
 from app.services.ai import gemini_call, groq
 from app.services.ai import kit as kit_ai
 from app.services.images import cutout
@@ -219,3 +220,85 @@ def test_a_model_that_hangs_is_not_asked_twice(monkeypatch):
     client = type("C", (), {"models": Models()})()
     assert gemini_call.generate(client, models=["a", "b", "c"]) == "ok"
     assert asked == ["a", "b", "c"]
+
+
+# --- the studio photo, again ---
+
+
+def _photos(kit: dict) -> tuple[str, str]:
+    return kit["image_urls"][0], kit["post_image_url"]
+
+
+def test_a_kept_background_says_why(ctx):  # noqa: F811
+    assert ready_kit(ctx)["studio"] == {"method": "tidied", "clean": False, "reason": "flat"}
+
+
+def test_try_again_cuts_the_background_on_a_finished_kit(ctx, monkeypatch):  # noqa: F811
+    pytest.importorskip("onnxruntime")
+    kit = ready_kit(ctx)
+    url, auth = f"/api/v1/kits/{kit['id']}/studio", ctx["auth"]("meena")
+    client = ctx["client"]
+
+    # The photo in the fixture is one pixel: still unsure, and nothing changes.
+    assert client.post(url, headers=auth).status_code == 200
+    again = client.get(f"/api/v1/kits/{kit['id']}", headers=auth).json()
+    assert again["studio"]["reason"] == "unsure_again" and _photos(again) == _photos(kit)
+
+    # A clear new photo replaces hers everywhere, and her words stay.
+    files = {"photo": ("pot.jpg", pot(), "image/jpeg")}
+    assert client.post(url, files=files, headers=auth).status_code == 200
+    done = client.get(f"/api/v1/kits/{kit['id']}", headers=auth).json()
+    assert done["studio"] == {"method": "cutout", "clean": True, "reason": None}
+    assert _photos(done)[0] != _photos(kit)[0] and _photos(done)[1] != _photos(kit)[1]
+    assert done["story_hi"] == kit["story_hi"]
+    assert done["product"]["price"] == kit["product"]["price"]
+    with Session(ctx["engine"]) as s:
+        rows = s.exec(
+            select(ProductImage).where(ProductImage.product_id == uuid.UUID(kit["product"]["id"]))
+        ).all()
+        assert (rows[0].original_url, rows[0].enhanced_url) == _photos(done)
+
+    # And she can have her own background back.
+    client.post(url, data={"keep_background": "true"}, headers=auth)
+    kept = client.get(f"/api/v1/kits/{kit['id']}", headers=auth).json()
+    assert kept["studio"] == {"method": "tidied", "clean": False, "reason": "kept"}
+    assert kept["post_image_url"] != done["post_image_url"]
+
+
+def test_only_her_own_photo_can_be_redone(ctx):  # noqa: F811
+    kit = ready_kit(ctx)
+    url = f"/api/v1/kits/{kit['id']}/studio"
+    assert ctx["client"].post(url, headers=ctx["auth"]("other")).status_code == 404
+
+
+def test_a_lost_photo_fails_kindly_and_keeps_the_listing(ctx, monkeypatch):  # noqa: F811
+    kit = ready_kit(ctx)
+
+    def gone(url):
+        raise ProviderUnavailableError("This photo is no longer stored. Please add it again.")
+
+    monkeypatch.setattr(media, "load", gone)
+    auth = ctx["auth"]("meena")
+    job = ctx["client"].post(f"/api/v1/kits/{kit['id']}/studio", headers=auth).json()["job"]
+    assert ctx["client"].get(f"/api/v1/jobs/{job['id']}", headers=auth).json()["status"] == "failed"
+    after = ctx["client"].get(f"/api/v1/kits/{kit['id']}", headers=auth).json()
+    assert after["status"] == "ready" and _photos(after) == _photos(kit)
+
+
+def test_a_second_look_never_drops_part_of_the_piece(monkeypatch):
+    """One look sees the dial, another only the strap: that is not one sure piece."""
+    np = pytest.importorskip("numpy")
+    dial, strap = np.zeros((320, 320)), np.zeros((320, 320))
+    dial[40:160, 100:220] = 1
+    strap[160:280, 100:220] = 1
+    img = Image.new("RGB", (320, 320))
+    whole = np.maximum(dial, strap)
+    turns = [lambda m: m, lambda m: m[::-1], lambda m: m[:, ::-1], lambda m: m[::-1, ::-1]]
+
+    def looks(*seen):
+        answers = iter(turn(m) for turn, m in zip(turns, seen, strict=True))
+        monkeypatch.setattr(cutout, "_mask", lambda i: next(answers))
+        return cutout._second_look(img)
+
+    assert looks(dial, strap, dial, dial) is None
+    assert (looks(dial, whole, dial, strap) > 0.5).sum() == whole.sum()

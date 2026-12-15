@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 
 import { Compare, ErrorNote, Listen, PassportCover, Shell, Sheet, Skeleton, StepList, useToast, vars } from "@/components/katha/ui";
+import { StudioPhoto } from "@/components/katha/studio-photo";
 import { BRAND } from "@/lib/brand";
 import { api, type Channel, type Job, type Kit, passportQrUrl, type Post, type Profile, rupees } from "@/lib/katha/api";
 
@@ -201,6 +202,7 @@ export default function KitPage() {
           </div>
         )
       )}
+      <StudioPhoto kit={kit} onChange={setKit} onToast={toast} />
       {kit.image_urls.length > 1 && (
         <div className="mt-3 flex justify-center gap-2">
           {kit.image_urls.slice(0, 3).map((u) => (

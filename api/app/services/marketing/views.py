@@ -18,6 +18,7 @@ from app.schemas.marketing import (
     ProfileOut,
     PublicProduct,
 )
+from app.services.marketing.kits import studio_state
 from app.services.marketing.posts import tracked_url
 from app.services.pricing.floor import compute_floor
 
@@ -83,6 +84,7 @@ def kit_out(session: Session, kit: MarketingKit) -> KitOut:
         prompts_covered=kit.prompts_covered or [],
         product=product_brief(product) if product else None,
         has_passport=has_passport,
+        studio=studio_state(session, kit),
         created_at=kit.created_at,
         updated_at=kit.updated_at,
     )

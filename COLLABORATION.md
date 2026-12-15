@@ -52,6 +52,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | API on Render: https://haatsetu-api-oop4.onrender.com (deploys `main` since 2026-12-15) | Sarthak (with Claude) | `main` | live |
 | End-to-end fixes: speech language, studio photo, lasting media, retry | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
 | Marketplace web app (`marketplace/`, https://haatsetu-bazaar.vercel.app): shop, makers, bag, checkout, orders, swipe Explore | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | live, needs review |
+| Studio photo: second look for hard backgrounds, retry button with a reason | Sarthak (with Claude) | `fix/studio-retry` | in review |
 | Android app: kits/posts endpoints + Mitti tokens, new logo, landing-film animations | Devansh (with Claude) | `app/kits-flow` | done, merged (PR #1) |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
@@ -60,6 +61,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-15 · Sarthak · New: `POST /kits/{id}/studio` (form, all optional: `photo`, `keep_background`, `artisan_id`) redoes only the studio photo of a ready kit, live or not, and returns `{kit, job, reused}`; poll the job (kind `kit_studio`, one step `studio`), then read the kit again. Changed (additive): `KitOut` gains `studio: {method, clean, reason} | null`, where `reason` is `unsure`, `unsure_again`, `flat`, `kept` or `unknown`; the `studio` job step may carry the same `reason`. Old clients ignore them.
 - 2026-12-15 · Sarthak · Changed (additive): the public passport response gains `district`, and its `state_code` is null instead of the placeholder `XX`.
 - 2026-12-15 · Sarthak · Changed (additive): `GET /catalog/products` and `/catalog/products/{id}` items gain `hours_of_work`, `material_cost`, `wage_share`, `has_passport`, and `artisan` gains `slug`, `village`, `district`, `state_code`, `craft`, `years_experience`, `story_en`, `is_verified`. Never a phone number. Old clients ignore them.
 - 2026-12-15 · Sarthak · New: `POST /voice/answer` (form: `audio`, `field`, optional `language`, `follow_up_asked`) returns `{field, transcript, value, follow_up}`: one spoken answer to one question, with one follow-up question when the answer was vague. Changed (additive): `POST /kits` takes `answers` (JSON of what/how/how_long/special) and `audio` is now optional when `answers` is sent. Old clients that send `audio` keep working.
@@ -83,6 +85,14 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 ## Handoff notes
 
 Newest first.
+
+### 2026-12-15 (night) · Sarthak (Claude) · studio photo retry
+
+- A steel watch on newspaper and dark glass kept its background. Two causes: the Gemini image model has no free quota (429), and our own cutout was unsure of the strap, so it played safe.
+- `cutout.py` now takes a second look when the first is unsure: the same photo upside down, mirrored and turned. It cuts only when the fullest look holds everything the others were certain of. The watch now comes out whole. A photo that was already sure costs nothing extra; an unsure one takes about 2 seconds more on a laptop.
+- The piece screen says why a background stayed and offers "Try again" and "New photo"; a clean one offers "New photo" and "Keep my background". This works after the listing is live, and the Bazaar shows the new picture.
+- Pieces made before this have no stored reason, so they show a general line.
+- Not done: the Android app does not have the button yet.
 
 ### 2026-12-15 (evening) · Sarthak (Claude) · end-to-end run
 - Ran the whole path (sign-in, voice onboarding, voice listing, photo, share) with recorded Hindi and fixed what broke. The only response change is in the API log.

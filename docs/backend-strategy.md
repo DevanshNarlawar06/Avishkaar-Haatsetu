@@ -152,6 +152,7 @@ POST   /kits                          multipart: audio + up to 3 photos + client
 GET    /jobs/{id}                     progress steps for the Making screen
 GET    /kits/{id}                     reel, post, listing, captions, price
 POST   /kits/{id}/revise              audio "change it" -> new version of the kit
+POST   /kits/{id}/studio              redo only the studio photo (same photo, a new one, or her own background)
 POST   /posts                         {kit_id, channels[], scheduled_for}
 POST   /posts/{id}/approve            artisan only; re-checks the price floor
 POST   /posts/{id}/reject

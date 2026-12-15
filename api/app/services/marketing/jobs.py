@@ -29,7 +29,14 @@ def create_job(session: Session, kind: str, owner_id: uuid.UUID, steps: Iterable
     return job
 
 
-def set_step(session: Session, job: Job, key: str, state: str, note: str | None = None) -> None:
+def set_step(
+    session: Session,
+    job: Job,
+    key: str,
+    state: str,
+    note: str | None = None,
+    reason: str | None = None,
+) -> None:
     """Mark one step and commit at once, so a poll sees it immediately."""
     steps = []
     for step in job.steps:
@@ -38,6 +45,8 @@ def set_step(session: Session, job: Job, key: str, state: str, note: str | None 
             step["state"] = state
             if note:
                 step["note"] = note[:200]
+            if reason:
+                step["reason"] = reason[:40]
         steps.append(step)
     # Reassign rather than mutate: a JSON column does not notice in-place edits.
     job.steps = steps
