@@ -61,6 +61,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-15 · Sarthak · Changed (additive): the public passport response gains `district`, and its `state_code` is null instead of the placeholder `XX`.
 - 2026-12-15 · Sarthak · Changed (additive): `GET /catalog/products` and `/catalog/products/{id}` items gain `hours_of_work`, `material_cost`, `wage_share`, `has_passport`, and `artisan` gains `slug`, `village`, `district`, `state_code`, `craft`, `years_experience`, `story_en`, `is_verified`. Never a phone number. Old clients ignore them.
 - 2026-12-15 · Sarthak · New: `POST /voice/answer` (form: `audio`, `field`, optional `language`, `follow_up_asked`) returns `{field, transcript, value, follow_up}`: one spoken answer to one question, with one follow-up question when the answer was vague. Changed (additive): `POST /kits` takes `answers` (JSON of what/how/how_long/special) and `audio` is now optional when `answers` is sent. Old clients that send `audio` keep working.
 - 2026-12-15 · Sarthak · Changed (additive): `GET /health` gains `voice` (who hears voice notes). New optional settings `GROQ_API_KEY` and `GROQ_API_KEY_FALLBACK`: when set, Groq Whisper transcribes every voice note (profile, kit, change requests, old listing call) and Gemini gets text instead of audio. No key, a Groq failure, or a language Whisper doesn't know (or, mai, sat, ks, kok, doi, mni, brx) falls back to Gemini audio as before. No request or response shape changed.
@@ -85,7 +86,7 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 Newest first.
 
 ### 2026-12-15 (evening) · Sarthak (Claude) · end-to-end run
-- Ran the whole path (sign-in, voice onboarding, voice listing, photo, share) with recorded Hindi and fixed what broke. No endpoint or response shape changed.
+- Ran the whole path (sign-in, voice onboarding, voice listing, photo, share) with recorded Hindi and fixed what broke. The only response change is in the API log.
 - **Speech:** an English screen no longer forces Whisper to hear English; it detects the language. `whisper-large-v3` is now first.
 - **Media:** with no Supabase Storage key, files live in the new `media_files` table (migration `c3d0_media_files`) and `/media/...` serves them. Render's disk loses them on every restart.
 - **Studio photo:** Gemini image models have no free quota, so `services/images/cutout.py` runs a bundled 4.5 MB model. Objects are cut out; cloth and unsure masks keep the whole frame with better light. Job steps now run story, then studio; the studio note is `cutout`, `tidied`, `generative` or `original`.

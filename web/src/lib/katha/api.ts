@@ -260,6 +260,7 @@ export type PublicPassport = {
   maker_name: string;
   maker_slug?: string;
   village?: string;
+  district?: string | null;
   beneficiary_verified: boolean;
   product: PublicProduct;
   money?: { price: number; wage: number; material: number; other: number; wage_per_hour: number; hours: number };

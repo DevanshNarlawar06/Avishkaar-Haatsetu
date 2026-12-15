@@ -206,7 +206,9 @@ def test_a_model_that_hangs_is_not_asked_twice(monkeypatch):
             asked.append(model)
             if len(asked) < 3:
                 raise RuntimeError(
-                    "504 DEADLINE_EXCEEDED" if len(asked) == 1 else "429 exceeded your current quota"
+                    "504 DEADLINE_EXCEEDED"
+                    if len(asked) == 1
+                    else "429 exceeded your current quota"
                 )
             return "ok"
 

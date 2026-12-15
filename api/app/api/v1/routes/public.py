@@ -100,6 +100,9 @@ def _visible_products(session, artisan_id: uuid.UUID) -> list[Product]:
     )
 
 
+NO_STATE = {None, "", "XX", "unknown"}
+
+
 @router.get("/makers/{slug}", response_model=PublicMaker)
 def maker_page(
     slug: str, request: Request, session: SessionDep, channel: str | None = None
@@ -200,11 +203,15 @@ def passport_page(product_id: uuid.UUID, request: Request, session: SessionDep) 
         verified=verified,
         issued_at=payload.get("iat"),
         craft=payload.get("craft") or product.technique,
-        state_code=payload.get("state") or product.state_code,
+        # "XX" and "unknown" mean she was never asked. Not something to show a buyer.
+        state_code=next(
+            (c for c in (payload.get("state"), product.state_code) if c not in NO_STATE), None
+        ),
         hours_of_work=payload.get("hours") if payload else product.hours_of_work,
         maker_name=user.name if user else "",
         maker_slug=profile.slug if profile else None,
         village=payload.get("vill") or (profile.village if profile else None),
+        district=payload.get("dist") or (profile.district if profile else None),
         beneficiary_verified=bool(profile and profile.beneficiary_verified),
         product=public_product(session, product),
         money=money,
