@@ -55,6 +55,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Studio photo: second look for hard backgrounds, retry button with a reason | Sarthak (with Claude) | `fix/studio-retry` | in review |
 | Android app: kits/posts endpoints + Mitti tokens, new logo, landing-film animations | Devansh (with Claude) | `app/kits-flow` | done, merged (PR #1) |
 | Voice: answers in her own script (Marathi name shows as मराठी, stored in English too), Whisper language prompt for Telugu and others; **migration** `c4d0_name_local` | Devansh (with Claude) | `fix/voice-native-script` | in review |
+| Android app 3.0: opens the live web app (same screens as `haathsetu.vercel.app`), offline page, phone read-aloud for Listen | Devansh (with Claude) | `fix/voice-native-script` | in review |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
 
@@ -92,6 +93,7 @@ Newest first.
 
 - **Problem:** a Marathi speaker saying her name saw it in English letters, and Telugu was often misheard. Sarvam is paid and Bhashini is not approved yet, so this stays on Groq Whisper (then Gemini).
 - **Done:** Whisper now gets the language plus a short prompt in that script (`api/app/services/ai/script.py`), which keeps Telugu and Marathi in their own script. A Latin-letter transcript is rewritten into the script. Name, village, district and craft come back twice: her script for the screen, English for the record. The web onboarding shows her script and saves both; `users.name_local` and `users.spoken_language` are new.
+- **Android app 3.0:** the APK no longer carries its own HTML screens. It opens `https://haathsetu.vercel.app` in the WebView, so it always matches the web app and each web deploy reaches phones with no new APK. Mic, camera and photo picking are allowed for that address only; Listen buttons use the phone's text-to-speech (WebView has no `speechSynthesis`, so the shell provides one); Android back goes back a page; no network shows `assets/offline.html`. Build: `python mobile_app/build_apk.py --sdk <sdk>` (`--web` to open another deploy). The old screens stay in `mobile_app/assets/` but are not shipped.
 - **Not done:** not tried with real Telugu or Marathi recordings yet (no Groq key in my local `.env`; the text steps were checked live against Gemini). Migration `c4d0_name_local` must be run on Supabase before this deploys. The Android app does not use `/voice/answer` yet.
 
 ### 2026-12-15 (night) · Sarthak (Claude) · studio photo retry

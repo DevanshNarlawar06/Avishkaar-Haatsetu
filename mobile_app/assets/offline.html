@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HaatSetu</title>
+<style>
+  :root { --clay:#C2491A; --ink:#2A1611; --muted:#6E5B53; --paper:#FBF7F2; --haldi:#E9A23B; }
+  * { box-sizing:border-box; margin:0; }
+  html, body { height:100%; }
+  body { background:var(--paper); color:var(--ink); font-family:system-ui, "Noto Sans Devanagari", sans-serif;
+         display:flex; align-items:center; justify-content:center; padding:32px; text-align:center; overflow:hidden; }
+  body::before { content:""; position:fixed; inset:-30% -30% auto; height:70%;
+         background:radial-gradient(closest-side, rgba(233,162,59,.35), transparent); pointer-events:none; }
+  main { position:relative; max-width:340px; }
+  img { width:84px; height:84px; animation:bob 3s ease-in-out infinite; }
+  h1 { font-size:1.6rem; margin:20px 0 6px; line-height:1.2; }
+  p { color:var(--muted); line-height:1.5; }
+  .en { font-size:.95rem; margin-top:4px; }
+  button { margin-top:28px; background:var(--clay); color:#fff; border:0; border-radius:999px; padding:16px 34px;
+           font-size:1.05rem; font-weight:600; box-shadow:0 18px 40px -14px rgba(194,73,26,.8); }
+  button:active { transform:scale(.97); }
+  @keyframes bob { 50% { transform:translateY(-6px); } }
+  @media (prefers-reduced-motion: reduce) { img { animation:none; } }
+</style>
+</head>
+<body>
+<main>
+  <img src="logo.svg" alt="">
+  <h1>इंटरनेट नहीं मिल रहा</h1>
+  <p>HaatSetu खोलने के लिए इंटरनेट चाहिए। Wi-Fi या मोबाइल डेटा चालू करके फिर कोशिश करें।</p>
+  <p class="en">No internet. Turn on Wi-Fi or mobile data and try again.</p>
+  <button onclick="window.HaatSetuNative ? HaatSetuNative.retry() : location.reload()">फिर कोशिश करें · Try again</button>
+</main>
+</body>
+</html>
