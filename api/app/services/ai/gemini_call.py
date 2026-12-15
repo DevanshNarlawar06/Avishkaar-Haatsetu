@@ -30,15 +30,20 @@ def models_to_try() -> list[str]:
     return list(dict.fromkeys([settings.GEMINI_MODEL, *extra]))
 
 
-def generate(client, models: list[str] | None = None, **kwargs):
+def generate(client, models: list[str] | None = None, deadline_s: float | None = None, **kwargs):
     """client.models.generate_content(model=..., **kwargs), with fallbacks.
 
     `models` puts some models ahead of the usual list, for a caller that wants
-    a lighter one first (translation does).
+    a lighter one first (translation does). `deadline_s` caps the whole walk
+    down the list: when every model is busy, someone waiting on a phone should
+    get the fallback answer, not a spinner for minutes.
     """
     last: Exception | None = None
+    start = time.monotonic()
     for model in list(dict.fromkeys([*(models or []), *models_to_try()])):
         for attempt in range(2):
+            if deadline_s is not None and time.monotonic() - start > deadline_s:
+                raise last or TimeoutError("Gemini deadline passed")
             try:
                 return client.models.generate_content(model=model, **kwargs)
             except Exception as exc:  # noqa: BLE001 - upstream raises many types

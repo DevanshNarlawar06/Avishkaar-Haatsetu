@@ -1,0 +1,172 @@
+"use client";
+
+/**
+ * One question, one answer: the way a person would ask.
+ *
+ * She hears or reads one question, taps the mic, answers, and sees what we
+ * heard. She can fix it by typing. When the answer did not really answer
+ * ("it is a thing I made"), the server sends one short follow-up question
+ * ("Which material did you use?"); she answers that too, and the two answers
+ * are joined. One follow-up per question at most, so nobody gets stuck.
+ */
+import { ArrowRight, Loader2, MessageCircleQuestion, Mic, Square } from "lucide-react";
+import { useState } from "react";
+
+import { Bi, ErrorNote, Listen, useBilingual } from "@/components/katha/ui";
+import { langInfo } from "@/i18n/languages";
+import { useLang } from "@/i18n/client";
+import { api } from "@/lib/katha/api";
+import { type Recorder, startRecording, useReleaseMic } from "@/lib/katha/audio";
+
+/** Answers that are a story: a follow-up adds to them. Others: it replaces. */
+const STORY = new Set(["what", "how", "how_long", "special", "free"]);
+
+export function VoiceQuestion({
+  field,
+  hi,
+  en,
+  value,
+  onChange,
+  onNext,
+  step,
+  total,
+  optional = false,
+  numeric = false,
+  nextLabel,
+}: {
+  field: string;
+  hi: string;
+  en: string;
+  value: string;
+  onChange: (v: string) => void;
+  onNext: () => void;
+  step: number;
+  total: number;
+  optional?: boolean;
+  numeric?: boolean;
+  nextLabel?: React.ReactNode;
+}) {
+  const lang = useLang();
+  const [rec, setRec] = useState<Recorder | null>(null);
+  const [hearing, setHearing] = useState(false);
+  const [followUp, setFollowUp] = useState<string | null>(null);
+  const [askedBack, setAskedBack] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useReleaseMic(rec);
+  const [q] = useBilingual(hi, en);
+  const [tapTitle] = useBilingual(rec ? "रोकने के लिए दबाइए" : "दबाकर बोलिए", rec ? "Tap to stop" : "Tap and speak");
+
+  async function mic() {
+    setError(null);
+    if (!rec) {
+      try {
+        setRec(await startRecording());
+      } catch {
+        setError("Allow the microphone to answer by voice, or type below.");
+      }
+      return;
+    }
+    const r = rec;
+    setRec(null);
+    setHearing(true);
+    try {
+      const replying = followUp !== null;
+      const out = await api.voiceAnswer(field, await r.stop(), { language: lang, followUpAsked: askedBack });
+      const heard = out.value != null && out.value !== "" ? String(out.value) : "";
+      if (replying && STORY.has(field)) {
+        onChange([value, out.transcript].filter(Boolean).join(" "));
+      } else if (heard || !value) {
+        onChange(numeric ? heard.replace(/[^\d.]/g, "") : heard || out.transcript);
+      }
+      if (out.follow_up && !askedBack) {
+        setFollowUp(out.follow_up);
+        setAskedBack(true);
+      } else {
+        setFollowUp(null);
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setHearing(false);
+    }
+  }
+
+  const canGo = optional || value.trim().length > 0;
+
+  return (
+    <div className="flex min-h-[calc(100dvh-12rem)] flex-col">
+      <div className="mb-5 flex gap-1.5" aria-label={`Question ${step} of ${total}`}>
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--line)]">
+            <span
+              className="block h-full rounded-full bg-[var(--clay)] transition-all duration-500"
+              style={{ width: i < step ? "100%" : "0%" }}
+            />
+          </span>
+        ))}
+      </div>
+
+      <h1 className="kh-rise text-[1.85rem] leading-[1.15]">
+        <Bi hi={hi} en={en} />
+      </h1>
+      <div className="mt-2">
+        <Listen text={q} lang={langInfo(lang)?.speech} label />
+      </div>
+
+      {followUp && (
+        <div className="kh-pop mt-5 flex gap-3 rounded-[20px] bg-[var(--haldi-soft)] p-4">
+          <MessageCircleQuestion className="mt-0.5 shrink-0 text-[var(--clay)]" size={22} />
+          <div>
+            <p className="text-[1.05rem] font-medium leading-snug">{followUp}</p>
+            <div className="mt-2">
+              <Listen text={followUp} lang={langInfo(lang)?.speech} label />
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-1 flex-col items-center justify-center py-6">
+        <button
+          onClick={mic}
+          disabled={hearing}
+          aria-label={rec ? "Stop recording" : "Answer by voice"}
+          className={`relative isolate grid h-24 w-24 place-items-center rounded-full bg-[var(--clay)] text-white transition-transform active:scale-95 ${
+            rec ? "kh-rings" : "shadow-[0_18px_40px_-12px_rgba(194,73,26,0.8)] hover:scale-105"
+          }`}
+        >
+          {hearing ? <Loader2 size={34} className="kh-spin" /> : rec ? <Square size={30} fill="currentColor" /> : <Mic size={38} />}
+        </button>
+        <p className="display mt-3 text-lg" lang={lang}>
+          {hearing ? <Bi hi="सुन रहे हैं…" en="Listening…" /> : tapTitle}
+        </p>
+      </div>
+
+      <label className="block">
+        <span className="kh-label">
+          {value ? <Bi hi="हमने यह सुना (बदल सकते हैं)" en="We heard (you can change it)" /> : <Bi hi="या लिखिए" en="Or type it" />}
+        </span>
+        {STORY.has(field) ? (
+          <textarea className="kh-input mt-1 min-h-24" value={value} onChange={(e) => onChange(e.target.value)} />
+        ) : (
+          <input
+            className="kh-input mt-1"
+            inputMode={numeric ? "decimal" : undefined}
+            value={value}
+            onChange={(e) => onChange(numeric ? e.target.value.replace(/[^\d.]/g, "") : e.target.value)}
+          />
+        )}
+      </label>
+
+      {error && (
+        <div className="mt-3">
+          <ErrorNote message={error} />
+        </div>
+      )}
+
+      <button className="kh-btn kh-btn-primary kh-btn-lg mt-4 w-full" disabled={!canGo || hearing || !!rec} onClick={onNext}>
+        {nextLabel ?? (value || !optional ? <Bi hi="आगे" en="Next" /> : <Bi hi="छोड़ें" en="Skip" />)}{" "}
+        <ArrowRight size={20} className="rtl:rotate-180" />
+      </button>
+    </div>
+  );
+}

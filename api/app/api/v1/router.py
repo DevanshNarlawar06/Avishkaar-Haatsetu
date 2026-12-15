@@ -17,6 +17,7 @@ from app.api.v1.routes import (
     search,
     studio,
     verification,
+    voice,
 )
 
 api_router = APIRouter()
@@ -36,6 +37,7 @@ api_router.include_router(ministry.router)
 
 # Haath-Katha
 api_router.include_router(kits.router)
+api_router.include_router(voice.router)
 api_router.include_router(reels.router)
 api_router.include_router(studio.router)
 api_router.include_router(public.router)

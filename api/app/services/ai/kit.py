@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.core.config import settings
 from app.core.errors import ProviderUnavailableError
 from app.core.logging import get_logger
-from app.services.ai import gemini_call
+from app.services.ai import gemini_call, groq
 from app.services.ai.schema import GeneratedListing
 
 log = get_logger(__name__)
@@ -122,6 +122,20 @@ def _client():
     return genai.Client(api_key=settings.listing_api_key), types
 
 
+def voice_part(types, audio: bytes, audio_mime: str, language_hint: str | None = None):
+    """Her voice note for a Gemini prompt: Groq's transcript when Groq can hear
+    the language, else the audio itself. Gemini then spends its allowance on
+    writing, not listening, and a Groq outage only costs us that saving."""
+    if groq.hears(language_hint):
+        try:
+            heard = groq.transcribe(audio, audio_mime, language_hint)
+            if heard:
+                return f"Her voice note, word for word (transcribed): {heard}"
+        except ProviderUnavailableError as exc:
+            log.warning("groq_fell_back_to_gemini", error=str(exc)[:200])
+    return types.Part.from_bytes(data=audio, mime_type=audio_mime)
+
+
 def generate_kit_content(
     audio: bytes,
     audio_mime: str,
@@ -130,6 +144,7 @@ def generate_kit_content(
     language_hint: str | None = None,
     instruction: str | None = None,
     previous: dict | None = None,
+    answers: dict[str, str] | None = None,
 ) -> KitContent:
     """Voice note + photos -> validated KitContent.
 
@@ -152,7 +167,21 @@ def generate_kit_content(
     if instruction:
         prompt += f"\nShe asked for this change: {instruction}"
 
-    parts = [types.Part.from_bytes(data=audio, mime_type=audio_mime)]
+    if answers:
+        # She answered one question at a time; we already heard each answer.
+        asked = {
+            "what": "What is it?",
+            "how": "How did you make it?",
+            "how_long": "How long did it take?",
+            "special": "What makes it special?",
+            "free": "Anything else?",
+        }
+        said = "\n".join(f"Q: {asked.get(k, k)}\nA: {v}" for k, v in answers.items())
+        parts = [f"Instead of one voice note, she answered these questions:\n{said}"]
+        if audio:
+            parts.append(voice_part(types, audio, audio_mime, language_hint))
+    else:
+        parts = [voice_part(types, audio, audio_mime, language_hint)]
     parts += [types.Part.from_bytes(data=data, mime_type=mime) for data, mime in images[:3]]
     parts.append(prompt)
 
@@ -185,10 +214,22 @@ class VoiceProfile(BaseModel):
     transcript: str = ""
 
 
+# Quick models for short clips where someone is waiting on the answer.
+FAST_MODELS = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
+
 PROFILE_PROMPT = """An Indian artisan is introducing herself in her own language.
 Pull out only what she says: name, village, district, craft, how many years she
 has done it, and the languages she speaks (ISO codes like hi, mr, bn). Leave a
 field empty if she did not say it. Put what you heard in transcript."""
+
+
+PROFILE_JSON = (
+    "An Indian artisan introduced herself; you get the transcript. Reply with JSON only: "
+    '{"name": "", "village": "", "district": "", "craft": "", "years_experience": null, '
+    '"languages": []}. Use only what she said; leave a field empty or null if she did not '
+    "say it. Write names and places in Latin letters as they sound. languages are ISO "
+    "codes such as hi, mr, bn, ta. years_experience is a whole number."
+)
 
 
 def extract_profile(audio: bytes, audio_mime: str) -> VoiceProfile:
@@ -201,14 +242,36 @@ def extract_profile(audio: bytes, audio_mime: str) -> VoiceProfile:
             languages=["hi"],
             transcript="[demo mode]",
         )
-    client, types = _client()
+    if groq.hears(None):
+        try:
+            heard = groq.transcribe(audio, audio_mime)
+            if heard:
+                fields = groq.json_answer(PROFILE_JSON, heard)
+                fields.pop("transcript", None)
+                return VoiceProfile.model_validate({**fields, "transcript": heard})
+        except (ProviderUnavailableError, ValueError) as exc:
+            log.warning("groq_profile_fell_back_to_gemini", error=str(exc)[:200])
+
+    _, types = _client()
+    from google import genai
+
+    # She is waiting on the form. The default model thinks first and took 85 s
+    # on Render; picking a few fields out of a short clip needs no thinking.
+    # Lite models first, no thinking, 20 s per call, 35 s in all.
+    client = genai.Client(
+        api_key=settings.listing_api_key, http_options=types.HttpOptions(timeout=20_000)
+    )
     try:
         response = gemini_call.generate(
             client,
+            models=FAST_MODELS,
+            deadline_s=35,
             contents=[types.Part.from_bytes(data=audio, mime_type=audio_mime), PROFILE_PROMPT],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=VoiceProfile,
+                temperature=0.1,
+                thinking_config=types.ThinkingConfig(thinking_budget=0),
             ),
         )
     except Exception as exc:  # noqa: BLE001
@@ -295,6 +358,13 @@ class Heard(BaseModel):
 
 def transcribe(audio: bytes, audio_mime: str) -> str:
     """Short spoken instruction to text, for "change it" requests."""
+    if groq.hears(None):
+        try:
+            heard = groq.transcribe(audio, audio_mime)
+            if heard:
+                return heard  # any language: the kit prompt reads it as is
+        except ProviderUnavailableError as exc:
+            log.warning("groq_fell_back_to_gemini", error=str(exc)[:200])
     client, types = _client()
     try:
         response = gemini_call.generate(

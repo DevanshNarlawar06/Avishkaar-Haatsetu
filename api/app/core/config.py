@@ -60,6 +60,15 @@ class Settings(BaseSettings):
 
     SARVAM_API_KEY: str = ""
 
+    # Groq hears every voice note (Whisper), so audio never spends the Gemini
+    # allowance. Two keys from two Groq accounts: when the first is rate
+    # limited or refused, the second is tried, then Gemini as before.
+    GROQ_API_KEY: str = ""
+    GROQ_API_KEY_FALLBACK: str = ""
+    GROQ_STT_MODELS: str = "whisper-large-v3-turbo,whisper-large-v3"
+    # Small text step after the transcript (pull out profile fields).
+    GROQ_TEXT_MODELS: str = "openai/gpt-oss-120b,openai/gpt-oss-20b"
+
     # Image studio. The primary path is generative: Gemini redraws the piece on
     # a clean background rather than subtracting the old one. rembg stays as the
     # offline fallback.

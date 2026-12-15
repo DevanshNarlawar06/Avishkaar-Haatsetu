@@ -21,3 +21,4 @@ class Health(BaseModel):
     # Optional so older clients keep parsing. Read by the web app's /status page.
     ai_mode: str | None = None
     ffmpeg: str | None = None
+    voice: str | None = None
