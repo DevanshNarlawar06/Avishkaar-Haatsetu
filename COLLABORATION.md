@@ -49,7 +49,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | 22 languages: language switch, Bhashini/Gemini translation API, landing in all 22 | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
 | Onboarding: language → story → sign-in → about you → wage | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
 | Pricing without training: craft margins + comparables, floor first | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
-| API on Render: https://haatsetu-api-oop4.onrender.com (deploys `feat/languages-onboarding-supabase`; switch to `main` after merge) | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | live |
+| API on Render: https://haatsetu-api-oop4.onrender.com (deploys `main` since 2026-12-15) | Sarthak (with Claude) | `main` | live |
 | End-to-end fixes: speech language, studio photo, lasting media, retry | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
 | Marketplace web app (`marketplace/`, https://haatsetu-bazaar.vercel.app): shop, makers, bag, checkout, orders, swipe Explore | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | live, needs review |
 | Android app: kits/posts endpoints + Mitti tokens, new logo, landing-film animations | Devansh (with Claude) | `app/kits-flow` | done, merged (PR #1) |
