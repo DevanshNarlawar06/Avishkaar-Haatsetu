@@ -1,0 +1,29 @@
+{
+  "name": "haatsetu-bazaar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HaatSetu Bazaar: the marketplace for pieces listed in the HaatSetu studio",
+  "scripts": {
+    "dev": "next dev -p 3001",
+    "build": "next build",
+    "start": "next start -p 3001",
+    "lint": "eslint",
+    "test": "node --test --experimental-strip-types src/content/catalogue.test.ts"
+  },
+  "dependencies": {
+    "lucide-react": "^1.42.0",
+    "next": "16.3.4",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.3.4",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

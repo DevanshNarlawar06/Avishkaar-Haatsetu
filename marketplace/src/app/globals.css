@@ -1,0 +1,284 @@
+@import "tailwindcss";
+@import "./katha.css";
+@import "./film.css" layer(components);
+
+:root {
+  --font-body: var(--font-display);
+}
+body {
+  background: #f2f1ef;
+}
+
+/* The marketplace's own pieces, on top of the studio (katha.css) and the
+   landing page (film.css). */
+@layer components {
+  .bz {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    overflow-x: clip;
+  }
+  .bz .accent {
+    font-family: var(--font-accent), Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+  #main {
+    container-type: inline-size;
+  }
+  .bz-skip {
+    position: fixed;
+    left: 16px;
+    top: -80px;
+    z-index: 100;
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 999px;
+  }
+  .bz-skip:focus {
+    top: 16px;
+  }
+  .bz-wrap {
+    width: min(1180px, 100% - 32px);
+    margin-inline: auto;
+  }
+  .bz-top {
+    padding-top: 108px;
+  }
+  .bz .lp-nav > div {
+    width: min(1180px, 100% - 24px);
+  }
+  .bz-soft {
+    color: #66615d;
+  }
+  .bz-link {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: rgba(29, 29, 31, 0.3);
+  }
+  .bz-link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .bz-count {
+    position: absolute;
+    top: 1px;
+    right: 0;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 99px;
+    background: var(--clay);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 600;
+    display: grid;
+    place-items: center;
+    line-height: 1;
+  }
+
+  /* Product card */
+  .bz-photo {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    border-radius: 22px;
+    background: #e6e2dc;
+  }
+  .bz-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.7s var(--ease-out);
+  }
+  .bz-card:hover .bz-photo img {
+    transform: scale(1.035);
+  }
+  .bz-heart {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    border-radius: 99px;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--ink-film);
+    cursor: pointer;
+    transition: transform 0.18s var(--ease-spring);
+  }
+  .bz-heart:active {
+    transform: scale(0.88);
+  }
+  .bz-heart[aria-pressed="true"] {
+    color: var(--clay);
+  }
+  .bz-badge {
+    position: absolute;
+    left: 12px;
+    top: 14px;
+    z-index: 2;
+    border-radius: 99px;
+    padding: 3px 10px;
+    font-size: 0.74rem;
+    font-weight: 500;
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--ink-film);
+  }
+  .bz-badge-live {
+    background: var(--sage);
+    color: #fff;
+  }
+
+  .bz-rail {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(250px, 62vw);
+    gap: 18px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    /* cqw is the page without its scrollbar, so cards line up with headings. */
+    --edge: max(16px, calc(50cqw - 590px));
+    margin-inline: calc(50% - 50cqw);
+    padding: 4px var(--edge) 12px;
+    scroll-padding-inline: var(--edge);
+    scrollbar-width: none;
+  }
+  .bz-rail > * {
+    scroll-snap-align: start;
+  }
+  .bz-grid {
+    display: grid;
+    gap: 34px 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Swipe deck */
+  .bz-deck {
+    position: relative;
+    width: min(400px, 100%);
+    height: clamp(280px, calc(100dvh - 356px), 560px);
+    margin-inline: auto;
+  }
+  .bz-swipe {
+    position: absolute;
+    inset: 0;
+    border-radius: 30px;
+    overflow: hidden;
+    background: #2a1611;
+    color: #fff;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08), 0 40px 60px -34px rgba(60, 15, 0, 0.6);
+    touch-action: pan-y;
+    user-select: none;
+    transition: transform 0.42s var(--ease-out), opacity 0.42s ease;
+  }
+  .bz-swipe[data-top="true"] {
+    cursor: grab;
+  }
+  .bz-swipe[data-drag="true"] {
+    cursor: grabbing;
+    transition: none;
+  }
+  .bz-swipe img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+  .bz-swipe::after {
+    content: "";
+    position: absolute;
+    inset: 40% 0 0;
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent, rgba(24, 10, 6, 0.88) 75%);
+  }
+  .bz-verdict {
+    position: absolute;
+    top: 64px;
+    z-index: 3;
+    padding: 8px 18px;
+    border-radius: 99px;
+    font-weight: 600;
+    font-size: 1.1rem;
+    pointer-events: none;
+  }
+  .bz-round {
+    display: grid;
+    place-items: center;
+    border-radius: 99px;
+    width: 64px;
+    height: 64px;
+    background: #fff;
+    color: var(--ink-film);
+    border: 1px solid rgba(29, 29, 31, 0.1);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: transform 0.18s var(--ease-spring);
+  }
+  .bz-round:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+  .bz-round:active:not(:disabled) {
+    transform: scale(0.93);
+  }
+  .bz-round:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .bz-round-buy {
+    background: var(--clay);
+    color: #fff;
+    border-color: transparent;
+  }
+
+  /* Buy sheet: from the bottom on phones, centred on larger screens. */
+  .bz-sheet {
+    margin: auto auto 0;
+    width: min(480px, 100%);
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 28px 28px 0 0;
+    background: #fff;
+    color: var(--ink-film);
+    padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+    animation: kh-sheet 0.45s var(--ease-out) both;
+  }
+  .bz-sheet::backdrop {
+    background: rgba(29, 12, 8, 0.45);
+  }
+
+  .bz-tabs {
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 40;
+  }
+  .bz-tabs .kh-tab {
+    color: #75655d;
+  }
+  .bz-tabs .kh-tab[aria-current="page"] {
+    color: var(--ink);
+  }
+
+  @media (min-width: 640px) {
+    .bz-grid {
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    }
+    .bz-sheet {
+      margin: auto;
+      border-radius: 28px;
+      padding: 24px;
+    }
+  }
+  @media (min-width: 768px) {
+    .bz {
+      padding-bottom: 0;
+    }
+    .bz-tabs {
+      display: none;
+    }
+  }
+}

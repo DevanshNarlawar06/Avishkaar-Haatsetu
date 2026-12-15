@@ -369,6 +369,28 @@ def test_public_maker_page_and_passport(ctx):
     assert qr.status_code == 200 and qr.headers["content-type"].startswith("image/svg")
 
 
+def test_posting_to_her_page_lists_the_piece_on_the_marketplace(ctx):
+    kit = ready_kit(ctx)
+    client = ctx["client"]
+    client.patch("/api/v1/profile", headers=ctx["auth"]("meena"), json={"craft": "Madhubani"})
+    assert client.get("/api/v1/catalog/products").json()["total"] == 0  # not before her yes
+    client.post(
+        "/api/v1/posts",
+        headers=ctx["auth"]("meena"),
+        json={"kit_id": kit["id"], "channels": ["page"], "approve": True},
+    )
+    listing = client.get("/api/v1/catalog/products")
+    item = listing.json()["items"][0]
+    assert item["id"] == kit["product"]["id"]
+    assert item["artisan"]["slug"] == "meena-devi-ranti"
+    assert item["artisan"]["village"] == "Ranti"
+    assert item["wage_share"] == 12 * settings.FAIR_WAGE_PER_HOUR
+    assert item["has_passport"] is True
+    assert "+9198" not in listing.text
+    one = client.get(f"/api/v1/catalog/products/{item['id']}").json()
+    assert one["artisan"] == item["artisan"] and one["has_passport"] is True
+
+
 def test_enquiry_needs_consent_then_reaches_her_translated(ctx):
     slug = (
         ctx["client"].patch("/api/v1/profile", headers=ctx["auth"]("meena"), json={}).json()["slug"]

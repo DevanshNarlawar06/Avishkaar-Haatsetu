@@ -19,6 +19,7 @@ The site's backend runs on our own PC for now (see below), so the live app works
 
 | Folder | What it is |
 | --- | --- |
+| `marketplace/` | Next.js shop for buyers, HaatSetu Bazaar: browse, swipe to buy, order from the maker |
 | `web/` | Next.js site: artisan app, landing, console, maker and passport pages, the hidden `/status` page |
 | `api/` | FastAPI backend: voice-to-listing, image studio, fair-price engine, marketing kits and posts, reels, signed Craft Passport |
 | `mobile_app/` | Android artisan app (APK) |

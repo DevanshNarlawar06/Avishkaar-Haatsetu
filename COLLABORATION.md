@@ -22,6 +22,7 @@ For AI agents: follow the same rules. Read this file and `docs/backend-strategy.
 | --- | --- | --- |
 | `api/` | Sarthak | Haath-Katha backend, Phase 0 and Phase 1 (`feat/haath-katha-backend`) |
 | `web/` | Sarthak | Maker page, passport page, artisan web studio, console |
+| `marketplace/` | Sarthak | HaatSetu Bazaar, the buyers' shop. Reads `GET /catalog/products`, sends orders to `POST /public/enquiries` |
 | `mobile_app/` | Devansh | Android app; can't be built without the Android SDK on Sarthak's machine |
 | `docs/`, design | Both | Small edits fine; mention them in the handoff |
 
@@ -49,6 +50,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Onboarding: language → story → sign-in → about you → wage | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
 | Pricing without training: craft margins + comparables, floor first | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
 | API on Render: https://haatsetu-api-oop4.onrender.com (deploys `feat/languages-onboarding-supabase`; switch to `main` after merge) | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | live |
+| Marketplace web app (`marketplace/`, https://haatsetu-bazaar.vercel.app): shop, makers, bag, checkout, orders, swipe Explore | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | live, needs review |
 | Android app: adopt Mitti tokens + new `logo.svg` (see `DESIGN.md`) | _open (Devansh)_ | | |
 | Android app: switch to kits + posts endpoints | _open_ | | |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
@@ -58,6 +60,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-15 · Sarthak · Changed (additive): `GET /catalog/products` and `/catalog/products/{id}` items gain `hours_of_work`, `material_cost`, `wage_share`, `has_passport`, and `artisan` gains `slug`, `village`, `district`, `state_code`, `craft`, `years_experience`, `story_en`, `is_verified`. Never a phone number. Old clients ignore them.
 - 2026-12-15 · Sarthak · New: `POST /voice/answer` (form: `audio`, `field`, optional `language`, `follow_up_asked`) returns `{field, transcript, value, follow_up}`: one spoken answer to one question, with one follow-up question when the answer was vague. Changed (additive): `POST /kits` takes `answers` (JSON of what/how/how_long/special) and `audio` is now optional when `answers` is sent. Old clients that send `audio` keep working.
 - 2026-12-15 · Sarthak · Changed (additive): `GET /health` gains `voice` (who hears voice notes). New optional settings `GROQ_API_KEY` and `GROQ_API_KEY_FALLBACK`: when set, Groq Whisper transcribes every voice note (profile, kit, change requests, old listing call) and Gemini gets text instead of audio. No key, a Groq failure, or a language Whisper doesn't know (or, mai, sat, ks, kok, doi, mni, brx) falls back to Gemini audio as before. No request or response shape changed.
 - 2026-12-14 · Sarthak · New, public: `GET /i18n/languages` (23 languages and the active provider) and `POST /i18n/translate` `{target, source="en", texts[]}` → `{target, texts[]}` (at most 80 lines and 12,000 characters, 30 calls a minute per address). Uses Bhashini when `BHASHINI_*` keys are set, then Gemini, else it returns the text unchanged. Additive.
@@ -79,6 +82,14 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 ## Handoff notes
 
 Newest first.
+
+### 2026-12-15 (later) · Sarthak (Claude) · marketplace
+
+- **New app in `marketplace/`**: HaatSetu Bazaar, its own Vercel project (`haatsetu-bazaar`), deployed with `npx vercel deploy --prod` from that folder. See `marketplace/README.md`.
+- **How a piece gets there**: the maker approves "My page and the Bazaar shop" in the studio, the product becomes `published`, and the shop reads it from `GET /catalog/products`. Nothing else to do.
+- **How an order gets back**: it is an enquiry, so it shows in the studio's questions inbox. No payment is taken.
+- **58 demo pieces from 15 made-up makers** live in `marketplace/src/content/catalogue.ts`, marked Demo everywhere. They are not in the database.
+- **Next**: the studio never asks how many of a piece there are (`stock_quantity` stays 0), so the shop says "The maker confirms".
 
 ### 2026-12-15 · Sarthak (Claude) · `feat/languages-onboarding-supabase`
 
