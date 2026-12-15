@@ -22,7 +22,7 @@ For AI agents: follow the same rules. Read this file and `docs/backend-strategy.
 | --- | --- | --- |
 | `api/` | Sarthak | Haath-Katha backend, Phase 0 and Phase 1 (`feat/haath-katha-backend`) |
 | `web/` | Sarthak | Maker page, passport page, artisan web studio, console |
-| `marketplace/` | Sarthak | HaatSetu Bazaar, the buyers' shop. Reads `GET /catalog/products`, sends orders to `POST /public/enquiries` |
+| `marketplace/` | Sarthak | HaatSetu Bazaar, the buyers' shop. Reads `GET /catalog/products`, can send orders to `POST /public/enquiries` (switched off until launch) |
 | `mobile_app/` | Devansh | Android app; can't be built without the Android SDK on Sarthak's machine |
 | `docs/`, design | Both | Small edits fine; mention them in the handoff |
 
@@ -99,6 +99,12 @@ Newest first.
 - **Why a wool cap came back uncut:** Gemini's image models have no free quota, so the app uses its own cutout, and the prompt called anything held in a hand "flat". Caps, bags and shoes now count as objects, held or not. Worn pieces and cloth still keep their whole frame.
 - **Studio ground is now a warm gradient** (pale yellow to soft orange) with brown shadows, not white. Colours live in `GROUND_LIGHT`, `GROUND_DEEP` and `SHADOWS` in `api/app/services/images/enhance.py`; `compose_on_canvas` no longer takes `background`. The Gemini prompt asks for the same ground. Photos made earlier keep their old background.
 - **Groq backup** tries again when the model writes broken JSON, instead of failing the listing.
+
+### 2026-12-15 (evening) · Sarthak (Claude) · marketplace checkout
+- Checkout is now address, delivery, payment, with prices, a date for each parcel and cash-on-delivery rules. No API changes.
+- **Pay ends at a "launching very soon" screen.** Nothing is charged, and **orders no longer reach the maker's inbox**. `marketplace/src/app/api/order` is kept for launch, but nothing calls it.
+- Demo labels are gone from the shop, as Sarthak asked. The launch screen is the only place that says it is a demo.
+- Delivery rates, the free-delivery limit and the 7-day return in `marketplace/src/lib/delivery.ts` are placeholders. Confirm them before a real launch.
 
 ### 2026-12-15 (later) · Sarthak (Claude) · marketplace
 

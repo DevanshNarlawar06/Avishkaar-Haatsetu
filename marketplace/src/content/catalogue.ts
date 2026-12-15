@@ -1,7 +1,8 @@
 import type { CategoryId, Maker, Piece } from "../lib/types.ts";
 
 /* The demo shop: made-up makers and made-up pieces, so the marketplace is not
-   empty before real makers publish. Every screen that shows one says "Demo".
+   empty before real makers publish. The shop does not label them;
+   the launch screen after Pay says the whole shop is a demo.
    The photos are real craft photos from Wikimedia Commons (credits.json). */
 
 const m = (slug: string, name: string, craft: string, place: string, state: string, years: number, story: string): Maker => ({

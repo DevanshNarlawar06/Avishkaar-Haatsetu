@@ -152,7 +152,7 @@ export function Footer() {
             {BRAND.taglineHi}
           </p>
           <p className="mt-3 max-w-xs">
-            A hackathon prototype. Pieces marked Demo are samples. The others were listed by makers in the HaatSetu studio.
+            Handmade pieces, sent to you by the people who make them.
           </p>
         </div>
         <nav className={col} aria-label="Categories">
@@ -168,7 +168,7 @@ export function Footer() {
           <Link href="/orders">Your orders</Link>
           <Link href="/saved">Saved pieces</Link>
           <Link href="/explore">Explore</Link>
-          <Link href="/help">Help with orders</Link>
+          <Link href="/help">Delivery, returns and help</Link>
         </nav>
         <nav className={col} aria-label="For makers">
           <b className="mb-1 font-medium text-black">Makers</b>
@@ -180,7 +180,7 @@ export function Footer() {
       </div>
       <details className="bz-wrap pb-10 text-xs text-black/65">
         <summary className="cursor-pointer py-2">Photo credits (Wikimedia Commons)</summary>
-        <p className="mt-2">Demo photos show the craft, not the demo maker&apos;s own work. They were cropped and resized.</p>
+        <p className="mt-2">These photos show the craft, not the exact piece. They were cropped and resized.</p>
         <ul className="mt-3 grid gap-1 sm:grid-cols-2">
           {CREDITS.map((c) => (
             <li key={c.id} className="break-words">

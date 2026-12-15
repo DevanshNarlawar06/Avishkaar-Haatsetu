@@ -48,6 +48,19 @@ export type Piece = {
   createdAt?: string;
 };
 
+export type Address = {
+  id: string;
+  name: string;
+  phone: string;
+  pin: string;
+  house: string;
+  area: string;
+  landmark: string;
+  city: string;
+  state: string;
+  kind: "Home" | "Work" | "Other";
+};
+
 export type OrderLine = {
   id: string;
   title: string;

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useCatalogue } from "@/components/catalogue";
+import { DeliveryCheck } from "@/components/delivery";
 import { EmptyState, Photo, PieceCard, placeOf, SaveButton } from "@/components/piece";
 import { Stars } from "@/components/stars";
 import { useToast } from "@/components/toast";
@@ -86,7 +87,7 @@ function Detail({ piece }: { piece: Piece }) {
     ["Size", piece.size],
     ["Made in", placeOf(m)],
     ["Handwork", piece.hours ? `${piece.hours} hours` : ""],
-    ["Stock", piece.madeToOrder ? "Made to order" : piece.stockUnknown ? "The maker confirms" : sold ? "Sold out" : piece.stock === 1 ? "Only one" : `${piece.stock} ready`],
+    ["Stock", piece.madeToOrder ? "Made to order" : piece.stockUnknown ? "In stock" : sold ? "Sold out" : piece.stock === 1 ? "Only one" : `${piece.stock} ready`],
   ].filter((f): f is [string, string] => !!f[1]);
 
   return (
@@ -138,7 +139,7 @@ function Detail({ piece }: { piece: Piece }) {
             {placeOf(m) && <span className="bz-soft">, {placeOf(m)}</span>}
           </p>
           <p className="num mt-5 text-[2.1rem]">{rupees(piece.price)}</p>
-          <p className="bz-soft text-[0.95rem]">Delivery is agreed with the maker before you pay.</p>
+          <p className="bz-soft text-[0.95rem]">Inclusive of all taxes</p>
           {piece.blurb && <p className="mt-5 max-w-prose whitespace-pre-line text-[1.08rem]">{piece.blurb}</p>}
 
           {!sold && (
@@ -169,11 +170,7 @@ function Detail({ piece }: { piece: Piece }) {
               <Share2 size={18} /> Share
             </button>
           </div>
-          {piece.demo && (
-            <p className="mt-4 rounded-2xl bg-[var(--haldi-soft)] px-4 py-3 text-[0.95rem] text-[#6b4204]">
-              This is a demo piece from a demo maker. You can try the whole order, but nothing is sold or sent.
-            </p>
-          )}
+          {!sold && <DeliveryCheck lines={[{ piece, qty }]} promises className="mt-6" />}
 
           <dl className="mt-8">
             {facts.map(([k, v]) => (

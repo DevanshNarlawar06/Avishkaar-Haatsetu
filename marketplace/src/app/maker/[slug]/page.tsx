@@ -32,7 +32,6 @@ export default function MakerShop() {
     <div className="bz-wrap bz-top">
       <header className="grid gap-6 pb-12 md:grid-cols-[1.2fr_1fr] md:items-end md:gap-14">
         <div>
-          {m.demo && <span className="kh-tag mb-4 bg-white">Demo maker</span>}
           <h1 className="text-[3.2rem] sm:text-[5rem]">{m.name}</h1>
           <p className="mt-4 text-[1.15rem]">{m.craft}</p>
           <p className="bz-soft">{[placeOf(m), m.years ? `${m.years} years at it` : ""].filter(Boolean).join(" · ")}</p>

@@ -217,7 +217,7 @@ function Deck() {
               </div>
             </div>
             <p className="bz-soft mt-4 text-[0.95rem]">
-              {[buying.hours ? `${buying.hours} hours of handwork` : "", buying.material, buying.demo ? "Demo piece" : ""].filter(Boolean).join(" · ")}
+              {[buying.hours ? `${buying.hours} hours of handwork` : "", buying.material].filter(Boolean).join(" · ")}
             </p>
             <div className="mt-5 grid gap-2.5">
               <button type="button" autoFocus className="kh-btn kh-btn-lg kh-btn-primary" onClick={() => router.push(`/checkout?buy=${buying.id}&qty=1`)}>

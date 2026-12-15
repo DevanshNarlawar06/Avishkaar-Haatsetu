@@ -1,23 +1,24 @@
 import type { Metadata } from "next";
 
-import { STUDIO_URL } from "@/lib/brand";
+import { rupees, STUDIO_URL } from "@/lib/brand";
+import { COD_FEE, COD_LIMIT, FREE_OVER, RETURN_DAYS } from "@/lib/delivery";
 
-export const metadata: Metadata = { title: "Help with orders" };
+export const metadata: Metadata = { title: "Delivery, returns and help" };
 
 const QA = [
-  ["What happens after I order?", "Your order goes to the maker's inbox in the HaatSetu studio. They message you on WhatsApp to confirm the piece, agree the delivery and take payment."],
-  ["When do I pay?", "After the maker confirms, straight to them by UPI, or in cash on delivery if they agree to it. This site never takes money."],
-  ["What does delivery cost?", "It depends on the piece and where you live, so the maker tells you before you pay."],
-  ["Can I return something?", "Agree this with the maker before you pay. This prototype does not handle returns for you."],
-  ["What does Demo mean?", "A sample piece from a made-up maker, there so you can try the shop. You can place an order for it, but nothing is sent."],
+  ["What does delivery cost?", `Standard delivery is free on orders of ${rupees(FREE_OVER)} or more. Below that, it depends on the weight and how far the parcel travels. Enter your PIN code on any piece to see the price and date.`],
+  ["When will it arrive?", "Makers pack a ready piece in about two working days. After that it takes two to seven working days to most of India, and up to eleven to the North-East, Jammu & Kashmir, Ladakh and the islands. Made-to-order pieces need about ten more working days."],
+  ["Why does my order come in separate parcels?", "Each maker sends their own pieces from their own home, so two makers means two parcels. You see a date for each one before you pay."],
+  ["How can I pay?", `By UPI, credit or debit card, net banking, or cash on delivery. Cash on delivery adds ${rupees(COD_FEE)}, and works for orders up to ${rupees(COD_LIMIT)} where the courier offers it.`],
+  ["Can I return something?", `Yes, within ${RETURN_DAYS} days of delivery, if it arrives damaged or is not as described. Small differences in colour and shape are part of handmade work.`],
   ["What is a Craft Passport?", "A signed record of who made a piece, where, and in how many hours. Pieces from the studio carry one, and you can check it yourself."],
-  ["Where are my orders kept?", "On this device only. There are no accounts, so clearing your browser clears the list."],
+  ["Where are my addresses and orders kept?", "On this device only. There are no accounts, so clearing your browser clears them."],
 ];
 
 export default function Help() {
   return (
     <div className="bz-wrap bz-top !max-w-3xl">
-      <h1 className="text-[3rem] sm:text-[4.2rem]">Help with orders</h1>
+      <h1 className="text-[3rem] sm:text-[4.2rem]">Delivery and help</h1>
       <dl className="mt-10">
         {QA.map(([q, a]) => (
           <div key={q} className="lp-rule py-6">

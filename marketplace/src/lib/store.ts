@@ -2,14 +2,14 @@
 
 import { useSyncExternalStore } from "react";
 
-import type { Order } from "./types";
+import type { Address, Order } from "./types";
 
-/* Bag, saved pieces and orders live on this device. There are no accounts. */
+/* Bag, saved pieces, addresses and orders live on this device. There are no accounts. */
 type Review = { stars: number; text: string };
-type State = { bag: { id: string; qty: number }[]; saved: string[]; orders: Order[]; reviews: Record<string, Review> };
+type State = { bag: { id: string; qty: number }[]; saved: string[]; orders: Order[]; reviews: Record<string, Review>; pin: string; addresses: Address[]; addressId: string };
 
 const KEY = "hs.bazaar.v1";
-const EMPTY: State = { bag: [], saved: [], orders: [], reviews: {} };
+const EMPTY: State = { bag: [], saved: [], orders: [], reviews: {}, pin: "", addresses: [], addressId: "" };
 let state: State | null = null;
 const listeners = new Set<() => void>();
 
@@ -84,6 +84,22 @@ export const actions = {
     const id = `HB${now.getTime().toString(36).toUpperCase()}`;
     set({ orders: [{ ...order, id, at: now.toISOString() }, ...get().orders] });
     return id;
+  },
+  setPin(pin: string) {
+    set({ pin });
+  },
+  /** Adds an address, or replaces the one with the same id, and picks it. */
+  saveAddress(a: Address) {
+    const list = get().addresses;
+    set({ addresses: list.some((x) => x.id === a.id) ? list.map((x) => (x.id === a.id ? a : x)) : [...list, a], addressId: a.id, pin: a.pin });
+  },
+  pickAddress(id: string) {
+    const a = get().addresses.find((x) => x.id === id);
+    if (a) set({ addressId: id, pin: a.pin });
+  },
+  removeAddress(id: string) {
+    const addresses = get().addresses.filter((a) => a.id !== id);
+    set({ addresses, addressId: get().addressId === id ? (addresses[0]?.id ?? "") : get().addressId });
   },
   review(id: string, review: Review) {
     set({ reviews: { ...get().reviews, [id]: review } });

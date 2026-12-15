@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { rupees } from "@/lib/brand";
+import { FREE_OVER } from "@/lib/delivery";
 import { actions, useStore } from "@/lib/store";
 import type { Piece } from "@/lib/types";
 
@@ -48,7 +49,7 @@ export function SaveButton({ piece, className = "bz-heart", withLabel }: { piece
 }
 
 export function Badge({ piece }: { piece: Piece }) {
-  return <span className={`bz-badge ${piece.demo ? "" : "bz-badge-live"}`}>{piece.demo ? "Demo" : "From the studio"}</span>;
+  return piece.demo ? null : <span className="bz-badge bz-badge-live">From the studio</span>;
 }
 
 export const placeOf = (m: Piece["maker"]) => [m.place, m.state].filter(Boolean).join(", ");
@@ -68,6 +69,7 @@ export function PieceCard({ piece, eager }: { piece: Piece; eager?: boolean }) {
         </span>
         <span className="mt-1 flex flex-wrap items-baseline gap-x-2">
           <span className="num text-[1.05rem]">{rupees(piece.price)}</span>
+          {piece.price >= FREE_OVER && <span className="bz-soft text-[0.85rem]">Free delivery</span>}
           {piece.stock < 2 && (
             <span className="text-[0.85rem] text-[var(--clay-deep)]">{piece.stock < 1 ? "Sold out" : "Only one"}</span>
           )}

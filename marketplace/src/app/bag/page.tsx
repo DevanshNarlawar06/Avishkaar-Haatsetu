@@ -2,22 +2,28 @@
 
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 import { Stepper } from "@/app/item/[id]/item";
 import { useCatalogue } from "@/components/catalogue";
+import { Bill, DeliveryCheck } from "@/components/delivery";
 import { EmptyState, Photo } from "@/components/piece";
 import { rupees } from "@/lib/brand";
+import { FREE_OVER, parcelsFor, subtotalOf } from "@/lib/delivery";
 import { actions, useStore } from "@/lib/store";
 
 export default function Bag() {
-  const { bag } = useStore();
+  const { bag, pin } = useStore();
+  const [today] = useState(() => new Date());
   const { byId, status } = useCatalogue();
   const lines = bag.flatMap((l) => {
     const piece = byId.get(l.id);
     return piece ? [{ piece, qty: l.qty }] : [];
   });
   const missing = bag.length - lines.length;
-  const total = lines.reduce((n, l) => n + l.piece.price * l.qty, 0);
+  const total = subtotalOf(lines);
+  const parcels = parcelsFor(lines, pin, today);
+  const fees = parcels.map((p) => p.options[0]);
 
   return (
     <div className="bz-wrap bz-top">
@@ -44,7 +50,6 @@ export default function Bag() {
                   </Link>
                   <span className="bz-soft text-[0.93rem]">
                     by {piece.maker.name}
-                    {piece.demo && ", demo"}
                   </span>
                   <span className="num mt-1">{rupees(piece.price * qty)}</span>
                   <div className="mt-auto flex items-center gap-1 pt-2">
@@ -57,16 +62,19 @@ export default function Bag() {
               </li>
             ))}
           </ul>
-          <aside className="rounded-[24px] bg-white p-6 lg:sticky lg:top-24">
-            <div className="flex items-baseline justify-between">
-              <span>Total</span>
-              <span className="num text-[1.9rem]">{rupees(total)}</span>
-            </div>
-            <p className="bz-soft mt-2 text-[0.95rem]">Delivery is agreed with each maker before you pay.</p>
-            <Link href="/checkout" className="kh-btn kh-btn-lg kh-btn-primary mt-5 w-full">
-              Check out
-            </Link>
-          </aside>
+          <div className="space-y-4 lg:sticky lg:top-24">
+            <DeliveryCheck lines={lines} />
+            <aside className="rounded-[24px] bg-white p-6">
+              <h2 className="mb-4 text-[1.4rem]">Price details</h2>
+              <Bill count={lines.reduce((n, l) => n + l.qty, 0)} subtotal={total} delivery={parcels.length ? fees.reduce((n, o) => n + o.fee, 0) : null} full={fees.reduce((n, o) => n + o.full, 0)} />
+              <p className="mt-4 rounded-2xl bg-[var(--sage-soft)] px-4 py-3 text-[0.95rem] text-[var(--sage)]">
+                {total >= FREE_OVER ? "Standard delivery is free on this order" : `Add ${rupees(FREE_OVER - total)} more for free delivery`}
+              </p>
+              <Link href="/checkout" className="kh-btn kh-btn-lg kh-btn-primary mt-5 w-full">
+                Check out
+              </Link>
+            </aside>
+          </div>
         </div>
       )}
     </div>

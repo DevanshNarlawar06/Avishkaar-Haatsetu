@@ -25,10 +25,7 @@ export default function Makers() {
                   </span>
                 ))}
               </span>
-              <span className="mt-3 flex items-center gap-2">
-                <b className="text-[1.3rem] font-medium tracking-[-0.025em]">{m.name}</b>
-                {m.demo && <span className="kh-tag bg-white">Demo</span>}
-              </span>
+              <b className="mt-3 block text-[1.3rem] font-medium tracking-[-0.025em]">{m.name}</b>
               <span className="bz-soft block">{m.craft}</span>
               <span className="bz-soft block text-[0.92rem]">
                 {[placeOf(m), `${theirs.length} ${theirs.length === 1 ? "piece" : "pieces"}`].filter(Boolean).join(" · ")}

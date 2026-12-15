@@ -1,8 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { EmptyState, Photo } from "@/components/piece";
@@ -13,24 +11,9 @@ import { actions, useStore } from "@/lib/store";
 
 export function Orders() {
   const { orders } = useStore();
-  const justPlaced = useSearchParams().get("new");
-  const justNow = orders.find((o) => o.id === justPlaced);
 
   return (
     <div className="bz-wrap bz-top max-w-3xl">
-      {justNow && (
-        <section role="status" className="lp-field-clay mb-12 rounded-[28px] p-7 sm:p-10">
-          <span className="kh-pop grid h-14 w-14 place-items-center rounded-full bg-white text-[var(--clay)]">
-            <Check size={28} />
-          </span>
-          <h2 className="mt-6 text-[2.4rem] sm:text-[3.2rem]">{justNow.lines.some((l) => !l.demo) ? "The maker has your order" : "Demo order placed"}</h2>
-          <p className="mt-3 max-w-md text-[1.08rem]">
-            {justNow.lines.some((l) => !l.demo)
-              ? "They will message you on WhatsApp to confirm the piece, the delivery and how to pay. You have not paid anything yet."
-              : "This is how a real order would end. Nothing was sent, because the pieces are samples."}
-          </p>
-        </section>
-      )}
       <h1 className="text-[3rem] sm:text-[4.2rem]">Your orders</h1>
       {!orders.length && <EmptyState title="No orders yet" body="Orders you place on this device show up here." href="/explore" cta="Find something" />}
       {orders.map((o) => (
@@ -40,7 +23,7 @@ export function Orders() {
             <span className="bz-soft text-[0.9rem]">{o.id}</span>
           </header>
           <p className="bz-soft text-[0.95rem]">
-            To {o.name}, {o.city} {o.pincode}. {o.pay === "cod" ? "Cash on delivery" : "UPI after the maker confirms"}.
+            To {o.name}, {o.city} {o.pincode}. {o.pay === "cod" ? "Cash on delivery" : "UPI"}.
           </p>
           <ul className="mt-4">
             {o.lines.map((l) => (
@@ -57,7 +40,7 @@ export function Orders() {
                       {l.qty > 1 && `${l.qty} × `}
                       {l.makerName}
                     </p>
-                    <span className={`kh-tag mt-2 ${l.demo ? "bg-[var(--sand)]" : "kh-tag-wait"}`}>{l.demo ? "Demo, nothing was sent" : "Sent, waiting for the maker"}</span>
+                    <span className={`kh-tag mt-2 ${l.demo ? "bg-[var(--sand)]" : "kh-tag-wait"}`}>{l.demo ? "Not placed" : "Sent, waiting for the maker"}</span>
                   </div>
                   <span className="num">{rupees(l.price * l.qty)}</span>
                 </div>
