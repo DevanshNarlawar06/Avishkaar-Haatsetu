@@ -13,7 +13,34 @@ from app.core.errors import ProviderUnavailableError
 
 # Marketplaces want square. Instagram wants 4:5. Both are supported.
 ASPECTS = {"square": (1, 1), "portrait": (4, 5)}
-MARGIN = 0.08
+MARGIN = 0.1
+
+# The HaatSetu studio ground: pale haldi yellow where the light comes in (top
+# left) to a soft orange (bottom right). Every cut out piece sits on it, so a
+# shop of many makers still looks like one shop. Keep it pale: a strong ground
+# changes how the colour of the piece reads.
+GROUND_LIGHT = (255, 247, 222)
+GROUND_DEEP = (252, 225, 190)
+SHADOW_COLOUR = (92, 48, 18)
+# (down, right, blur, strength), as shares of the canvas.
+SHADOWS = ((0.035, 0.02, 0.03, 0.46), (0.008, 0.004, 0.007, 0.34))
+
+
+def warm_ground(size: tuple[int, int]):
+    """The gradient, with a grain too fine to see so it does not show bands."""
+    import numpy as np
+    from PIL import Image
+
+    w, h = size
+    across = np.linspace(0, 1, w, dtype=np.float32)[None, :]
+    down = np.linspace(0, 1, h, dtype=np.float32)[:, None]
+    t = 0.35 * across + 0.65 * down
+    t = (t * t * (3 - 2 * t))[..., None]
+    light = np.array(GROUND_LIGHT, np.float32)
+    deep = np.array(GROUND_DEEP, np.float32)
+    grain = np.random.default_rng(7).uniform(-0.5, 0.5, (h, w, 1)).astype(np.float32)
+    pixels = light + (deep - light) * t + grain
+    return Image.fromarray(pixels.round().clip(0, 255).astype("uint8"), "RGB")
 
 
 def _cv():
@@ -57,12 +84,11 @@ def auto_correct(image_bytes: bytes) -> bytes:
 def compose_on_canvas(
     cutout_png: bytes,
     aspect: str = "square",
-    background: tuple[int, int, int] = (255, 255, 255),
     shadow: bool = True,
 ) -> bytes:
-    """Place a cutout on a clean canvas, with a soft contact shadow.
+    """Place a cutout on the warm studio ground, with soft shadows.
 
-    The shadow matters more than it sounds. A cutout floating on pure white
+    The shadow matters more than it sounds. A cutout floating on a plain ground
     reads as fake. The same cutout with a soft shadow under it reads as studio.
     """
     try:
@@ -81,23 +107,29 @@ def compose_on_canvas(
         (product.height / inner) / ratio_h,
     )
     canvas_size = (int(ratio_w * scale), int(ratio_h * scale))
-    canvas = Image.new("RGBA", canvas_size, (*background, 255))
+    canvas = warm_ground(canvas_size).convert("RGBA")
 
     x = (canvas_size[0] - product.width) // 2
     y = (canvas_size[1] - product.height) // 2
 
     if shadow:
-        blur = max(2, int(canvas_size[0] * 0.02))
-        offset = int(canvas_size[1] * 0.02)
-        # Blurred on the whole canvas, so it fades out instead of ending in a line.
-        alpha = Image.new("L", canvas_size, 0)
-        alpha.paste(product.split()[3], (x, y + offset))
-        alpha = alpha.filter(ImageFilter.GaussianBlur(blur)).point(
-            [v * 90 // 255 for v in range(256)]
-        )
-        shadow_layer = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
-        shadow_layer.putalpha(alpha)
-        canvas = Image.alpha_composite(canvas, shadow_layer)
+        # Two shadows, as in a real studio: a wide soft one thrown down and to
+        # the right by a window on the left, and a tight dark one where the
+        # piece touches the ground. Brown, because grey looks dirty on yellow.
+        for drop, side, spread, strength in SHADOWS:
+            # Blurred on the whole canvas, so it fades out instead of ending in a line.
+            alpha = Image.new("L", canvas_size, 0)
+            alpha.paste(
+                product.split()[3],
+                (x + int(canvas_size[0] * side), y + int(canvas_size[1] * drop)),
+            )
+            blur = max(1, canvas_size[0] * spread)
+            alpha = alpha.filter(ImageFilter.GaussianBlur(blur)).point(
+                [round(v * strength) for v in range(256)]
+            )
+            layer = Image.new("RGBA", canvas_size, (*SHADOW_COLOUR, 0))
+            layer.putalpha(alpha)
+            canvas = Image.alpha_composite(canvas, layer)
 
     canvas.paste(product, (x, y), product)
 

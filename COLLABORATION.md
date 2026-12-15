@@ -94,6 +94,12 @@ Newest first.
 - `POST /kits` with the `client_id` of a **failed** kit now starts a new one. `GET /jobs/{id}` fails a job that has been silent for 5 minutes. `/revise` works for kits made from typed or spoken answers.
 - `SUPABASE_URL` must be the `https://...supabase.co` address. Anything else is ignored.
 
+### 2026-12-15 (evening) · Sarthak (Claude) · studio photos
+
+- **Why a wool cap came back uncut:** Gemini's image models have no free quota, so the app uses its own cutout, and the prompt called anything held in a hand "flat". Caps, bags and shoes now count as objects, held or not. Worn pieces and cloth still keep their whole frame.
+- **Studio ground is now a warm gradient** (pale yellow to soft orange) with brown shadows, not white. Colours live in `GROUND_LIGHT`, `GROUND_DEEP` and `SHADOWS` in `api/app/services/images/enhance.py`; `compose_on_canvas` no longer takes `background`. The Gemini prompt asks for the same ground. Photos made earlier keep their old background.
+- **Groq backup** tries again when the model writes broken JSON, instead of failing the listing.
+
 ### 2026-12-15 (later) · Sarthak (Claude) · marketplace
 
 - **New app in `marketplace/`**: HaatSetu Bazaar, its own Vercel project (`haatsetu-bazaar`), deployed with `npx vercel deploy --prod` from that folder. See `marketplace/README.md`.

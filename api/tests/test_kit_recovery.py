@@ -50,12 +50,15 @@ def test_colourful_cloth_keeps_its_colour():
     assert b > r > g and b - g > 80
 
 
-def test_an_object_gets_a_clean_ground():
+def test_an_object_gets_the_warm_ground():
     pytest.importorskip("onnxruntime")
     picture, method = cutout.studio(pot(), standalone=True)
     out = Image.open(io.BytesIO(picture)).convert("RGB")
     assert method == "cutout" and out.width == out.height
-    assert min(out.getpixel((5, 5))) > 235
+    light, deep = out.getpixel((5, 5)), out.getpixel((out.width - 6, out.height - 6))
+    for r, g, b in (light, deep):
+        assert r > g > b and r > 240  # yellow to orange, never grey or white
+    assert deep[2] < light[2] - 25
 
 
 def test_an_unsure_mask_is_never_used(monkeypatch):
@@ -186,7 +189,8 @@ def test_a_tall_piece_is_not_cropped():
     tall.save(out, "PNG")
     canvas = Image.open(io.BytesIO(compose_on_canvas(out.getvalue())))
     assert canvas.height > 900
-    assert min(canvas.getpixel((canvas.width // 2, 3))) > 240
+    r, g, b = canvas.getpixel((canvas.width // 2, 3))
+    assert min(r, g, b) > 200  # ground above the piece, not the red piece itself
 
 
 def test_scraps_of_background_are_dropped():

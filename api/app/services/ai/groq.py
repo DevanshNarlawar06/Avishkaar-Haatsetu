@@ -86,7 +86,10 @@ def _post(path: str, attempts: list[tuple[str, str]], send) -> dict:
             log.warning(
                 "groq_refused", path=path, attempt=n + 1, model=model, status=res.status_code
             )
-            if res.status_code not in RETRYABLE:
+            # The model slipped and wrote broken JSON. That is luck, not a bad
+            # request, so the next try usually works.
+            slipped = res.status_code == 400 and "json_validate_failed" in res.text
+            if res.status_code not in RETRYABLE and not slipped:
                 break
     raise ProviderUnavailableError(f"Groq could not answer ({last})")
 

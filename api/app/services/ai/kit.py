@@ -14,6 +14,7 @@ marketing tool that makes things up publishes lies under a real person's name.
 from __future__ import annotations
 
 import json
+import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -109,11 +110,13 @@ Rules:
    how (how she made it), how_long (how long it took), special (what makes it
    special). Only include ones she actually covered.
 
-7. photo_shows, about the first photo only: "object" if it shows one
-   standalone, three-dimensional piece (a pot, lamp, toy, basket, box, idol,
-   ornament) with the whole piece in frame and background around it. "flat" for
-   cloth, sarees, shawls, rugs, paintings, close-ups, several pieces together,
-   or a piece being worn or held, and whenever you are unsure.
+7. photo_shows, about the first photo only: "object" if it shows one piece
+   with a shape of its own (a pot, lamp, toy, basket, box, idol, ornament, and
+   also a cap, bag, shoe or cushion, even when it is knitted or sewn) with the
+   whole piece in frame and background around it. A hand holding it is fine as
+   long as the hand hides little of the piece. "flat" for sarees, shawls, rugs,
+   cloth, paintings, close-ups, several pieces together, or a piece being worn
+   by a person, and whenever you are unsure.
 
 If the audio has no real description of a product, return empty titles and
 empty stories. An empty result is correct; an invented one is not.
@@ -221,6 +224,26 @@ def generate_kit_content(
         ) from exc
 
 
+# Only for a kit written without seeing the photo. A word list, because the
+# small models call a shawl an object, and a shawl that gets cut out loses its
+# cloth. Any cloth or picture word wins.
+_SHAPED = re.compile(
+    r"\b(cap|hat|beanie|bag|purse|shoe|sandal|slipper|chappal|jutti|mojari|pot|vase|lamp|diya"
+    r"|toy|doll|basket|box|bowl|cup|mug|plate|jug|bottle|idol|statue|figurine|sculpture"
+    r"|bangle|earring|cushion|pillow)(e?s)?\b",
+    re.I,
+)
+_FLAT = re.compile(
+    r"\b(shawl|stole|sar(i|ee)|dupatta|scarf|fabric|cloth|rug|carpet|mat|painting|panel|hanging"
+    r"|curtain|bedsheet|quilt|blanket|cover|set|pattachitra|warli|kalamkari)(e?s)?\b",
+    re.I,
+)
+
+
+def shows_from_title(title: str) -> Literal["object", "flat"]:
+    return "object" if _SHAPED.search(title) and not _FLAT.search(title) else "flat"
+
+
 def _groq_kit(prompt: str, words: str) -> KitContent:
     """The same kit from her words alone. Groq does not see the photos."""
     system = (
@@ -235,6 +258,7 @@ def _groq_kit(prompt: str, words: str) -> KitContent:
         raise ProviderUnavailableError(
             "Our writing helper is busy right now. Your answers are safe, please try again."
         ) from exc
+    kit.photo_shows = shows_from_title(kit.listing.title_en)
     log.info("kit_written_by_groq")
     return kit
 

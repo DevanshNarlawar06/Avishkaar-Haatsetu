@@ -24,7 +24,6 @@ log = get_logger(__name__)
 
 MODEL = Path(__file__).parent / "models" / "u2netp.onnx"
 MAX_SIDE = 1600
-GROUND = (250, 248, 245)
 
 
 def normalise(data: bytes, max_side: int = MAX_SIDE) -> bytes:
@@ -142,7 +141,7 @@ def mask_is_sure(m) -> bool:
 
 
 def cut_out(data: bytes) -> bytes | None:
-    """The object on a clean ground with a soft shadow, or None when unsure."""
+    """The object on the warm studio ground with soft shadows, or None when unsure."""
     from PIL import Image
 
     from app.services.images.enhance import compose_on_canvas
@@ -160,7 +159,7 @@ def cut_out(data: bytes) -> bytes | None:
     cut.putalpha(big)
     buffer = io.BytesIO()
     cut.save(buffer, "PNG")
-    return compose_on_canvas(buffer.getvalue(), background=GROUND)
+    return compose_on_canvas(buffer.getvalue())
 
 
 def studio(data: bytes, standalone: bool) -> tuple[bytes, str]:

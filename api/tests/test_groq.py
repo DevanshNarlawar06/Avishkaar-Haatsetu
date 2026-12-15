@@ -115,3 +115,29 @@ def test_an_english_screen_does_not_force_english_ears(fake_groq):
     state["handler"] = handler
     assert groq.transcribe(b"RIFF", "audio/wav", "en") == "मैं भुजोड़ी से हूँ"
     assert b'name="language"' not in bodies[0] and len(bodies) == 2
+
+
+def test_broken_json_from_the_model_is_tried_again(fake_groq):
+    state, _ = fake_groq
+    answers = [
+        httpx.Response(400, json={"error": {"code": "json_validate_failed"}}),
+        httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": true}'}}]}),
+    ]
+    state["handler"] = lambda r: answers.pop(0)
+    assert groq.json_answer("system", "user") == {"ok": True}
+    assert not answers
+
+
+@pytest.mark.parametrize(
+    ("title", "shows"),
+    [
+        ("Handmade Woolen Cap", "object"),
+        ("Velvet Juttis", "object"),
+        ("Pashmina Stole with Elephant", "flat"),
+        ("Embroidered Cushion Cover", "flat"),
+        ("Madhubani Painting of a Pot", "flat"),
+        ("Something new", "flat"),
+    ],
+)
+def test_unseen_photo_is_cut_out_only_for_shaped_pieces(title, shows):
+    assert kit.shows_from_title(title) == shows
