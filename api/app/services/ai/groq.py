@@ -22,6 +22,7 @@ import httpx
 from app.core.config import settings
 from app.core.errors import ProviderUnavailableError
 from app.core.logging import get_logger
+from app.services.ai import script
 
 log = get_logger(__name__)
 
@@ -120,6 +121,10 @@ def transcribe(audio: bytes, mime: str, language: str | None = None) -> str:
         data = {"model": model, "response_format": "verbose_json", "temperature": "0"}
         if lang in WHISPER_LANGS:
             data["language"] = lang
+            # Whisper copies its prompt's script: a Marathi line keeps a
+            # Marathi answer in Devanagari instead of Latin letters.
+            if lang in script.WHISPER_PROMPT:
+                data["prompt"] = script.WHISPER_PROMPT[lang]
         return client.post(
             "/audio/transcriptions",
             headers={"Authorization": f"Bearer {key}"},

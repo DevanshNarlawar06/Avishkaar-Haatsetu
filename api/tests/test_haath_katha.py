@@ -552,3 +552,23 @@ def test_translate_returns_the_text_when_no_provider_answers(ctx, monkeypatch):
     assert r.status_code == 200 and r.json()["texts"] == ["Hello there"]
     bad = client.post("/api/v1/i18n/translate", json={"target": "xx", "texts": ["a"]})
     assert bad.status_code >= 400
+
+
+def test_a_name_in_her_script_is_stored_in_english_too(ctx, monkeypatch):
+    from app.services.ai import answers
+
+    monkeypatch.setattr(answers, "to_latin", lambda text, language=None: "Devansh")
+    client = ctx["client"]
+    phone = "+919800011133"
+    client.post("/api/v1/auth/otp/request", json={"phone": phone})
+    token = client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": "123456"}).json()
+    h = {"Authorization": f"Bearer {token['access_token']}"}
+
+    body = {"name": "देवांश", "spoken_language": "mr"}
+    p = client.patch("/api/v1/profile", json=body, headers=h).json()
+    assert (p["name"], p["name_local"], p["spoken_language"]) == ("Devansh", "देवांश", "mr")
+
+    # Heard by voice: the screen sends both forms, no model call needed.
+    body = {"name": "Lakshmi", "name_local": "లక్ష్మి", "spoken_language": "te"}
+    p = client.patch("/api/v1/profile", json=body, headers=h).json()
+    assert (p["name"], p["name_local"]) == ("Lakshmi", "లక్ష్మి")
