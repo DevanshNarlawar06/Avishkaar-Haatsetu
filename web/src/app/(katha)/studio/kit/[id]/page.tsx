@@ -27,10 +27,11 @@ import {
 } from "lucide-react";
 
 import { Compare, ErrorNote, Listen, PassportCover, Shell, Sheet, Skeleton, StepList, useToast, vars } from "@/components/katha/ui";
+import { BRAND } from "@/lib/brand";
 import { api, type Channel, type Job, type Kit, passportQrUrl, type Post, type Profile, rupees } from "@/lib/katha/api";
 
 const CHANNELS: { id: Channel; hi: string; en: string; icon: typeof Store; note: string }[] = [
-  { id: "page", hi: "मेरा पेज", en: "My HaatSetu page", icon: Store, note: "Goes live right away" },
+  { id: "page", hi: "मेरा पेज", en: "My page and the Bazaar shop", icon: Store, note: "Goes live right away in both" },
   { id: "whatsapp_status", hi: "व्हाट्सऐप स्टेटस", en: "WhatsApp Status", icon: MessageCircle, note: "You tap Share on your phone" },
   { id: "whatsapp_chat", hi: "पुराने ग्राहक", en: "Past buyers on WhatsApp", icon: Send, note: "Sent from your own number" },
   { id: "instagram", hi: "इंस्टाग्राम", en: "Instagram", icon: Camera, note: "Caption is copied for you" },
@@ -89,7 +90,9 @@ export default function KitPage() {
       const t = setTimeout(load, 300);
       return () => clearTimeout(t);
     }
-    const t = setTimeout(() => api.job(job.id).then(setJob).catch(() => {}), 1100);
+    // A failed poll sets a fresh copy, so the next one still runs: one dropped
+    // request on a weak signal used to freeze this screen for good.
+    const t = setTimeout(() => api.job(job.id).then(setJob).catch(() => setJob({ ...job })), 1100);
     return () => clearTimeout(t);
   }, [job, kit?.status, load]);
 
@@ -256,6 +259,7 @@ export default function KitPage() {
                 <PostRow
                   key={post.id}
                   post={post}
+                  productId={kit.product?.id}
                   onChange={(u) => setPosts(posts.map((x) => (x.id === u.id ? u : x)))}
                   onToast={toast}
                 />
@@ -766,7 +770,7 @@ function ShareChoices({ kit, posts, onDone }: { kit: Kit; posts: Post[]; onDone:
   );
 }
 
-function PostRow({ post, onChange, onToast }: { post: Post; onChange: (p: Post) => void; onToast: (m: string) => void }) {
+function PostRow({ post, productId, onChange, onToast }: { post: Post; productId?: string; onChange: (p: Post) => void; onToast: (m: string) => void }) {
   const channel = CHANNELS.find((c) => c.id === post.channel) ?? CHANNELS[0];
   const sp = post.share_payload ?? {};
   const [busy, setBusy] = useState(false);
@@ -854,6 +858,11 @@ function PostRow({ post, onChange, onToast }: { post: Post; onChange: (p: Post) 
       {post.state === "published" && post.channel === "page" && (sp.url || post.link) && (
         <a href={sp.url ?? post.link} target="_blank" rel="noreferrer" className="mt-1.5 block truncate pl-8 text-sm text-[var(--clay)] underline">
           {(sp.url ?? post.link).replace(/^https?:\/\//, "")}
+        </a>
+      )}
+      {post.state === "published" && post.channel === "page" && productId && (
+        <a href={`${BRAND.bazaar}/item/${productId}`} target="_blank" rel="noreferrer" className="block py-1.5 pl-8 text-sm text-[var(--clay)] underline">
+          बाज़ार में देखो · See it in the Bazaar
         </a>
       )}
       {error && (

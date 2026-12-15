@@ -10,7 +10,7 @@ import uuid
 from contextlib import asynccontextmanager
 
 import structlog
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
@@ -120,13 +120,19 @@ from app.api.v1.routes.public import links as _links  # noqa: E402
 
 app.include_router(_links)
 
-# Kit media when Supabase is not configured (local development and demos).
-from fastapi.staticfiles import StaticFiles  # noqa: E402
+# Kit media when Supabase Storage is not configured.
+from fastapi.responses import FileResponse  # noqa: E402
 
-from app.services.marketing.media import media_root  # noqa: E402
+from app.services.marketing import media  # noqa: E402
 
-media_root().mkdir(parents=True, exist_ok=True)
-app.mount("/media", StaticFiles(directory=str(media_root())), name="media")
+
+@app.api_route("/media/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+def serve_media(path: str) -> FileResponse:
+    found = media.local_file(path)
+    if found is None:
+        raise HTTPException(status_code=404, detail="No such file")
+    # Every save gets a fresh name, so a file never changes under its URL.
+    return FileResponse(found, headers={"cache-control": "public, max-age=31536000, immutable"})
 
 
 @app.get("/", include_in_schema=False)

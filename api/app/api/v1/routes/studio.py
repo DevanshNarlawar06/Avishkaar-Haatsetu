@@ -7,7 +7,7 @@ services/marketing/acting.py, so a helper can do exactly what a helper may do.
 import re
 import secrets
 import uuid
-from datetime import UTC
+from datetime import UTC, timedelta
 from typing import Annotated
 from urllib.parse import quote
 
@@ -29,6 +29,8 @@ from app.models.marketing import (
     EventType,
     HelperLink,
     Job,
+    JobStatus,
+    KitStatus,
     MarketingKit,
     Order,
     Post,
@@ -56,7 +58,7 @@ from app.schemas.marketing import (
     VoiceProfileOut,
 )
 from app.services.ai import kit as kit_ai
-from app.services.marketing import audit, events, posts
+from app.services.marketing import audit, events, jobs, posts
 from app.services.marketing.acting import resolve_artisan
 from app.services.marketing.views import get_profile, job_out, kit_out, post_out, profile_out
 
@@ -66,6 +68,10 @@ PostStateFilter = Annotated[PostState | None, Query()]
 
 
 # --- Jobs ------------------------------------------------------------------
+
+
+# No single step takes this long, so a job this quiet is dead.
+STALE = timedelta(minutes=5)
 
 
 @router.get("/jobs/{job_id}", response_model=JobOut)
@@ -79,6 +85,14 @@ def get_job(job_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> JobOut
         kit = session.exec(select(MarketingKit).where(MarketingKit.job_id == job.id)).first()
         if kit is None or kit.artisan_id != user.id:
             raise NotFoundError("No such job").as_http()
+    if job.status in (JobStatus.QUEUED, JobStatus.RUNNING) and utcnow() - job.updated_at > STALE:
+        # Jobs run inside the server process, so a restart kills them silently.
+        # Say so, rather than leave her watching a spinner for ever.
+        kit = session.exec(select(MarketingKit).where(MarketingKit.job_id == job.id)).first()
+        if kit is not None and kit.status == KitStatus.PROCESSING:
+            kit.status = KitStatus.READY if kit.story_hi else KitStatus.FAILED
+            session.add(kit)
+        jobs.fail(session, job, "This was interrupted. Please try again.")
     return job_out(job)
 
 

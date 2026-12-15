@@ -31,7 +31,9 @@ from app.services.pricing import PriceInput, suggest_price
 
 log = get_logger(__name__)
 
-KIT_STEPS = ("upload", "studio", "story", "price", "passport")
+# The story comes first: the same call looks at the photo and tells the studio
+# whether its background may be cut away.
+KIT_STEPS = ("upload", "story", "studio", "price", "passport")
 
 
 def profile_context(session: Session, artisan_id: uuid.UUID) -> dict:
@@ -48,20 +50,31 @@ def profile_context(session: Session, artisan_id: uuid.UUID) -> dict:
     }
 
 
-def _studio(kit: MarketingKit, images: list[tuple[bytes, str]]) -> tuple[str | None, str]:
-    """Redraw the first photo on a clean ground. Returns (url, method)."""
-    from app.services.images import generate
+def _studio(
+    kit: MarketingKit, images: list[tuple[bytes, str]], standalone: bool
+) -> tuple[str | None, str]:
+    """Her first photo, ready to sell with. Returns (url, method).
+
+    The generative studio when the Gemini key is billed, else our own cutout
+    for a standalone object, else the same photo with better light and colour.
+    """
+    from app.services.images import cutout, generate
 
     if not images:
         return None, "none"
     data, mime = images[0]
     try:
-        enhanced = generate.enhance(data, label=kit.story_en or "", mime_type=mime)
+        picture = generate.enhance(data, label=kit.story_en or "", mime_type=mime)
+        ext, kind, method = "png", "image/png", "generative"
     except AppError as exc:
-        log.warning("kit_studio_skipped", kit_id=str(kit.id), reason=exc.message[:120])
-        return None, "original"
-    url = media.save(enhanced, media.kit_path(str(kit.id), "studio", "png"), "image/png")
-    return url, "generative"
+        log.info("kit_studio_not_generative", kit_id=str(kit.id), reason=exc.message[:120])
+        try:
+            picture, method = cutout.studio(data, standalone)
+            ext, kind = "jpg", "image/jpeg"
+        except Exception as exc2:  # noqa: BLE001 - her own photo always works
+            log.warning("kit_studio_skipped", kit_id=str(kit.id), reason=str(exc2)[:120])
+            return None, "original"
+    return media.save(picture, media.kit_path(str(kit.id), "studio", ext), kind), method
 
 
 def _apply_content(kit: MarketingKit, product: Product, content: kit_ai.KitContent) -> None:
@@ -191,9 +204,36 @@ def run_kit_job(
 
         try:
             revising = instruction is not None
+            jobs.set_step(session, job, "story", jobs.RUNNING)
+            previous = None
+            if revising:
+                previous = {
+                    "story_hi": kit.story_hi,
+                    "captions": kit.captions,
+                    "title": product.title_hi,
+                }
+            content = kit_ai.generate_kit_content(
+                audio,
+                audio_mime,
+                images,
+                profile=profile_context(session, kit.artisan_id),
+                language_hint=kit.language,
+                instruction=instruction,
+                previous=previous,
+                answers=answers,
+            )
+            _apply_content(kit, product, content)
+            if answers:
+                # Her own words, not the model's copy of them. "Change it"
+                # later works from this.
+                kit.transcript = "\n".join(answers.values())
+            session.add(kit)
+            session.add(product)
+            jobs.set_step(session, job, "story", jobs.DONE)
+
             if not revising:
                 jobs.set_step(session, job, "studio", jobs.RUNNING)
-                url, method = _studio(kit, images)
+                url, method = _studio(kit, images, content.photo_shows == "object")
                 if url:
                     kit.post_image_url = url
                     session.add(
@@ -219,29 +259,6 @@ def run_kit_job(
                             )
                         )
                 jobs.set_step(session, job, "studio", jobs.DONE if url else jobs.SKIPPED, method)
-
-            jobs.set_step(session, job, "story", jobs.RUNNING)
-            previous = None
-            if revising:
-                previous = {
-                    "story_hi": kit.story_hi,
-                    "captions": kit.captions,
-                    "title": product.title_hi,
-                }
-            content = kit_ai.generate_kit_content(
-                audio,
-                audio_mime,
-                images,
-                profile=profile_context(session, kit.artisan_id),
-                language_hint=kit.language,
-                instruction=instruction,
-                previous=previous,
-                answers=answers,
-            )
-            _apply_content(kit, product, content)
-            session.add(kit)
-            session.add(product)
-            jobs.set_step(session, job, "story", jobs.DONE)
 
             jobs.set_step(session, job, "price", jobs.RUNNING)
             priced = apply_pricing(session, product)
@@ -279,7 +296,7 @@ def run_kit_job(
                 kit.status = KitStatus.FAILED if not kit.story_hi else KitStatus.READY
                 session.add(kit)
             jobs.fail(session, job, exc.message)
-        except Exception as exc:  # noqa: BLE001 - a job must always end in a state
+        except Exception:  # noqa: BLE001 - a job must always end in a state
             log.exception("kit_job_crashed", kit_id=str(kit_id))
             session.rollback()
             kit = session.get(MarketingKit, kit_id)
@@ -287,4 +304,4 @@ def run_kit_job(
             if kit is not None:
                 kit.status = KitStatus.FAILED if not kit.story_hi else KitStatus.READY
                 session.add(kit)
-            jobs.fail(session, job, f"Something went wrong: {exc}")
+            jobs.fail(session, job, "Something went wrong on our side. Please try again.")

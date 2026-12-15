@@ -13,6 +13,8 @@ export const BRAND = {
   description:
     "Artisans speak about their work and HaatSetu turns it into a listing, a fair price and a signed Craft Passport that any buyer can check. Nothing goes out without the maker's yes.",
   console: "Rural Livelihoods Programme Console",
+  /** The marketplace (marketplace/). Pieces on a maker's page are sold there too. */
+  bazaar: "https://haatsetu-bazaar.vercel.app",
   repo: "https://github.com/DevanshNarlawar06/Avishkaar-Haatsetu",
   apk: "https://github.com/DevanshNarlawar06/Avishkaar-Haatsetu/raw/main/submission/HaatSetu.apk",
 } as const;

@@ -164,7 +164,7 @@ def test_kit_is_built_priced_and_passported(ctx):
     assert job["status"] == "done", job
     states = {s["key"]: s["state"] for s in job["steps"]}
     assert states["upload"] == "done" and states["story"] == "done" and states["passport"] == "done"
-    assert states["studio"] == "skipped"  # no image model: originals are used
+    assert states["studio"] == "done"  # no image model: her photo is tidied instead
     assert "reel" not in states  # reels are a separate, optional engine
 
     kit = ctx["client"].get(f"/api/v1/kits/{kit_id}", headers=ctx["auth"]("meena")).json()
@@ -367,6 +367,28 @@ def test_public_maker_page_and_passport(ctx):
 
     qr = ctx["client"].get(f"/api/v1/passports/{kit['product']['id']}/qr.svg")
     assert qr.status_code == 200 and qr.headers["content-type"].startswith("image/svg")
+
+
+def test_posting_to_her_page_lists_the_piece_on_the_marketplace(ctx):
+    kit = ready_kit(ctx)
+    client = ctx["client"]
+    client.patch("/api/v1/profile", headers=ctx["auth"]("meena"), json={"craft": "Madhubani"})
+    assert client.get("/api/v1/catalog/products").json()["total"] == 0  # not before her yes
+    client.post(
+        "/api/v1/posts",
+        headers=ctx["auth"]("meena"),
+        json={"kit_id": kit["id"], "channels": ["page"], "approve": True},
+    )
+    listing = client.get("/api/v1/catalog/products")
+    item = listing.json()["items"][0]
+    assert item["id"] == kit["product"]["id"]
+    assert item["artisan"]["slug"] == "meena-devi-ranti"
+    assert item["artisan"]["village"] == "Ranti"
+    assert item["wage_share"] == 12 * settings.FAIR_WAGE_PER_HOUR
+    assert item["has_passport"] is True
+    assert "+9198" not in listing.text
+    one = client.get(f"/api/v1/catalog/products/{item['id']}").json()
+    assert one["artisan"] == item["artisan"] and one["has_passport"] is True
 
 
 def test_enquiry_needs_consent_then_reaches_her_translated(ctx):

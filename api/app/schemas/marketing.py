@@ -298,6 +298,7 @@ class PublicPassport(BaseModel):
     maker_name: str
     maker_slug: str | None = None
     village: str | None = None
+    district: str | None = None
     beneficiary_verified: bool = False
     product: PublicProduct
     money: dict | None = None

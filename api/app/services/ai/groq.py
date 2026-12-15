@@ -31,6 +31,12 @@ BASE = "https://api.groq.com/openai/v1"
 WHISPER_LANGS = {
     "en", "hi", "bn", "mr", "te", "ta", "gu", "ur", "kn", "ml", "pa", "as", "ne", "sd", "sa",
 }
+# Whisper's own names for them. Urdu is left out on purpose: spoken, it is the
+# same as Hindi, and its script would surprise someone who did not choose it.
+DETECTED_OK = {
+    "english", "hindi", "bengali", "marathi", "telugu", "tamil", "gujarati", "kannada",
+    "malayalam", "punjabi", "assamese", "nepali", "sindhi", "sanskrit",
+}
 # Hand over to the next key or model on these; anything else is a real error.
 RETRYABLE = {401, 403, 408, 409, 413, 429, 500, 502, 503, 504}
 
@@ -80,7 +86,10 @@ def _post(path: str, attempts: list[tuple[str, str]], send) -> dict:
             log.warning(
                 "groq_refused", path=path, attempt=n + 1, model=model, status=res.status_code
             )
-            if res.status_code not in RETRYABLE:
+            # The model slipped and wrote broken JSON. That is luck, not a bad
+            # request, so the next try usually works.
+            slipped = res.status_code == 400 and "json_validate_failed" in res.text
+            if res.status_code not in RETRYABLE and not slipped:
                 break
     raise ProviderUnavailableError(f"Groq could not answer ({last})")
 
@@ -92,15 +101,23 @@ def _attempts(models: list[str]) -> list[tuple[str, str]]:
 
 
 def transcribe(audio: bytes, mime: str, language: str | None = None) -> str:
-    """Audio to text in the language spoken. Raises ProviderUnavailableError."""
+    """Audio to text in the language spoken. Raises ProviderUnavailableError.
+
+    `language` is what her screen is in, which is not always what she speaks:
+    many people keep the app in English and talk in Hindi. Whisper told to
+    expect English then invents an English sentence ("I'm a village from the
+    village"). So English is never forced, only detected.
+    """
     if not available():
         raise ProviderUnavailableError("No Groq key is set")
     mime = (mime or "audio/wav").split(";")[0].strip().lower()
     filename = f"voice.{EXT.get(mime, 'wav')}"
     lang = (language or "").split("-")[0].lower()
+    if lang == "en":
+        lang = ""
 
     def send(client: httpx.Client, key: str, model: str) -> httpx.Response:
-        data = {"model": model, "response_format": "json", "temperature": "0"}
+        data = {"model": model, "response_format": "verbose_json", "temperature": "0"}
         if lang in WHISPER_LANGS:
             data["language"] = lang
         return client.post(
@@ -110,7 +127,13 @@ def transcribe(audio: bytes, mime: str, language: str | None = None) -> str:
             files={"file": (filename, audio, mime)},
         )
 
-    out = _post("transcribe", _attempts(_list(settings.GROQ_STT_MODELS)), send)
+    attempts = _attempts(_list(settings.GROQ_STT_MODELS))
+    out = _post("transcribe", attempts, send)
+    detected = str(out.get("language") or "").lower()
+    if not lang and detected and detected not in DETECTED_OK:
+        # Short Hindi clips get detected as Urdu, or as something far away.
+        lang = "hi"
+        out = _post("transcribe", attempts, send)
     text = (out.get("text") or "").strip()
     log.info("groq_heard", chars=len(text), language=lang or "auto")
     return text

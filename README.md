@@ -8,7 +8,7 @@
 
 A marketing engine for India's makers.
 
-[**Open the app**](https://haathsetu.vercel.app) · [**Landing page**](https://haathsetu.vercel.app/landing) · [**Download the Android APK**](https://github.com/DevanshNarlawar06/Tech-4-Bharat-Haathsetu/raw/main/submission/HaatSetu.apk) · [**Watch the film**](https://haathsetu.vercel.app/media/haatsetu-film.mp4)
+[**Open the app**](https://haathsetu.vercel.app) · [**Landing page**](https://haathsetu.vercel.app/landing) · [**Shop the Bazaar**](https://haatsetu-bazaar.vercel.app) · [**Download the Android APK**](https://github.com/DevanshNarlawar06/Tech-4-Bharat-Haathsetu/raw/main/submission/HaatSetu.apk) · [**Watch the film**](https://haathsetu.vercel.app/media/haatsetu-film.mp4)
 
 </div>
 
@@ -182,7 +182,7 @@ Scan the QR code on the tag. You see who made the piece, where, and how many hou
 
 Open [`/console`](https://haathsetu.vercel.app/console) to see verification, beneficiaries, clusters and passports.
 
-> **Note:** the website is live, but its server still runs on the team's own computer. The app works on a computer where the server is running.
+> **Note:** the server is hosted on Render's free plan and sleeps when nobody uses it. The first visit can take about a minute.
 
 ## Run it yourself
 
@@ -223,6 +223,7 @@ To check that everything is up, open `/status` on the website. To host your own 
 
 | Folder | What it is |
 | --- | --- |
+| `marketplace/` | HaatSetu Bazaar, the buyers' shop: browse, swipe, bag and checkout |
 | `web/` | Website: artisan app, landing page, console, maker and passport pages |
 | `api/` | Server: listings, photos, pricing, posts, reels, Craft Passport |
 | `mobile_app/` | Android app |

@@ -39,7 +39,10 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.5-flash"
     # Tried in order when GEMINI_MODEL is busy (503/429). See services/ai/gemini_call.py.
-    GEMINI_FALLBACK_MODELS: str = "gemini-3.6-flash,gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite"
+    # The lite models answer in seconds; 3.8-flash is last because it often hangs.
+    GEMINI_FALLBACK_MODELS: str = (
+        "gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash"
+    )
 
     # Separate key for the voice to listing call, so it can sit on a project
     # with no billing and stay on the free tier.
@@ -65,7 +68,7 @@ class Settings(BaseSettings):
     # limited or refused, the second is tried, then Gemini as before.
     GROQ_API_KEY: str = ""
     GROQ_API_KEY_FALLBACK: str = ""
-    GROQ_STT_MODELS: str = "whisper-large-v3-turbo,whisper-large-v3"
+    GROQ_STT_MODELS: str = "whisper-large-v3,whisper-large-v3-turbo"
     # Small text step after the transcript (pull out profile fields).
     GROQ_TEXT_MODELS: str = "openai/gpt-oss-120b,openai/gpt-oss-20b"
 

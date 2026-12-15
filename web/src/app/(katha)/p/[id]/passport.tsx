@@ -71,7 +71,7 @@ export default function PassportView({ productId }: { productId: string }) {
   const maker = data?.maker_name ?? (offline?.maker as string) ?? "the maker";
   const first = maker.split(" ")[0];
   const village = data?.village ?? (offline?.vill as string | undefined);
-  const place = [village, data?.state_code ?? (offline?.dist as string | undefined)].filter(Boolean).join(", ");
+  const place = [village, (offline?.dist as string | undefined) ?? data?.district, data?.state_code].filter(Boolean).join(", ");
   const hours = data?.hours_of_work ?? (offline?.hours as number | undefined);
   const title = p?.title_en || p?.title_hi || (offline?.title as string) || "Handmade piece";
   const craft = data?.craft || (offline?.mat as string | undefined) || p?.material;

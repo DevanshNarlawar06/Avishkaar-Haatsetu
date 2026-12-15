@@ -18,17 +18,18 @@ want its asymmetry corrected, because that asymmetry is the product.
 """
 
 FLATLAY_PROMPT = """Turn this photograph of a single product into a clean product image of
-it, on a pure white background.
+it, on a pale warm studio background.
 
 The object is: {label}
 
 Produce:
 - The object presented front facing and upright, as in a catalogue listing,
   filling most of the frame with a small even margin.
-- A background of pure white, #FFFFFF, edge to edge. No gradient, no vignette,
-  no floor line, no surface texture, no props.
-- A soft contact shadow directly beneath the object where it would rest. Nothing
-  more dramatic than that.
+- A very subtle, smooth gradient background, edge to edge: pale yellow #FFF7DE
+  at the top left to soft orange #FCE1BE at the bottom right. No floor line, no
+  surface texture, no props, and none of this warmth tinting the object.
+- A soft brown shadow falling slightly down and to the right, with a tighter
+  contact shadow where the object rests. Nothing more dramatic than that.
 
 Remove entirely: hands, fingers, the table, cloth, floor, wall, packaging, price
 tags, and any neighbouring object that appears in the frame.

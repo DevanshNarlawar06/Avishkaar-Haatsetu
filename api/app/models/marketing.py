@@ -315,3 +315,18 @@ class Reel(SQLModel, table=True):
     error: str | None = Field(default=None)
     created_at: datetime = Field(default_factory=utcnow, nullable=False)
     updated_at: datetime = Field(default_factory=utcnow, nullable=False)
+
+
+class MediaFile(SQLModel, table=True):
+    """A photo, voice note or reel, when there is no Supabase Storage key.
+
+    Render's disk is wiped on every restart, so files kept only there vanish.
+    See services/marketing/media.py.
+    """
+
+    __tablename__ = "media_files"
+
+    path: str = Field(primary_key=True, max_length=300)
+    content_type: str = Field(max_length=100)
+    data: bytes
+    created_at: datetime = Field(default_factory=utcnow, nullable=False)

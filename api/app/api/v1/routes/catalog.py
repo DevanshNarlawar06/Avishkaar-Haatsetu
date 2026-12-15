@@ -10,8 +10,10 @@ from sqlmodel import col, func, select
 
 from app.api.deps import SessionDep
 from app.core.errors import NotFoundError
-from app.models.artisan import User
+from app.models.artisan import ArtisanProfile, User
+from app.models.passport import CraftPassport
 from app.models.product import Product, ProductImage, ProductStatus
+from app.services.pricing.floor import compute_floor
 
 router = APIRouter(prefix="/catalog", tags=["catalog"])
 
@@ -20,6 +22,8 @@ def _product_json(
     product: Product,
     artisan: User,
     images: Sequence[ProductImage],
+    profile: ArtisanProfile | None = None,
+    has_passport: bool = False,
 ) -> dict[str, Any]:
     """Convert a product and its related data into frontend JSON."""
 
@@ -32,6 +36,14 @@ def _product_json(
 
     if primary_image is None and images:
         primary_image = images[0].original_url
+
+    wage_share = None
+    if product.hours_of_work is not None:
+        wage_share = compute_floor(
+            product.material_cost or 0,
+            product.hours_of_work,
+            profile.wage_per_hour if profile else None,
+        ).labour_cost
 
     return {
         "id": str(product.id),
@@ -57,7 +69,21 @@ def _product_json(
         "artisan": {
             "id": str(artisan.id),
             "name": artisan.name,
+            # What the marketplace needs to show who made it and to send an
+            # order to them. Never a phone number.
+            "slug": profile.slug if profile else None,
+            "village": profile.village if profile else None,
+            "district": profile.district if profile else None,
+            "state_code": profile.state_code if profile and profile.state_code != "XX" else None,
+            "craft": profile.craft if profile else None,
+            "years_experience": profile.years_experience if profile else None,
+            "story_en": profile.story_en if profile else None,
+            "is_verified": bool(profile and profile.is_verified),
         },
+        "hours_of_work": product.hours_of_work,
+        "material_cost": product.material_cost,
+        "wage_share": wage_share,
+        "has_passport": has_passport,
         "primary_image_url": primary_image,
         "images": [
             {
@@ -72,6 +98,14 @@ def _product_json(
         "created_at": product.created_at,
         "updated_at": product.updated_at,
     }
+
+
+def _passported(session: SessionDep, product_ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
+    return set(
+        session.exec(
+            select(CraftPassport.product_id).where(col(CraftPassport.product_id).in_(product_ids))
+        ).all()
+    )
 
 
 @router.get("/products")
@@ -89,15 +123,16 @@ def list_catalog_products(
     ).one()
 
     rows = session.exec(
-        select(Product, User)
+        select(Product, User, ArtisanProfile)
         .join(User, Product.artisan_id == User.id)
+        .outerjoin(ArtisanProfile, ArtisanProfile.user_id == User.id)
         .where(Product.status == ProductStatus.PUBLISHED)
         .order_by(col(Product.created_at).desc())
         .limit(limit)
         .offset(offset)
     ).all()
 
-    product_ids = [product.id for product, _ in rows]
+    product_ids = [product.id for product, _, _ in rows]
 
     images_by_product: dict[uuid.UUID, list[ProductImage]] = defaultdict(list)
 
@@ -111,13 +146,17 @@ def list_catalog_products(
         for image in images:
             images_by_product[image.product_id].append(image)
 
+    passported = _passported(session, product_ids) if product_ids else set()
+
     items = [
         _product_json(
             product,
             artisan,
             images_by_product.get(product.id, []),
+            profile,
+            product.id in passported,
         )
-        for product, artisan in rows
+        for product, artisan, profile in rows
     ]
 
     return {
@@ -136,8 +175,9 @@ def get_catalog_product(
     """Return one published product by ID."""
 
     row = session.exec(
-        select(Product, User)
+        select(Product, User, ArtisanProfile)
         .join(User, Product.artisan_id == User.id)
+        .outerjoin(ArtisanProfile, ArtisanProfile.user_id == User.id)
         .where(
             Product.id == product_id,
             Product.status == ProductStatus.PUBLISHED,
@@ -147,7 +187,7 @@ def get_catalog_product(
     if row is None:
         raise NotFoundError("Product not found").as_http()
 
-    product, artisan = row
+    product, artisan, profile = row
 
     images = session.exec(
         select(ProductImage)
@@ -155,4 +195,6 @@ def get_catalog_product(
         .order_by(col(ProductImage.position))
     ).all()
 
-    return _product_json(product, artisan, images)
+    return _product_json(
+        product, artisan, images, profile, bool(_passported(session, [product.id]))
+    )

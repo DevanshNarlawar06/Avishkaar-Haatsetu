@@ -20,6 +20,7 @@ from app.models.base import utcnow
 from app.models.marketing import Job, KitStatus, MarketingKit
 from app.models.product import Product, ProductStatus
 from app.schemas.marketing import KitCreated, KitOut, KitUpdate
+from app.services.images.cutout import normalise
 from app.services.marketing import audit, jobs, media
 from app.services.marketing.acting import resolve_artisan
 from app.services.marketing.kits import KIT_STEPS, apply_pricing, run_kit_job
@@ -30,7 +31,7 @@ router = APIRouter(prefix="/kits", tags=["kits"])
 log = get_logger(__name__)
 
 MAX_AUDIO_BYTES = 15 * 1024 * 1024
-MAX_PHOTO_BYTES = 12 * 1024 * 1024
+MAX_PHOTO_BYTES = 20 * 1024 * 1024
 MAX_PHOTOS = 3
 
 
@@ -81,9 +82,21 @@ async def create_kit(
     artisan = resolve_artisan(session, user, artisan_id)
 
     existing = session.exec(select(MarketingKit).where(MarketingKit.client_id == client_id)).first()
+    if existing is not None and existing.artisan_id != artisan.id:
+        raise AppError("This client_id is already used").as_http()
+    if existing is not None and existing.status == KitStatus.FAILED:
+        # "Try again" after a failure comes with the same id. Handing back the
+        # failed kit trapped her there whatever she said, so start afresh.
+        retired = f"failed:{existing.id.hex}"
+        existing.client_id = retired
+        session.add(existing)
+        old = session.get(Product, existing.product_id) if existing.product_id else None
+        if old is not None:
+            old.client_id = retired
+            session.add(old)
+        session.flush()
+        existing = None
     if existing is not None:
-        if existing.artisan_id != artisan.id:
-            raise AppError("This client_id is already used").as_http()
         job = session.get(Job, existing.job_id) if existing.job_id else None
         return KitCreated(
             kit=kit_out(session, existing), job=job_out(job) if job else None, reused=True
@@ -111,7 +124,11 @@ async def create_kit(
             continue
         if len(data) > MAX_PHOTO_BYTES:
             raise AppError("A photo is too large").as_http()
-        images.append((data, sniff_type(data, photo.content_type, photo.filename) or "image/jpeg"))
+        # Upright and a sensible size, once, before anything stores or sends it.
+        try:
+            images.append((await run_in_threadpool(normalise, data), "image/jpeg"))
+        except AppError as exc:
+            raise exc.as_http() from exc
     if not images:
         raise AppError("Add at least one photo").as_http()
 
@@ -283,7 +300,7 @@ async def revise_kit(
     kit = _owned_kit(session, kit_id, artisan.id)
     if kit.status == KitStatus.PROCESSING:
         raise AppError("This kit is still being made").as_http()
-    if not kit.audio_url:
+    if not kit.audio_url and not kit.transcript:
         raise AppError("This kit has no voice note to work from").as_http()
 
     note = (instruction or "").strip()
@@ -299,10 +316,22 @@ async def revise_kit(
     if not note:
         raise AppError("Say or type what to change").as_http()
 
-    audio_bytes = await run_in_threadpool(media.load, kit.audio_url)
+    # Work from her words when we have them; the recording only when we do not.
+    audio_bytes, said = b"", None
+    if kit.transcript:
+        said = {"said": kit.transcript}
+    else:
+        try:
+            audio_bytes = await run_in_threadpool(media.load, kit.audio_url)
+        except AppError as exc:
+            raise exc.as_http() from exc
     images = []
     for url in kit.image_urls or []:
-        data = await run_in_threadpool(media.load, url)
+        try:
+            data = await run_in_threadpool(media.load, url)
+        except AppError:
+            log.warning("kit_photo_missing", kit_id=str(kit.id))
+            continue
         images.append((data, sniff_type(data, None, url) or "image/jpeg"))
 
     job = jobs.create_job(session, "kit_revise", user.id, ("story", "price"))
@@ -321,6 +350,6 @@ async def revise_kit(
     )
     session.commit()
 
-    background.add_task(run_kit_job, job.id, kit.id, audio_bytes, "audio/wav", images, note)
+    background.add_task(run_kit_job, job.id, kit.id, audio_bytes, "audio/wav", images, note, said)
     session.refresh(kit)
     return KitCreated(kit=kit_out(session, kit), job=job_out(job))

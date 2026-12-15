@@ -204,5 +204,6 @@ class TestVerificationDocumentUrls:
         from app.api.v1.routes import ministry
 
         monkeypatch.setattr(ministry.supabase, "signed_url", lambda *a, **k: None)
+        monkeypatch.setattr(ministry.settings, "SUPABASE_URL", "https://x.supabase.co")
         # Falls back rather than raising: a reviewer sees a broken panel, not a 500.
         assert self._format("verification/uid/identity.jpg").startswith("http")
