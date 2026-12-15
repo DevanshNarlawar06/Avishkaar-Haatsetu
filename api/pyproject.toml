@@ -45,6 +45,8 @@ dependencies = [
 deploy = [
   "google-genai>=1.0",
   "pillow>=11.0",
+  # The free studio cutout (services/images/cutout.py). Small: no torch.
+  "onnxruntime>=1.20",
 ]
 
 # Everything, for a machine doing the heavy work locally.

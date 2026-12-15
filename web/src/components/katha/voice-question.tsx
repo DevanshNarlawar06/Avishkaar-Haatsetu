@@ -75,7 +75,9 @@ export function VoiceQuestion({
       const heard = out.value != null && out.value !== "" ? String(out.value) : "";
       if (replying && STORY.has(field)) {
         onChange([value, out.transcript].filter(Boolean).join(" "));
-      } else if (heard || !value) {
+      } else if (heard || (!value && (STORY.has(field) || !out.follow_up))) {
+        // A short answer we did not understand stays out of the box: asking
+        // again is better than saving a garbled village name.
         onChange(numeric ? heard.replace(/[^\d.]/g, "") : heard || out.transcript);
       }
       if (out.follow_up && !askedBack) {

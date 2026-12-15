@@ -33,9 +33,16 @@ log = get_logger(__name__)
 # for them the transcript is the value.
 SHORT_FIELDS: dict[str, tuple[str, str]] = {
     "name": ("her name", "string, as she says it, in Latin letters"),
-    "village": ("her village or town", "string, in Latin letters"),
-    "district": ("her district", "string, in Latin letters"),
-    "craft": ("her craft, in a few words", "string, in English, e.g. 'silk weaving'"),
+    "village": ("her village or town", "string, its usual English spelling"),
+    "district": (
+        "her district",
+        "string, the official English spelling of the Indian district, e.g. "
+        "'Kachchh' for कच्छ; speech recognition may have misheard it slightly",
+    ),
+    "craft": (
+        "her craft, in a few words",
+        "string, in English, e.g. 'silk weaving', 'shawl weaving'; keep the item she named",
+    ),
     "years_experience": ("how many years she has done this craft", "whole number or null"),
     "hours_of_work": ("how many hours this piece took", "number of hours or null"),
     "material_cost": ("what the materials cost in rupees", "number of rupees or null"),

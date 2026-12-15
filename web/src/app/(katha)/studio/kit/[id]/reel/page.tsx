@@ -50,7 +50,9 @@ export default function ReelStudio() {
   // Poll the render job.
   useEffect(() => {
     if (reel?.status !== "rendering") return;
-    const t = setTimeout(() => api.reel(reel.id).then(setReel).catch(() => {}), 1300);
+    // A failed poll sets a fresh copy, so the next one still runs: one dropped
+    // request on a weak signal used to freeze this screen for good.
+    const t = setTimeout(() => api.reel(reel.id).then(setReel).catch(() => setReel({ ...reel })), 1300);
     return () => clearTimeout(t);
   }, [reel]);
 

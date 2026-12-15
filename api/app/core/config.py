@@ -65,7 +65,7 @@ class Settings(BaseSettings):
     # limited or refused, the second is tried, then Gemini as before.
     GROQ_API_KEY: str = ""
     GROQ_API_KEY_FALLBACK: str = ""
-    GROQ_STT_MODELS: str = "whisper-large-v3-turbo,whisper-large-v3"
+    GROQ_STT_MODELS: str = "whisper-large-v3,whisper-large-v3-turbo"
     # Small text step after the transcript (pull out profile fields).
     GROQ_TEXT_MODELS: str = "openai/gpt-oss-120b,openai/gpt-oss-20b"
 

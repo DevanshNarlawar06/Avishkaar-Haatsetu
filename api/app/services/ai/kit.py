@@ -13,6 +13,7 @@ marketing tool that makes things up publishes lies under a real person's name.
 
 from __future__ import annotations
 
+import json
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -59,6 +60,8 @@ class KitContent(BaseModel):
     prompts_covered: list[Literal["what", "how", "how_long", "special"]] = Field(
         default_factory=list
     )
+    # Decides whether the studio may cut the background away (images/cutout.py).
+    photo_shows: Literal["object", "flat"] = "flat"
 
     @field_validator("story_en", "story_hi", "story_local")
     @classmethod
@@ -105,6 +108,12 @@ Rules:
 6. prompts_covered: which of these she talked about: what (what it is),
    how (how she made it), how_long (how long it took), special (what makes it
    special). Only include ones she actually covered.
+
+7. photo_shows, about the first photo only: "object" if it shows one
+   standalone, three-dimensional piece (a pot, lamp, toy, basket, box, idol,
+   ornament) with the whole piece in frame and background around it. "flat" for
+   cloth, sarees, shawls, rugs, paintings, close-ups, several pieces together,
+   or a piece being worn or held, and whenever you are unsure.
 
 If the audio has no real description of a product, return empty titles and
 empty stories. An empty result is correct; an invented one is not.
@@ -175,6 +184,7 @@ def generate_kit_content(
             "how_long": "How long did it take?",
             "special": "What makes it special?",
             "free": "Anything else?",
+            "said": "What she told us about the piece",
         }
         said = "\n".join(f"Q: {asked.get(k, k)}\nA: {v}" for k, v in answers.items())
         parts = [f"Instead of one voice note, she answered these questions:\n{said}"]
@@ -185,23 +195,48 @@ def generate_kit_content(
     parts += [types.Part.from_bytes(data=data, mime_type=mime) for data, mime in images[:3]]
     parts.append(prompt)
 
+    # Her words as text, when we have them: enough for Groq to write from if
+    # every Gemini model is out of quota or busy.
+    words = parts[0] if isinstance(parts[0], str) else None
     try:
         response = gemini_call.generate(
             client,
+            deadline_s=75,
             contents=parts,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=KitContent,
+                http_options=types.HttpOptions(timeout=60_000),
             ),
         )
+        if response.parsed is None:
+            raise ProviderUnavailableError("Gemini returned no parsable kit")
+        return response.parsed
     except Exception as exc:  # noqa: BLE001 - upstream raises many types
         log.error("kit_generation_failed", error=str(exc)[:300])
-        raise ProviderUnavailableError(f"Kit generation failed: {exc}") from exc
+        if words and groq.available():
+            return _groq_kit(prompt, words)
+        raise ProviderUnavailableError(
+            "Our writing helper is busy right now. Your answers are safe, please try again."
+        ) from exc
 
-    parsed = response.parsed
-    if parsed is None:
-        raise ProviderUnavailableError("Gemini returned no parsable kit")
-    return parsed
+
+def _groq_kit(prompt: str, words: str) -> KitContent:
+    """The same kit from her words alone. Groq does not see the photos."""
+    system = (
+        f"{prompt}\nYou cannot see the photos, so photo_shows is \"flat\" and you use only "
+        "her words. Reply with one JSON object that fits this JSON schema:\n"
+        f"{json.dumps(KitContent.model_json_schema())}"
+    )
+    try:
+        kit = KitContent.model_validate(groq.json_answer(system, words))
+    except (ProviderUnavailableError, ValueError) as exc:
+        log.error("kit_groq_failed", error=str(exc)[:300])
+        raise ProviderUnavailableError(
+            "Our writing helper is busy right now. Your answers are safe, please try again."
+        ) from exc
+    log.info("kit_written_by_groq")
+    return kit
 
 
 class VoiceProfile(BaseModel):

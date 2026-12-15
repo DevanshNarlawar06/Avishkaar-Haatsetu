@@ -98,3 +98,20 @@ def test_health_names_the_voice_provider_without_keys(monkeypatch):
     monkeypatch.setattr(type(settings), "demo_ai", property(lambda self: False))
     assert _voice().startswith("groq (1 key)")
     assert "secret" not in _voice()
+
+
+def test_an_english_screen_does_not_force_english_ears(fake_groq):
+    """App in English, she speaks Hindi: Whisper must detect, not be told."""
+    state, _ = fake_groq
+    bodies = []
+
+    def handler(request):
+        body = request.read()
+        bodies.append(body)
+        if b'name="language"' in body:
+            return httpx.Response(200, json={"text": "मैं भुजोड़ी से हूँ", "language": "Hindi"})
+        return httpx.Response(200, json={"text": "میں", "language": "Urdu"})
+
+    state["handler"] = handler
+    assert groq.transcribe(b"RIFF", "audio/wav", "en") == "मैं भुजोड़ी से हूँ"
+    assert b'name="language"' not in bodies[0] and len(bodies) == 2

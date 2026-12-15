@@ -179,7 +179,7 @@ export function CountUp({ value, ms = 900, prefix = "" }: { value: number; ms?: 
 
 const STEP_LABELS: Record<string, [string, string]> = {
   upload: ["आवाज़ और फ़ोटो मिल गए", "Voice and photos received"],
-  studio: ["फ़ोटो साफ़ हो रही है", "Cleaning up the best photo"],
+  studio: ["फ़ोटो तैयार हो रही है", "Getting your photo ready to sell"],
   story: ["आपकी कहानी लिखी जा रही है", "Writing your story"],
   price: ["सही दाम निकल रहा है", "Working out a fair price"],
   passport: ["पासपोर्ट पर मुहर", "Signing the Craft Passport"],
@@ -230,6 +230,7 @@ export function StepList({ steps }: { steps: Step[] }) {
               <span className="block font-semibold">{hi}</span>
               <span className="block text-sm text-[var(--muted)]">
                 {en}
+                {s.note && s.state === "done" && DONE_NOTES[s.note] ? ` · ${DONE_NOTES[s.note]}` : ""}
                 {s.state === "skipped" && s.note ? ` · ${skipNote(s.note)}` : ""}
               </span>
             </span>
@@ -239,6 +240,13 @@ export function StepList({ steps }: { steps: Step[] }) {
     </ol>
   );
 }
+
+/** What the studio did with her photo. */
+const DONE_NOTES: Record<string, string> = {
+  cutout: "clean background",
+  generative: "clean background",
+  tidied: "better light and colour",
+};
 
 function skipNote(note: string) {
   if (note.startsWith("needs hours")) return "add hours and cost to price it";

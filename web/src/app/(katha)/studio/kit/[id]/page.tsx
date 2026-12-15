@@ -90,7 +90,9 @@ export default function KitPage() {
       const t = setTimeout(load, 300);
       return () => clearTimeout(t);
     }
-    const t = setTimeout(() => api.job(job.id).then(setJob).catch(() => {}), 1100);
+    // A failed poll sets a fresh copy, so the next one still runs: one dropped
+    // request on a weak signal used to freeze this screen for good.
+    const t = setTimeout(() => api.job(job.id).then(setJob).catch(() => setJob({ ...job })), 1100);
     return () => clearTimeout(t);
   }, [job, kit?.status, load]);
 

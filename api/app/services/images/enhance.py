@@ -75,7 +75,8 @@ def compose_on_canvas(
 
     ratio_w, ratio_h = ASPECTS.get(aspect, ASPECTS["square"])
     inner = 1 - 2 * MARGIN
-    scale = min(
+    # The larger of the two, or a tall surahi loses its lid and its base.
+    scale = max(
         (product.width / inner) / ratio_w,
         (product.height / inner) / ratio_h,
     )
@@ -88,9 +89,14 @@ def compose_on_canvas(
     if shadow:
         blur = max(2, int(canvas_size[0] * 0.02))
         offset = int(canvas_size[1] * 0.02)
-        alpha = product.split()[3].filter(ImageFilter.GaussianBlur(blur))
+        # Blurred on the whole canvas, so it fades out instead of ending in a line.
+        alpha = Image.new("L", canvas_size, 0)
+        alpha.paste(product.split()[3], (x, y + offset))
+        alpha = alpha.filter(ImageFilter.GaussianBlur(blur)).point(
+            [v * 90 // 255 for v in range(256)]
+        )
         shadow_layer = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
-        shadow_layer.paste((0, 0, 0, 90), (x, y + offset), alpha)
+        shadow_layer.putalpha(alpha)
         canvas = Image.alpha_composite(canvas, shadow_layer)
 
     canvas.paste(product, (x, y), product)
@@ -109,7 +115,7 @@ def light_studio(image_bytes: bytes, size: int = 1200) -> bytes:
     generative studio (Gemini image model) or rembg.
     """
     try:
-        from PIL import Image, ImageEnhance, ImageOps, ImageStat
+        from PIL import Image, ImageEnhance, ImageOps
     except ImportError as exc:
         raise ProviderUnavailableError("Pillow is not installed") from exc
 
@@ -122,12 +128,10 @@ def light_studio(image_bytes: bytes, size: int = 1200) -> bytes:
     left, top = (img.width - side) // 2, (img.height - side) // 2
     img = img.crop((left, top, left + side, top + side)).resize((size, size), Image.LANCZOS)
 
-    # grey world: scale each channel so the average is neutral (removes yellow bulb cast)
-    means = ImageStat.Stat(img).mean
-    grey = sum(means) / 3
-    r, g, b = img.split()
-    r, g, b = (ch.point(lambda v, k=grey / max(m, 1): min(255, int(v * k))) for ch, m in zip((r, g, b), means))
-    img = Image.merge("RGB", (r, g, b))
+    # Held to a few percent: full grey-world drains strongly coloured cloth.
+    from app.services.images.cutout import gentle_balance
+
+    img = gentle_balance(img)
 
     img = ImageOps.autocontrast(img, cutoff=1.5)
     img = ImageEnhance.Brightness(img).enhance(1.08)

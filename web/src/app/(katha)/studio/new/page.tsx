@@ -7,6 +7,7 @@ import { ArrowRight, Camera, Check, Mic, Pause, Play, Plus, RotateCcw, ShieldChe
 import { Bi, ErrorNote, Shell, StepList, vars } from "@/components/katha/ui";
 import { VoiceQuestion } from "@/components/katha/voice-question";
 import { api, newClientId, type Job } from "@/lib/katha/api";
+import { shrinkPhoto } from "@/lib/katha/photo";
 import { type Recorder, startRecording, useReleaseMic, toWav } from "@/lib/katha/audio";
 
 type Stage = "speak" | "photos" | "details" | "making";
@@ -88,7 +89,9 @@ export default function NewPiece() {
   // Poll the job for the Making screen.
   useEffect(() => {
     if (stage !== "making" || !job || job.status === "done" || job.status === "failed") return;
-    const t = setTimeout(() => api.job(job.id).then(setJob).catch(() => {}), 1100);
+    // A failed poll sets a fresh copy, so the next one still runs: one dropped
+    // request on a weak signal used to freeze this screen for good.
+    const t = setTimeout(() => api.job(job.id).then(setJob).catch(() => setJob({ ...job })), 1100);
     return () => clearTimeout(t);
   }, [stage, job]);
 
@@ -200,9 +203,16 @@ export default function NewPiece() {
           {job?.status === "failed" && <ErrorNote message={job.error || "Something went wrong while making your piece."} />}
           {error && <ErrorNote message={error} onRetry={submit} />}
           {(job?.status === "failed" || error) && (
+            <>
+            {job?.status === "failed" && (
+              <button className="kh-btn kh-btn-primary w-full" onClick={submit}>
+                <Bi hi="फिर कोशिश कीजिए" en="Try again with the same answers" />
+              </button>
+            )}
             <button className="kh-btn kh-btn-ghost w-full" onClick={() => { setQi(0); setStage("speak"); }}>
               <RotateCcw size={18} /> फिर से बोलिए · Record again
             </button>
+            </>
           )}
         </div>
       )}
@@ -422,18 +432,25 @@ function Speak({
 
 /* ---------- Photos ---------- */
 
-const MAX_PHOTO_MB = 15;
+const MAX_PHOTO_MB = 20;
 
 function Photos({ photos, setPhotos, onNext }: { photos: File[]; setPhotos: (f: File[]) => void; onNext: () => void }) {
   const urls = useMemo(() => photos.map((p) => URL.createObjectURL(p)), [photos]);
   useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
   const [error, setError] = useState<string | null>(null);
 
-  const add = (files: FileList | null) => {
+  const [preparing, setPreparing] = useState(false);
+
+  const add = async (files: FileList | null) => {
     if (!files) return;
     const list = Array.from(files);
-    const ok = list.filter((f) => f.type.startsWith("image/") && f.size <= MAX_PHOTO_MB * 1024 * 1024);
-    setError(ok.length < list.length ? `Some files were skipped: photos only, up to ${MAX_PHOTO_MB} MB each.` : null);
+    setPreparing(true);
+    // Some phones give HEIC photos no type at all, so go by the name too.
+    const photosOnly = list.filter((f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|hei[cf])$/i.test(f.name));
+    const small = await Promise.all(photosOnly.slice(0, 3 - photos.length).map(shrinkPhoto));
+    const ok = small.filter((f) => f.size <= MAX_PHOTO_MB * 1024 * 1024);
+    setPreparing(false);
+    setError(ok.length < Math.min(list.length, 3 - photos.length) ? `Some files were skipped: photos only, up to ${MAX_PHOTO_MB} MB each.` : null);
     setPhotos([...photos, ...ok].slice(0, 3));
   };
 
@@ -471,16 +488,15 @@ function Photos({ photos, setPhotos, onNext }: { photos: File[]; setPhotos: (f: 
               style={vars({ "--i": i })}
             >
               <span className={`grid h-11 w-11 place-items-center rounded-full ${i === photos.length ? "bg-[var(--clay)] text-white" : "bg-[var(--sand)] text-[var(--muted)]"}`}>
-                {i === photos.length ? <Camera size={20} /> : <Plus size={18} />}
+                <Plus size={18} />
               </span>
               <span className="text-[0.8rem] leading-tight">{tips[i].hi}</span>
               <input
                 type="file"
                 accept="image/*"
-                capture="environment"
                 multiple
                 className="sr-only"
-                disabled={i !== photos.length}
+                disabled={i !== photos.length || preparing}
                 onChange={(e) => {
                   add(e.target.files);
                   e.target.value = "";
@@ -490,6 +506,23 @@ function Photos({ photos, setPhotos, onNext }: { photos: File[]; setPhotos: (f: 
           ),
         )}
       </div>
+      {/* The tiles open the gallery; `capture` opens the camera straight away. */}
+      {photos.length < 3 && (
+        <label className="kh-btn kh-btn-ghost w-full cursor-pointer">
+          <Camera size={18} /> <Bi hi="अभी फ़ोटो खींचिए" en="Take a photo now" />
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            disabled={preparing}
+            onChange={(e) => {
+              add(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+      )}
       <p className="kh-well px-4 py-3 text-[0.95rem] text-[var(--muted)]">
         दिन की रोशनी में, खिड़की के पास। एक फ़ोटो भी काफ़ी है।
         <span className="block text-sm">Daylight near a window works best. One photo is enough.</span>

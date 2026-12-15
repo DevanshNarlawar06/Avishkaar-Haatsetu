@@ -164,7 +164,7 @@ def test_kit_is_built_priced_and_passported(ctx):
     assert job["status"] == "done", job
     states = {s["key"]: s["state"] for s in job["steps"]}
     assert states["upload"] == "done" and states["story"] == "done" and states["passport"] == "done"
-    assert states["studio"] == "skipped"  # no image model: originals are used
+    assert states["studio"] == "done"  # no image model: her photo is tidied instead
     assert "reel" not in states  # reels are a separate, optional engine
 
     kit = ctx["client"].get(f"/api/v1/kits/{kit_id}", headers=ctx["auth"]("meena")).json()

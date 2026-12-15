@@ -55,6 +55,8 @@ def generate(client, models: list[str] | None = None, deadline_s: float | None =
                     raise
                 last = exc
                 log.warning("gemini_busy", model=model, attempt=attempt + 1, error=str(exc)[:160])
+                if "exceeded your current quota" in str(exc):
+                    break  # used up, not busy: a retry gets the same answer
                 if attempt == 0:
                     time.sleep(1.5)
     assert last is not None

@@ -25,7 +25,9 @@ UPLOAD_TIMEOUT = 60
 
 
 def is_configured() -> bool:
-    return bool(settings.SUPABASE_URL and settings.SUPABASE_SERVICE_KEY)
+    # A key pasted into SUPABASE_URL by mistake must not count: every upload
+    # would fail instead of falling back to the database.
+    return bool(settings.SUPABASE_URL.startswith("http") and settings.SUPABASE_SERVICE_KEY)
 
 
 

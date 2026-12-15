@@ -27,6 +27,11 @@ from app.services.images.studio_prompt import render
 
 log = get_logger(__name__)
 
+# Set when Google answers "limit: 0": this key has no image quota at all (the
+# free tier has none), so asking again for every photo only wastes her time.
+# Cleared by a restart, which is also when a new key would arrive.
+_no_quota = False
+
 _DATA_URI = re.compile(r"^data:(?P<mime>[^;,]+)?(?:;base64)?,(?P<payload>.*)$", re.S)
 
 
@@ -50,8 +55,11 @@ def enhance(
     generation is tens of seconds, so callers must budget for it and the app
     must not sit on a spinner with no explanation.
     """
+    global _no_quota
     if not settings.GEMINI_API_KEY:
         raise ProviderUnavailableError("GEMINI_API_KEY is not set")
+    if _no_quota:
+        raise ProviderUnavailableError("This Gemini key has no image quota (needs billing)")
 
     try:
         from google import genai
@@ -81,7 +89,9 @@ def enhance(
             ),
         )
     except Exception as exc:  # noqa: BLE001 - the SDK raises many types
-        log.error("image_generation_failed", error=str(exc))
+        if "limit: 0" in str(exc):
+            _no_quota = True
+        log.error("image_generation_failed", error=str(exc)[:300])
         raise ProviderUnavailableError(f"Image generation failed: {exc}") from exc
 
     for part in _parts(response):

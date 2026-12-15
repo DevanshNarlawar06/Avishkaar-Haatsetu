@@ -50,6 +50,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Onboarding: language → story → sign-in → about you → wage | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
 | Pricing without training: craft margins + comparables, floor first | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
 | API on Render: https://haatsetu-api-oop4.onrender.com (deploys `feat/languages-onboarding-supabase`; switch to `main` after merge) | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | live |
+| End-to-end fixes: speech language, studio photo, lasting media, retry | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
 | Marketplace web app (`marketplace/`, https://haatsetu-bazaar.vercel.app): shop, makers, bag, checkout, orders, swipe Explore | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | live, needs review |
 | Android app: adopt Mitti tokens + new `logo.svg` (see `DESIGN.md`) | _open (Devansh)_ | | |
 | Android app: switch to kits + posts endpoints | _open_ | | |
@@ -82,6 +83,15 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 ## Handoff notes
 
 Newest first.
+
+### 2026-12-15 (evening) · Sarthak (Claude) · end-to-end run
+- Ran the whole path (sign-in, voice onboarding, voice listing, photo, share) with recorded Hindi and fixed what broke. No endpoint or response shape changed.
+- **Speech:** an English screen no longer forces Whisper to hear English; it detects the language. `whisper-large-v3` is now first.
+- **Media:** with no Supabase Storage key, files live in the new `media_files` table (migration `c3d0_media_files`) and `/media/...` serves them. Render's disk loses them on every restart.
+- **Studio photo:** Gemini image models have no free quota, so `services/images/cutout.py` runs a bundled 4.5 MB model. Objects are cut out; cloth and unsure masks keep the whole frame with better light. Job steps now run story, then studio; the studio note is `cutout`, `tidied`, `generative` or `original`.
+- `compose_on_canvas` cropped every tall or wide piece. Fixed; the Android app's `/images` routes get this too.
+- `POST /kits` with the `client_id` of a **failed** kit now starts a new one. `GET /jobs/{id}` fails a job that has been silent for 5 minutes. `/revise` works for kits made from typed or spoken answers.
+- `SUPABASE_URL` must be the `https://...supabase.co` address. Anything else is ignored.
 
 ### 2026-12-15 (later) · Sarthak (Claude) · marketplace
 
