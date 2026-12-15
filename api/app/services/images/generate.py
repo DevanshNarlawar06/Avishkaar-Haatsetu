@@ -35,6 +35,12 @@ _no_quota = False
 _DATA_URI = re.compile(r"^data:(?P<mime>[^;,]+)?(?:;base64)?,(?P<payload>.*)$", re.S)
 
 
+def forget_quota() -> None:
+    """Ask Google again next time: she pressed "try again", and billing may be on now."""
+    global _no_quota
+    _no_quota = False
+
+
 def decode_data_uri(value: str) -> bytes:
     """Image models hand back a base64 data URI, not raw bytes and not a path."""
     match = _DATA_URI.match(value)

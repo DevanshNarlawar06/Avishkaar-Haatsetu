@@ -140,6 +140,35 @@ def mask_is_sure(m) -> bool:
     return 0.08 <= float(solid.mean()) <= 0.85 and unsure <= 0.08 and cut_off <= 1
 
 
+def _second_look(img):
+    """A mask for a photo the first look was unsure about, or None.
+
+    The model reads a photo differently when it is turned over: a steel watch
+    strap on newspaper was invisible one way up and plain the other way. So it
+    looks three more times. In each look only what it is nearly certain of
+    counts, which leaves out the grey half-guesses (the newspaper). The fullest
+    look wins, but only if it holds everything the other looks were certain of,
+    so a watch never loses its strap.
+    """
+    import numpy as np
+    from PIL import Image, ImageFilter, ImageOps
+
+    looks = (
+        _mask(img),
+        _mask(ImageOps.flip(img))[::-1],
+        _mask(ImageOps.mirror(img))[:, ::-1],
+        _mask(img.rotate(180))[::-1, ::-1],
+    )
+    certain = [_drop_scraps(np.where(m > 0.9, 1.0, 0.0)) > 0.5 for m in looks]
+    best = max(range(len(looks)), key=lambda i: int(certain[i].sum()))
+    core = certain[best]
+    if any(float((c & ~core).sum()) > 0.1 * max(float(c.sum()), 1) for c in certain):
+        return None
+    # Grow back the soft edge that the high bar shaved off, and nothing more.
+    near = Image.fromarray((core * 255).astype("uint8")).filter(ImageFilter.MaxFilter(5))
+    return np.where(np.asarray(near) > 0, looks[best], 0.0)
+
+
 def cut_out(data: bytes) -> bytes | None:
     """The object on the warm studio ground with soft shadows, or None when unsure."""
     from PIL import Image
@@ -149,7 +178,9 @@ def cut_out(data: bytes) -> bytes | None:
     img = Image.open(io.BytesIO(normalise(data)))
     m = _mask(img)
     if not mask_is_sure(m):
-        return None
+        m = _second_look(img)
+        if m is None or not mask_is_sure(m):
+            return None
     # Steepen the edge a little: the mask is 320 px and scales up soft.
     m = _drop_scraps(m)
     alpha = ((m - 0.25) / 0.5).clip(0, 1) * 255

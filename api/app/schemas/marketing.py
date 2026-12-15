@@ -104,6 +104,8 @@ class KitOut(BaseModel):
     prompts_covered: list[str]
     product: ProductBrief | None = None
     has_passport: bool = False
+    # {"method", "clean", "reason"}: is the background gone, and if not, why.
+    studio: dict | None = None
     created_at: datetime
     updated_at: datetime
 

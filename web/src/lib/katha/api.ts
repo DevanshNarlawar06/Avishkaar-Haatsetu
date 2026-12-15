@@ -134,8 +134,11 @@ export type Kit = {
   prompts_covered: string[];
   product?: ProductBrief;
   has_passport: boolean;
+  /** Is the background gone from the studio photo, and if not, why. */
+  studio?: { method: string; clean: boolean; reason: StudioReason | null } | null;
   created_at: string;
 };
+export type StudioReason = "unsure" | "unsure_again" | "flat" | "kept" | "unknown";
 
 export type Channel = "page" | "whatsapp_status" | "whatsapp_chat" | "instagram" | "facebook";
 export type Post = {
@@ -313,6 +316,12 @@ export const api = {
     const fd = new FormData();
     fd.append("instruction", instruction);
     return request<{ kit: Kit; job?: Job }>(`/kits/${id}/revise`, { method: "POST", body: fd });
+  },
+  redoStudio: (id: string, opts: { photo?: File; keepBackground?: boolean }) => {
+    const fd = new FormData();
+    if (opts.photo) fd.append("photo", opts.photo);
+    fd.append("keep_background", String(!!opts.keepBackground));
+    return request<{ kit: Kit; job?: Job }>(`/kits/${id}/studio`, { method: "POST", body: fd });
   },
   job: (id: string) => request<Job>(`/jobs/${id}`),
 
