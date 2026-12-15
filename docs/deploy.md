@@ -53,7 +53,7 @@ The steps below are how it was set up, for a fresh project.
 
 ## 3. API on Render
 
-**Done on 2026-12-14.** The service `haatsetu-api` (free plan, Singapore) is live at **https://haatsetu-api-oop4.onrender.com** (health: `/api/v1/health`). It's in Sarthak's Render workspace and was created through the Render API, not the blueprint. It builds the Docker image from `api/` on branch `feat/languages-onboarding-supabase` and redeploys on every push. **Once PR #3 is merged, switch the branch to `main`** (Settings → Build & Deploy → Branch). Its environment has the Supabase `DATABASE_URL`, both Gemini keys, the passport keys from `api/data/dev_keys.json`, a generated `SECRET_KEY`, `PUBLIC_API_URL`, `PUBLIC_WEB_URL`, and `CORS_ORIGINS=https://haathsetu.vercel.app,http://localhost:3000`. Still to add: `SUPABASE_URL` together with `SUPABASE_SERVICE_KEY` (set one without the other and uploads break), and the Bhashini keys.
+**Done on 2026-12-14.** The service `haatsetu-api` (free plan, Singapore) is live at **https://haatsetu-api-oop4.onrender.com** (health: `/api/v1/health`). It's in Sarthak's Render workspace and was created through the Render API, not the blueprint. It builds the Docker image from `api/` on branch `main` (switched on 2026-12-15) and redeploys on every push to it. Its environment has the Supabase `DATABASE_URL`, both Gemini keys, the passport keys from `api/data/dev_keys.json`, a generated `SECRET_KEY`, `PUBLIC_API_URL`, `PUBLIC_WEB_URL`, and `CORS_ORIGINS=https://haathsetu.vercel.app,http://localhost:3000`. Still to add: `SUPABASE_URL` together with `SUPABASE_SERVICE_KEY` (set one without the other and uploads break), and the Bhashini keys.
 
 How to set it up from scratch:
 
