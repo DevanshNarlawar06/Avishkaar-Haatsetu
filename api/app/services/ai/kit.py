@@ -201,12 +201,12 @@ def generate_kit_content(
     try:
         response = gemini_call.generate(
             client,
-            deadline_s=75,
+            deadline_s=45,
             contents=parts,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=KitContent,
-                http_options=types.HttpOptions(timeout=60_000),
+                http_options=types.HttpOptions(timeout=30_000),
             ),
         )
         if response.parsed is None:

@@ -16,6 +16,9 @@ from app.core.logging import get_logger
 log = get_logger(__name__)
 
 BUSY = ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "overloaded", "high demand", "504", "DEADLINE_EXCEEDED")
+# Used up, or hung until the timeout: the same model again costs her another
+# minute and gives the same answer. Go to the next one.
+NO_RETRY = ("exceeded your current quota", "504", "DEADLINE_EXCEEDED")
 # A retired or unknown model: no point retrying it, go straight to the next one.
 GONE = ("404", "NOT_FOUND", "no longer available")
 
@@ -55,8 +58,8 @@ def generate(client, models: list[str] | None = None, deadline_s: float | None =
                     raise
                 last = exc
                 log.warning("gemini_busy", model=model, attempt=attempt + 1, error=str(exc)[:160])
-                if "exceeded your current quota" in str(exc):
-                    break  # used up, not busy: a retry gets the same answer
+                if any(marker in str(exc) for marker in NO_RETRY):
+                    break
                 if attempt == 0:
                     time.sleep(1.5)
     assert last is not None

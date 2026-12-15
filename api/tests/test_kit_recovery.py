@@ -196,3 +196,20 @@ def test_scraps_of_background_are_dropped():
     m[20:30, 20:30] = 1
     out = cutout._drop_scraps(m)
     assert out[25, 25] == 0 and out[200, 200] == 1
+
+
+def test_a_model_that_hangs_is_not_asked_twice(monkeypatch):
+    asked = []
+
+    class Models:
+        def generate_content(self, model, **k):
+            asked.append(model)
+            if len(asked) < 3:
+                raise RuntimeError(
+                    "504 DEADLINE_EXCEEDED" if len(asked) == 1 else "429 exceeded your current quota"
+                )
+            return "ok"
+
+    client = type("C", (), {"models": Models()})()
+    assert gemini_call.generate(client, models=["a", "b", "c"]) == "ok"
+    assert asked == ["a", "b", "c"]
