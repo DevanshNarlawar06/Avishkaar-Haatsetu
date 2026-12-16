@@ -143,14 +143,18 @@ export default function StudioHome() {
 }
 
 function PieceRow({ kit: k, i }: { kit: Kit; i: number }) {
-  const img = k.post_image_url || k.image_urls[0];
+  // A photo that will not load gives way to her next one, then to an icon.
+  const [failed, setFailed] = useState<string[]>([]);
+  const img = [k.post_image_url, ...k.image_urls].find((u) => u && !failed.includes(u));
   const title = k.product?.title_hi || k.product?.title_en || "नई चीज़";
   return (
     <Link href={`/studio/kit/${k.id}`} className="kh-rise kh-card kh-lift flex items-center gap-3.5 p-2.5 pr-4" style={vars({ "--i": i })}>
       <span className="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-[18px] bg-[var(--sand)]">
-        {img && (
+        {img ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={img} alt="" className="h-full w-full object-cover" loading="lazy" />
+          <img key={img} src={img} alt="" className="h-full w-full object-cover" loading="lazy" onError={() => setFailed((f) => [...f, img])} />
+        ) : (
+          <Package size={24} aria-hidden className="absolute inset-0 m-auto text-[var(--muted)]" />
         )}
       </span>
       <span className="min-w-0 flex-1">
