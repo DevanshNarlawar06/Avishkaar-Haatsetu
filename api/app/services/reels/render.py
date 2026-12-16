@@ -134,6 +134,29 @@ def _font() -> str | None:
     return None
 
 
+# Each Noto Sans file holds one script, and the Devanagari one has no English
+# letters: drawn with it, an English caption is a row of empty boxes.
+NOTO = Path("/usr/share/fonts/truetype/noto")
+SCRIPTS = {
+    0x0900: "Devanagari",
+    0x0980: "Bengali",
+    0x0A00: "Gurmukhi",
+    0x0A80: "Gujarati",
+    0x0B00: "Oriya",
+    0x0B80: "Tamil",
+    0x0C00: "Telugu",
+    0x0C80: "Kannada",
+    0x0D00: "Malayalam",
+}
+
+
+def _font_for(text: str, default: str) -> str:
+    """The Noto font for the script of this line, else the one font we have."""
+    script = next((SCRIPTS[ord(c) & ~0x7F] for c in text if ord(c) & ~0x7F in SCRIPTS), "")
+    face = NOTO / f"NotoSans{script}-Regular.ttf"
+    return str(face) if face.exists() else default
+
+
 def _fit(text: str, font: str, size: int, lines: int = 2) -> tuple[list[str], int]:
     """Wrap a caption so it stays inside the frame, shrinking it only if it
     would still need more than `lines` lines."""
@@ -252,12 +275,13 @@ def _render(
             if font and seg.caption.strip():
                 # One drawtext per line: centring wrapped text inside a single
                 # drawtext needs a newer ffmpeg than some servers have.
-                rows, size = _fit(seg.caption, font, 50)
+                face = _font_for(seg.caption, font)
+                rows, size = _fit(seg.caption, face, 50)
                 for k, row in enumerate(rows):
                     tf = d / f"cap{i}-{k}.txt"
                     tf.write_text(row, encoding="utf-8")
                     up = 230 + (len(rows) - 1 - k) * (size + 52)
-                    chain += "," + _caption(tf, font, size, f"h-th-{up}")
+                    chain += "," + _caption(tf, face, size, f"h-th-{up}")
             chain += f",trim=duration={length},setpts=PTS-STARTPTS"
             chain += _dips(length, start_dip=i > 0)
             # Ambient audio of the clip, or silence of the same length.
@@ -296,13 +320,14 @@ def _render(
                 is_price = line.strip().startswith("₹")
                 # A name or a price is one line. A long title may take two.
                 most = 1 if k == 0 or is_price else 2
-                rows, size = _fit(line, font, 64 if k == 0 else (60 if is_price else 40), most)
+                face = _font_for(line, font)
+                rows, size = _fit(line, face, 64 if k == 0 else (60 if is_price else 40), most)
                 for r, row in enumerate(rows[:most]):
                     tf = d / f"end{k}_{r}.txt"
                     tf.write_text(row, encoding="utf-8")
                     end_chain += "," + _caption(
                         tf,
-                        font,
+                        face,
                         size,
                         str(y + r * round(size * 1.25)),
                         HALDI if is_price else KHADI,
@@ -311,11 +336,17 @@ def _render(
                     )
                 y += 86 + (len(rows[:most]) - 1) * round(size * 1.25)
             if qr_png:
-                tf = d / "scan.txt"
                 hindi = any("\u0900" <= ch <= "\u097f" for line in lines for ch in line)
-                scan = "स्कैन करें · Scan to meet the maker" if hindi else "Scan to meet the maker"
-                tf.write_text(scan, encoding="utf-8")
-                end_chain += "," + _caption(tf, font, 32, "1010", KHADI, box=False, fade_at=0.8)
+                # Two lines, not one: no single font draws both scripts.
+                scans = ["स्कैन करें"] if hindi else []
+                scans.append("Scan to meet the maker")
+                for k, scan in enumerate(scans):
+                    tf = d / f"scan{k}.txt"
+                    tf.write_text(scan, encoding="utf-8")
+                    face = _font_for(scan, font)
+                    end_chain += "," + _caption(
+                        tf, face, 32, str(1010 + k * 48), KHADI, box=False, fade_at=0.8
+                    )
         graph.append(f"{end_chain}[card]")
         out = f"format=yuv420p{_dips(END_SECONDS, start_dip=True, end_dip=False)}[v]"
         graph.append(f"[card][qr]overlay=(W-w)/2:640:format=auto,{out}" if qr_png else f"[card]{out}")
