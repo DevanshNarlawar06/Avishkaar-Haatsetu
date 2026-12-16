@@ -7,7 +7,7 @@ import { Check, Clapperboard, Download, Film, Image as ImageIcon, Info, Loader2,
 
 import { ErrorNote, One, Shell, Skeleton, StepList, T, useToast, vars } from "@/components/katha/ui";
 import { useLang } from "@/i18n/client";
-import { api, type Reel } from "@/lib/katha/api";
+import { api, downloadUrl, type Reel } from "@/lib/katha/api";
 
 /* The reel is optional and separate from the kit. A photo already makes a
    good listing; a reel is for artisans who want to show the making. She films
@@ -117,7 +117,7 @@ export default function ReelStudio() {
           <video src={reel.video_url} poster={reel.poster_url} controls autoPlay playsInline loop className="aspect-[9/16] w-full" />
         </div>
         <div className="mt-5 space-y-2">
-          <a href={reel.video_url} download className="kh-btn kh-btn-primary kh-btn-lg w-full">
+          <a href={downloadUrl(reel.video_url)} download className="kh-btn kh-btn-primary kh-btn-lg w-full">
             <Download size={20} /> <T k="फ़ोन में रखें · Save to phone" />
           </a>
           <Link href={`/studio/kit/${id}#share`} className="kh-btn kh-btn-dark w-full" onClick={() => toast("Reel added to your posts")}>
