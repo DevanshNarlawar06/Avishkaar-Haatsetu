@@ -127,12 +127,18 @@ from app.services.marketing import media  # noqa: E402
 
 
 @app.api_route("/media/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
-def serve_media(path: str) -> FileResponse:
+def serve_media(path: str, download: bool = False) -> FileResponse:
     found = media.local_file(path)
     if found is None:
         raise HTTPException(status_code=404, detail="No such file")
     # Every save gets a fresh name, so a file never changes under its URL.
-    return FileResponse(found, headers={"cache-control": "public, max-age=31536000, immutable"})
+    # The web app is on another domain, where a link's "download" attribute is
+    # ignored; only this header makes the browser save the file.
+    return FileResponse(
+        found,
+        headers={"cache-control": "public, max-age=31536000, immutable"},
+        filename=f"haatsetu{found.suffix}" if download else None,
+    )
 
 
 @app.get("/", include_in_schema=False)

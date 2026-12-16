@@ -387,3 +387,8 @@ export function newClientId() {
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
+
+/** A link that saves the file, not one that only opens it. */
+export function downloadUrl(url: string) {
+  return url.includes("/media/") ? `${url}?download=1` : url;
+}

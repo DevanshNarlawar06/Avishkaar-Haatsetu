@@ -30,7 +30,7 @@ import { Compare, ErrorNote, Listen, One, PassportCover, Sheet, Shell, Skeleton,
 import { StudioPhoto } from "@/components/katha/studio-photo";
 import { useLang } from "@/i18n/client";
 import { BRAND } from "@/lib/brand";
-import { api, type Channel, type Job, type Kit, passportQrUrl, type Post, type Profile, rupees } from "@/lib/katha/api";
+import { api, downloadUrl, type Channel, type Job, type Kit, passportQrUrl, type Post, type Profile, rupees } from "@/lib/katha/api";
 
 const CHANNELS: { id: Channel; hi: string; en: string; icon: typeof Store; note: string }[] = [
   { id: "page", hi: "मेरा पेज", en: "My page and the Bazaar shop", icon: Store, note: "Goes live right away in both" },
@@ -335,6 +335,9 @@ export default function KitPage() {
               preload="metadata"
               className="mx-auto aspect-[9/16] w-[220px] rounded-[20px] bg-black"
             />
+            <a href={downloadUrl(kit.reel_url)} download className="kh-btn kh-btn-primary mt-3 w-full">
+              <Download size={18} /> <T k="रील डाउनलोड करें · Download reel" />
+            </a>
           </div>
         )}
         <Link href={`/studio/kit/${kit.id}/reel`} className="flex items-center gap-3 p-4 transition hover:bg-[var(--sand)]">
