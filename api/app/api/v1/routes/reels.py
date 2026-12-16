@@ -33,7 +33,7 @@ from app.services.reels.templates import AUDIO_MODES, MAX_SHOTS, MIN_VIDEO_SHOTS
 router = APIRouter(prefix="/reels", tags=["reels"])
 
 MAX_CLIP_BYTES = 40 * 1024 * 1024
-STUCK_AFTER = timedelta(minutes=10)
+STUCK_AFTER = timedelta(minutes=20)
 
 
 class ReelCreate(BaseModel):

@@ -326,6 +326,17 @@ export default function KitPage() {
           </span>
           <ChevronRight size={18} className="text-[var(--muted)]" />
         </button>
+        {kit.reel_url && (
+          <div className="p-4">
+            <video
+              src={kit.reel_url}
+              controls
+              playsInline
+              preload="metadata"
+              className="mx-auto aspect-[9/16] w-[220px] rounded-[20px] bg-black"
+            />
+          </div>
+        )}
         <Link href={`/studio/kit/${kit.id}/reel`} className="flex items-center gap-3 p-4 transition hover:bg-[var(--sand)]">
           <span className="grid h-11 w-11 place-items-center rounded-full bg-[var(--sand)]">
             <Clapperboard size={20} />
@@ -399,7 +410,11 @@ function Story({ kit, onChange }: { kit: Kit; onChange: (k: Kit) => void }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
-  const story = lang === "hi" ? kit.story_local || kit.story_hi : kit.story_en;
+  // story_local is in the language she spoke, which may be English. It only
+  // stands in for Hindi for a reader of some third language.
+  const otherReader = reader !== "hi" && reader !== "en" && picked === null;
+  const story =
+    lang === "en" ? kit.story_en : otherReader ? kit.story_local || kit.story_hi : kit.story_hi || kit.story_local;
   const captions = CHANNELS.filter((c) => kit.captions[c.id]);
 
   useEffect(() => () => {
@@ -936,8 +951,9 @@ function Words({ kit, onChange }: { kit: Kit; onChange: (k: Kit) => void }) {
   const [titleHi, setTitleHi] = useState(p?.title_hi ?? "");
   const [titleEn, setTitleEn] = useState(p?.title_en ?? "");
   const [lang, setLang] = useState<"hi" | "en">(reader === "en" ? "en" : "hi");
-  const storyKey = lang === "hi" ? (kit.story_local ? "story_local" : "story_hi") : "story_en";
-  const [stories, setStories] = useState({ hi: kit.story_local || kit.story_hi || "", en: kit.story_en || "" });
+  const hindiKey = kit.story_local && reader !== "hi" && reader !== "en" ? "story_local" : "story_hi";
+  const storyKey = lang === "hi" ? hindiKey : "story_en";
+  const [stories, setStories] = useState({ hi: kit[hindiKey] || "", en: kit.story_en || "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const facts = [p?.category, p?.material, p?.technique].filter((x): x is string => !!x);
@@ -948,7 +964,7 @@ function Words({ kit, onChange }: { kit: Kit; onChange: (k: Kit) => void }) {
     const body: Record<string, unknown> = {};
     if (titleHi !== (p?.title_hi ?? "")) body.title_hi = titleHi;
     if (titleEn !== (p?.title_en ?? "")) body.title_en = titleEn;
-    if (stories.hi !== (kit.story_local || kit.story_hi || "")) body[kit.story_local ? "story_local" : "story_hi"] = stories.hi;
+    if (stories.hi !== (kit[hindiKey] || "")) body[hindiKey] = stories.hi;
     if (stories.en !== (kit.story_en || "")) body.story_en = stories.en;
     try {
       onChange(Object.keys(body).length ? await api.updateKit(kit.id, body) : kit);

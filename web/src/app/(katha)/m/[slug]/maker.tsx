@@ -19,6 +19,7 @@ export default function MakerPage(props: { slug: string; item?: string; channel?
 
 function Maker({ slug, item, channel }: { slug: string; item?: string; channel?: string }) {
   const [maker, setMaker] = useState<PublicMaker | null>(null);
+  const inHindi = useLang() === "hi";
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<PublicProduct | null>(null);
   const [ask, setAsk] = useState<PublicProduct | null | undefined>(undefined);
@@ -67,7 +68,7 @@ function Maker({ slug, item, channel }: { slug: string; item?: string; channel?:
       </div>
     );
 
-  const story = maker.story_en || maker.story_hi || maker.story_local;
+  const story = (inHindi ? maker.story_hi || maker.story_en : maker.story_en || maker.story_hi) || maker.story_local;
   const place = [...new Set([maker.village, maker.district, maker.state_code])].filter(Boolean).join(", ");
   const first = maker.name.split(" ")[0];
 

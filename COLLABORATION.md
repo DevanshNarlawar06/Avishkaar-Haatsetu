@@ -91,6 +91,11 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 
 Newest first.
 
+### 2026-12-16 · Sarthak (Claude) · Reels: music, badge, title text, readable fonts
+- Every reel gets one of three CC0 tracks (`api/app/services/reels/music/`), 0 dB alone and -20 dB under a voice note; a "Made with HaatSetu" badge; a title on the first shot; captions only when there is a voice note.
+- API behaviour change (no shape change): `audio_mode` "voice" now means "drop the video's own sound"; "mix"/"ambient" keep it. Android: same values work.
+- Captions pick a Noto font by script (the Devanagari font drew English as boxes). Web reel screen simplified; finished reels show; Hindi story shows `story_hi`.
+
 ### 2026-12-16 · Sarthak (Claude) · Reel render no longer joins shots in memory
 - The last fix was still OOM-killed on Render (app 120 MB + ffmpeg join over the 512 MB limit).
 - Now each shot and the end card are encoded alone and copied end to end; only the sound is mixed. Peak per ffmpeg run is about 170 MB on Windows.
