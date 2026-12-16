@@ -56,6 +56,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Android app: kits/posts endpoints + Mitti tokens, new logo, landing-film animations | Devansh (with Claude) | `app/kits-flow` | done, merged (PR #1) |
 | Voice: answers in her own script (Marathi name shows as मराठी, stored in English too), Whisper language prompt for Telugu and others; **migration** `c4d0_name_local` | Devansh (with Claude) | `fix/voice-native-script` | done, merged (PR #11) |
 | Android app 3.0: opens the live web app (same screens as `haathsetu.vercel.app`), offline page, phone read-aloud for Listen | Devansh (with Claude) | `fix/voice-native-script` | done, merged (PR #11) |
+| Android app 3.1: reel videos and voice files from the phone, downloads to Downloads, Share button; greeting and profile in her own script | Devansh (with Claude) | `app/apk-3.0-check` | done, not pushed |
 | English mode shows English only (studio, maker page, passport, errors); reel captions stay in frame | Sarthak (with Claude) | `fix/english-mode` | done |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
@@ -64,6 +65,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-16 · Devansh · Changed (additive): `GET /home` gains `name_local` (her name in her own script). `PATCH /profile`: a `name` in a non-Latin script now always becomes `name_local` (an old `name_local` sent alongside is ignored), and a new English `name` with no `name_local` clears the old one. Old clients are unaffected.
 - 2026-12-16 · Sarthak · No shape changes. A buyer message's `lang` is now the language it was written in (it was the language of their page), and reply drafts use it. `reel_lines` and the reel title follow the language she spoke, so an English kit gets English captions.
 - 2026-12-16 · Devansh · Changed: `POST /voice/answer` gains `value_en` and `language`. For `name`, `village`, `district` and `craft`, when `language` has its own script (hi, mr, te, ta, bn, gu, kn, ml, pa, ...), `value` is now in that script (देवांश) and `value_en` is the English form (Devansh); before, `value` was in Latin letters. For every other field and for English, `value_en` equals `value`. Transcripts in Latin letters for such a language are rewritten into its script. `PATCH /profile` takes optional `name_local` and `spoken_language`; a `name` sent in a non-Latin script is kept as `name_local` and `name` becomes its English form. `ProfileOut` gains `name_local` and `spoken_language`. Migration `c4d0_name_local` adds two nullable columns to `users`. Old clients that save `value` as the name still end up with an English `name`.
 - 2026-12-15 · Sarthak · New: `POST /kits/{id}/studio` (form, all optional: `photo`, `keep_background`, `artisan_id`) redoes only the studio photo of a ready kit, live or not, and returns `{kit, job, reused}`; poll the job (kind `kit_studio`, one step `studio`), then read the kit again. Changed (additive): `KitOut` gains `studio: {method, clean, reason} | null`, where `reason` is `unsure`, `unsure_again`, `flat`, `kept` or `unknown`; the `studio` job step may carry the same `reason`. Old clients ignore them.
@@ -90,6 +92,13 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 ## Handoff notes
 
 Newest first.
+
+### 2026-12-16 (night) · Devansh (Claude) · `app/apk-3.0-check`
+
+- **Android 3.1** (`mobile_app/src/.../MainActivity.java`): the web app's file inputs now work in the APK. `accept="video/*"` (reel shots) opens the video camera or gallery, `audio/*` opens a sound recorder or files, photos as before; `capture` opens the camera straight away. Download links (`?download=1`, `.mp4`, `/qr.svg`, photos under `/media/`) save to Downloads/HaatSetu. `navigator.share` opens Android's share sheet. versionCode 9.
+- **Walked the whole app at phone size** against `dev_local.py`: onboarding in Hindi, home, new piece (typed answers, a photo, 40 h, ₹2,500), kit page, share (page live, WhatsApp step), passport, reel page, questions, profile, public maker page. All worked; no console errors besides a 401 on `/auth/me` before sign-in.
+- **Small web fixes (Sarthak's folder):** the studio greeting and the profile name box show `name_local` when the screen is not English; the WhatsApp "Photo" button uses `downloadUrl()` so it saves instead of opening.
+- **Not tested:** on a real phone (no emulator here), and a rendered reel (reels are off on `dev_local.py`).
 
 ### 2026-12-16 · Sarthak (Claude) · Reel upload no longer restarts the server
 - Saving raw 4K clips to the database inside the async upload route froze the server; Render's health check restarted it mid-upload.

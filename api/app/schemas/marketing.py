@@ -169,6 +169,8 @@ class AuditOut(BaseModel):
 
 class HomeOut(BaseModel):
     name: str
+    # Her name in her own script, for the greeting when her screen is not in English.
+    name_local: str | None = None
     slug: str | None = None
     week: dict[str, int]
     opens_by_channel: dict[str, int]

@@ -29,7 +29,10 @@ export default function StudioHome() {
   }, []);
   useEffect(load, [load]);
 
-  const firstName = home?.name && home.name !== "New artisan" ? home.name.split(" ")[0] : null;
+  const lang = useLang();
+  // Her own script when she has one and her screen is not in English: "सुनीता", not "Sunita".
+  const shownName = lang !== "en" && home?.name_local ? home.name_local : home?.name;
+  const firstName = shownName && shownName !== "New artisan" ? shownName.split(" ")[0] : null;
   const week = home?.week ?? {};
   const waiting = home?.pending_approvals ?? [];
 

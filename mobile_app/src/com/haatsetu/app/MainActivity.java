@@ -317,7 +317,10 @@ public class MainActivity extends Activity {
     static boolean isFile(Uri u) {
         String path = u.getPath() == null ? "" : u.getPath().toLowerCase(Locale.ROOT);
         String q = u.getQuery() == null ? "" : u.getQuery();
-        return q.contains("download=1") || path.endsWith(".mp4") || path.endsWith("/qr.svg") || path.endsWith(".pdf");
+        return q.contains("download=1") || path.endsWith(".mp4") || path.endsWith("/qr.svg") || path.endsWith(".pdf")
+                // A photo opened on its own (the "Photo" button next to WhatsApp) is for saving, not viewing.
+                || (path.contains("/media/") && (path.endsWith(".jpg") || path.endsWith(".jpeg")
+                        || path.endsWith(".png") || path.endsWith(".webp")));
     }
 
     /** Saves a file to Downloads with Android's own download manager. */
