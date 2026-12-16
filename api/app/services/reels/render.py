@@ -19,7 +19,7 @@ log = get_logger(__name__)
 
 W, H, FPS = 720, 1280, 30
 SAFE_X = 56  # keep captions this far from the left and right edges
-FADE = 0.35  # cross-fade between shots
+FADE = 0.2  # each shot dips in and out; a cross-fade needs two shots in memory
 END_SECONDS = 3.2
 MAX_BYTES = 4 * 1024 * 1024
 NEEL, KHADI, HALDI = "0x1F2E6B", "0xF6F1E6", "0xE2A019"
@@ -35,6 +35,17 @@ FAILED_CLIPS = "The reel could not be made from these clips. Try filming again."
 _ONE_AT_A_TIME = threading.Lock()
 LEAN = ["-threads", "1"]  # before an input: how many threads decode it
 ENCODE = ["-threads", "2", "-pix_fmt", "yuv420p"]
+
+
+# Every shot is written with the same settings, so they can be joined by copying.
+SHOT = ["-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "27", *ENCODE]
+
+
+def _dips(length: float, *, start_dip: bool, end_dip: bool = True) -> str:
+    out = f",fade=t=in:st=0:d={FADE}" if start_dip else ""
+    if end_dip:
+        out += f",fade=t=out:st={round(length - FADE, 3)}:d={FADE}"
+    return out
 
 
 def _run(args: list[str]) -> None:
@@ -205,9 +216,8 @@ def _render(
     with tempfile.TemporaryDirectory(prefix="reel-") as tmp:
         d = Path(tmp)
         base = [settings.FFMPEG_BIN, "-y", "-loglevel", "error", "-filter_complex_threads", "1"]
-        args = list(base)
-        vf: list[str] = []
-        af: list[str] = []
+        videos: list[Path] = []
+        sounds: list[Path] = []
         lengths: list[float] = []
 
         # Fit the shots into the budget left after the end card.
@@ -223,7 +233,7 @@ def _render(
             if seg.is_video:
                 clip_len, has_audio = probe(src)
                 start, length = window(clip_len, wanted)
-                length = round(length * FPS) / FPS  # whole frames, so cross-fades line up
+                length = round(length * FPS) / FPS  # whole frames, so picture and sound stay in step
                 source = [*LEAN, "-ss", str(start), "-t", str(length), "-i", str(src)]
                 chain = (
                     f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
@@ -249,6 +259,7 @@ def _render(
                     up = 230 + (len(rows) - 1 - k) * (size + 52)
                     chain += "," + _caption(tf, font, size, f"h-th-{up}")
             chain += f",trim=duration={length},setpts=PTS-STARTPTS"
+            chain += _dips(length, start_dip=i > 0)
             # Ambient audio of the clip, or silence of the same length.
             if has_audio:
                 sound = (
@@ -257,33 +268,27 @@ def _render(
                 )
             else:
                 sound = f"anullsrc=r=44100:cl=mono,atrim=duration={length}"
-            # Each shot is cut and shrunk on its own, so only one full-size
-            # clip is ever open. The join below works on the small copies.
-            shot = d / f"shot{i}.mkv"
+            # One ffmpeg run per shot, so only one full-size clip is ever open.
+            video, wav = d / f"shot{i}.mp4", d / f"shot{i}.wav"
             _run(
                 [*base, *source, "-filter_complex", f"{chain}[v];{sound}[a]"]
-                + ["-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "superfast"]
-                + ["-crf", "17", *ENCODE, "-c:a", "pcm_s16le", "-t", str(length), str(shot)]
+                + ["-map", "[v]", *SHOT, "-t", str(length), str(video)]
+                + ["-map", "[a]", "-c:a", "pcm_s16le", "-t", str(length), str(wav)]
             )
-            args += [*LEAN, "-i", str(shot)]
-            vf.append(f"[{i}:v]fps={FPS},settb=AVTB,setsar=1,format=yuv420p[v{i}]")
-            af.append(f"[{i}:a]atrim=duration={length},asetpts=PTS-STARTPTS[c{i}]")
+            videos.append(video)
+            sounds.append(wav)
             lengths.append(length)
 
         # End card: colour field, her name and price, and the passport QR.
         n = len(segments)
-        args += ["-f", "lavfi", "-t", str(END_SECONDS), "-i", f"color=c={NEEL}:s={W}x{H}:r={FPS}"]
-        end_chain = f"[{n}:v]settb=AVTB,setsar=1,format=yuv420p"
-        next_input = n + 1
+        source = ["-f", "lavfi", "-t", str(END_SECONDS), "-i", f"color=c={NEEL}:s={W}x{H}:r={FPS}"]
+        end_chain = "[0:v]setsar=1,format=yuv420p"
+        graph: list[str] = []
         if qr_png:
             qr = d / "qr.png"
             qr.write_bytes(qr_png)
-            args += ["-loop", "1", "-framerate", str(FPS), "-t", str(END_SECONDS), "-i", str(qr)]
-            vf.append(f"[{next_input}:v]scale=300:300,format=rgba,fade=in:st=0.5:d=0.5:alpha=1[qr]")
-            qr_index = next_input
-            next_input += 1
-        else:
-            qr_index = None
+            source += ["-loop", "1", "-framerate", str(FPS), "-t", str(END_SECONDS), "-i", str(qr)]
+            graph.append("[1:v]scale=300:300,format=rgba,fade=in:st=0.5:d=0.5:alpha=1[qr]")
         if font:
             lines = [ln for ln in (end_lines or []) if ln.strip()][:4]
             y = 210
@@ -311,77 +316,41 @@ def _render(
                 scan = "स्कैन करें · Scan to meet the maker" if hindi else "Scan to meet the maker"
                 tf.write_text(scan, encoding="utf-8")
                 end_chain += "," + _caption(tf, font, 32, "1010", KHADI, box=False, fade_at=0.8)
-        vf.append(f"{end_chain}[vendbase]")
-        if qr_index is not None:
-            vf.append("[vendbase][qr]overlay=(W-w)/2:640:format=auto,format=yuv420p,settb=AVTB[vend]")
-        else:
-            vf.append("[vendbase]null[vend]")
-        af.append(f"anullsrc=r=44100:cl=mono,atrim=duration={END_SECONDS}[cend]")
-        lengths.append(END_SECONDS)
-
-        # Join with cross-fades. Each xfade starts FADE before the previous end.
-        labels = [f"v{i}" for i in range(n)] + ["vend"]
-        current, elapsed = labels[0], lengths[0]
-        for k in range(1, len(labels)):
-            out = f"x{k}" if k < len(labels) - 1 else "vout"
-            offset = round(elapsed - FADE, 3)
-            vf.append(
-                f"[{current}][{labels[k]}]xfade=transition=fade:duration={FADE}:offset={offset}[{out}]"
-            )
-            current, elapsed = out, elapsed + lengths[k] - FADE
-        total = round(elapsed, 2)
-
-        af.append(
-            "".join(f"[c{i}]" for i in range(n)) + "[cend]" + f"concat=n={n + 1}:v=0:a=1[amb]"
+        graph.append(f"{end_chain}[card]")
+        out = f"format=yuv420p{_dips(END_SECONDS, start_dip=True, end_dip=False)}[v]"
+        graph.append(f"[card][qr]overlay=(W-w)/2:640:format=auto,{out}" if qr_png else f"[card]{out}")
+        video = d / "end.mp4"
+        _run(
+            [*base, *source, "-filter_complex", ";".join(graph)]
+            + ["-map", "[v]", *SHOT, "-t", str(END_SECONDS), str(video)]
         )
+        videos.append(video)
+        lengths.append(END_SECONDS)
+        total = round(sum(lengths), 2)
+
+        # Join: the finished shots are copied end to end, only the sound is mixed.
+        video_list, sound_list = d / "videos.txt", d / "sounds.txt"
+        video_list.write_text("".join(f"file '{v.name}'\n" for v in videos), encoding="utf-8")
+        sound_list.write_text("".join(f"file '{a.name}'\n" for a in sounds), encoding="utf-8")
+        args = [*base, "-f", "concat", "-i", str(video_list), "-f", "concat", "-i", str(sound_list)]
+        af = [f"[1:a]apad,atrim=0:{total}[amb]"]
         if voice and audio_mode in ("voice", "mix"):
             vpath = d / "voice"
             vpath.write_bytes(voice)
             args += ["-i", str(vpath)]
-            vi = next_input
+            af.append(f"[2:a]aresample=44100,aformat=channel_layouts=mono,apad,atrim=0:{total}[vox]")
+            level = 0 if audio_mode == "voice" else 0.25
             af.append(
-                f"[{vi}:a]aresample=44100,aformat=channel_layouts=mono,apad,atrim=0:{total}[vox]"
+                f"[amb]volume={level}[ambq];[vox][ambq]amix=inputs=2:duration=first:normalize=0[aout]"
             )
-            if audio_mode == "voice":
-                af.append(
-                    "[amb]volume=0[ambq];[vox][ambq]amix=inputs=2:duration=first:normalize=0[aout]"
-                )
-            else:
-                af.append(
-                    "[amb]volume=0.25[ambq];[vox][ambq]amix=inputs=2:duration=first:normalize=0[aout]"
-                )
         else:
-            af.append(f"[amb]apad,atrim=0:{total}[aout]")
+            af.append("[amb]anull[aout]")
         af.append(f"[aout]afade=t=out:st={max(total - 0.8, 0)}:d=0.8[afinal]")
 
         out_path = d / "reel.mp4"
-        args += [
-            "-filter_complex",
-            ";".join(vf + af),
-            "-map",
-            "[vout]",
-            "-map",
-            "[afinal]",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "27",
-            *ENCODE,
-            "-c:a",
-            "aac",
-            "-b:a",
-            "80k",
-            "-ac",
-            "1",
-            "-movflags",
-            "+faststart",
-            "-t",
-            str(total),
-            str(out_path),
-        ]
-        _run(args)
+        args += ["-filter_complex", ";".join(af), "-map", "0:v", "-map", "[afinal]"]
+        args += ["-c:v", "copy", "-c:a", "aac", "-b:a", "80k", "-ac", "1"]
+        _run([*args, "-movflags", "+faststart", "-t", str(total), str(out_path)])
 
         data = out_path.read_bytes()
         if len(data) > MAX_BYTES:

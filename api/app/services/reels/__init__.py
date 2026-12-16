@@ -25,7 +25,7 @@ How it works
 
 3. Render (render.py). For each clip the engine takes a steady stretch away
    from the shaky start, crops to 9:16, warms the colour slightly, and fades
-   in the caption. Clips are joined with short cross-fades. Sound is her
+   in the caption. Shots follow each other with a short dip. Sound is her
    choice:
      voice    her voice note from the kit
      ambient  the craft's own sound (loom clack, chisel, wheel)
