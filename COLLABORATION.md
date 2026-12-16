@@ -91,6 +91,11 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 
 Newest first.
 
+### 2026-12-16 · Sarthak (Claude) · Reel rendering fits the 512 MB server
+- ffmpeg opened every full-size clip at once and peaked at 615-775 MB; Render's free instance has 512 MB. Each shot is now shrunk on its own and then joined (peak about 225 MB, 4K input included), with few threads and one render at a time.
+- A reel left "rendering" by a restart now turns "failed" after 10 minutes, so she can try again.
+- No API shape changes. Measured on Windows; not yet rendered on Render itself.
+
 ### 2026-12-16 (later) · Sarthak (Claude) · English mode
 - **For new screens:** write one-string labels as `<T k="हिंदी · English" />`, one-line labels as `<One hi= en= />`, two-line labels as `<Bi hi= en= />`. `Shell` now takes `listen={{ hi, en }}`. Never put bare Hindi in the JSX: English readers would see it.
 - Reel captions wrap to two lines and shrink to fit (`_fit` in `services/reels/render.py`).

@@ -7,6 +7,7 @@
 """
 
 import uuid
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Query, UploadFile
@@ -32,6 +33,7 @@ from app.services.reels.templates import AUDIO_MODES, MAX_SHOTS, MIN_VIDEO_SHOTS
 router = APIRouter(prefix="/reels", tags=["reels"])
 
 MAX_CLIP_BYTES = 40 * 1024 * 1024
+STUCK_AFTER = timedelta(minutes=10)
 
 
 class ReelCreate(BaseModel):
@@ -55,7 +57,22 @@ class ReelOut(BaseModel):
     available: bool = True
 
 
+def _give_up_if_stuck(session, reel: Reel) -> None:
+    """A restart mid-render leaves a reel "rendering" with nothing working on it."""
+    if reel.status != ReelStatus.RENDERING:
+        return
+    since = reel.updated_at.replace(tzinfo=None)
+    if utcnow().replace(tzinfo=None) - since < STUCK_AFTER:
+        return
+    reel.status = ReelStatus.FAILED
+    reel.error = "Making the reel stopped halfway. Please try again."
+    session.add(reel)
+    session.commit()
+    session.refresh(reel)
+
+
 def _out(session, reel: Reel) -> ReelOut:
+    _give_up_if_stuck(session, reel)
     job = session.get(Job, reel.job_id) if reel.job_id else None
     return ReelOut(
         id=reel.id,
@@ -178,6 +195,7 @@ async def render_reel(
     reel = session.get(Reel, reel_id)
     if reel is None or reel.artisan_id != artisan.id:
         raise NotFoundError("No such reel").as_http()
+    _give_up_if_stuck(session, reel)
     if reel.status == ReelStatus.RENDERING:
         return _out(session, reel)
     if not renderer.available():
