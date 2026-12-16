@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 import tempfile
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,6 +27,27 @@ NEEL, KHADI, HALDI = "0x1F2E6B", "0xF6F1E6", "0xE2A019"
 
 class ReelError(Exception):
     """Could not render. The message is safe to show the artisan."""
+
+
+FAILED_CLIPS = "The reel could not be made from these clips. Try filming again."
+# One render at a time, and few threads: the server has 512 MB, and ffmpeg's
+# memory grows with every frame thread and every full-size input it holds.
+_ONE_AT_A_TIME = threading.Lock()
+LEAN = ["-threads", "1"]  # before an input: how many threads decode it
+ENCODE = ["-threads", "2", "-pix_fmt", "yuv420p"]
+
+
+def _run(args: list[str]) -> None:
+    try:
+        subprocess.run(args, check=True, capture_output=True, timeout=300)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
+        err = (getattr(exc, "stderr", b"") or b"").decode(errors="ignore")
+        log.error(
+            "reel_render_failed",
+            code=getattr(exc, "returncode", None),
+            error=err[-600:] or str(exc),
+        )
+        raise ReelError(FAILED_CLIPS) from exc
 
 
 @dataclass
@@ -156,7 +178,12 @@ def window(clip_seconds: float, wanted: float) -> tuple[float, float]:
     return round(start, 2), wanted
 
 
-def render(
+def render(segments: list[Segment], **options) -> Rendered:
+    with _ONE_AT_A_TIME:
+        return _render(segments, **options)
+
+
+def _render(
     segments: list[Segment],
     *,
     audio_mode: str = "mix",
@@ -177,7 +204,8 @@ def render(
 
     with tempfile.TemporaryDirectory(prefix="reel-") as tmp:
         d = Path(tmp)
-        args = [settings.FFMPEG_BIN, "-y", "-loglevel", "error"]
+        base = [settings.FFMPEG_BIN, "-y", "-loglevel", "error", "-filter_complex_threads", "1"]
+        args = list(base)
         vf: list[str] = []
         af: list[str] = []
         lengths: list[float] = []
@@ -191,19 +219,22 @@ def render(
             wanted = max(2.0, seg.seconds * scale)
             src = d / f"in{i}"
             src.write_bytes(seg.data)
+            seg.data = b""  # on disk now; do not hold every clip in memory too
             if seg.is_video:
                 clip_len, has_audio = probe(src)
                 start, length = window(clip_len, wanted)
-                args += ["-ss", str(start), "-t", str(length), "-i", str(src)]
+                length = round(length * FPS) / FPS  # whole frames, so cross-fades line up
+                source = [*LEAN, "-ss", str(start), "-t", str(length), "-i", str(src)]
                 chain = (
-                    f"[{i}:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                    f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
                     f"fps={FPS},setsar=1,eq=saturation=1.08:contrast=1.03,format=yuv420p"
                 )
             else:
-                length, has_audio = wanted, False
-                args += ["-loop", "1", "-framerate", str(FPS), "-t", str(length), "-i", str(src)]
+                length, has_audio = round(wanted * FPS) / FPS, False
+                source = [*LEAN, "-loop", "1", "-framerate", str(FPS), "-t", str(length)]
+                source += ["-i", str(src)]
                 chain = (
-                    f"[{i}:v]scale={W * 3 // 2}:{H * 3 // 2}:force_original_aspect_ratio=increase,"
+                    f"[0:v]scale={W * 3 // 2}:{H * 3 // 2}:force_original_aspect_ratio=increase,"
                     f"crop={W * 3 // 2}:{H * 3 // 2},"
                     f"zoompan=z='min(1+0.0018*in,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
                     f":d=1:s={W}x{H}:fps={FPS},setsar=1,format=yuv420p"
@@ -218,21 +249,31 @@ def render(
                     up = 230 + (len(rows) - 1 - k) * (size + 52)
                     chain += "," + _caption(tf, font, size, f"h-th-{up}")
             chain += f",trim=duration={length},setpts=PTS-STARTPTS"
-            vf.append(f"{chain}[v{i}]")
             # Ambient audio of the clip, or silence of the same length.
             if has_audio:
-                af.append(
-                    f"[{i}:a]atrim=duration={length},asetpts=PTS-STARTPTS,aresample=44100,"
-                    f"aformat=channel_layouts=mono[c{i}]"
+                sound = (
+                    f"[0:a]apad,atrim=duration={length},asetpts=PTS-STARTPTS,aresample=44100,"
+                    "aformat=channel_layouts=mono"
                 )
             else:
-                af.append(f"anullsrc=r=44100:cl=mono,atrim=duration={length}[c{i}]")
+                sound = f"anullsrc=r=44100:cl=mono,atrim=duration={length}"
+            # Each shot is cut and shrunk on its own, so only one full-size
+            # clip is ever open. The join below works on the small copies.
+            shot = d / f"shot{i}.mkv"
+            _run(
+                [*base, *source, "-filter_complex", f"{chain}[v];{sound}[a]"]
+                + ["-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "superfast"]
+                + ["-crf", "17", *ENCODE, "-c:a", "pcm_s16le", "-t", str(length), str(shot)]
+            )
+            args += [*LEAN, "-i", str(shot)]
+            vf.append(f"[{i}:v]fps={FPS},settb=AVTB,setsar=1,format=yuv420p[v{i}]")
+            af.append(f"[{i}:a]atrim=duration={length},asetpts=PTS-STARTPTS[c{i}]")
             lengths.append(length)
 
         # End card: colour field, her name and price, and the passport QR.
         n = len(segments)
         args += ["-f", "lavfi", "-t", str(END_SECONDS), "-i", f"color=c={NEEL}:s={W}x{H}:r={FPS}"]
-        end_chain = f"[{n}:v]setsar=1,format=yuv420p"
+        end_chain = f"[{n}:v]settb=AVTB,setsar=1,format=yuv420p"
         next_input = n + 1
         if qr_png:
             qr = d / "qr.png"
@@ -272,7 +313,7 @@ def render(
                 end_chain += "," + _caption(tf, font, 32, "1010", KHADI, box=False, fade_at=0.8)
         vf.append(f"{end_chain}[vendbase]")
         if qr_index is not None:
-            vf.append("[vendbase][qr]overlay=(W-w)/2:640:format=auto,format=yuv420p[vend]")
+            vf.append("[vendbase][qr]overlay=(W-w)/2:640:format=auto,format=yuv420p,settb=AVTB[vend]")
         else:
             vf.append("[vendbase]null[vend]")
         af.append(f"anullsrc=r=44100:cl=mono,atrim=duration={END_SECONDS}[cend]")
@@ -327,8 +368,7 @@ def render(
             "veryfast",
             "-crf",
             "27",
-            "-pix_fmt",
-            "yuv420p",
+            *ENCODE,
             "-c:a",
             "aac",
             "-b:a",
@@ -341,14 +381,7 @@ def render(
             str(total),
             str(out_path),
         ]
-        try:
-            subprocess.run(args, check=True, capture_output=True, timeout=300)
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
-            err = (getattr(exc, "stderr", b"") or b"").decode(errors="ignore")
-            log.error("reel_render_failed", error=err[-600:] or str(exc))
-            raise ReelError(
-                "The reel could not be made from these clips. Try filming again."
-            ) from exc
+        _run(args)
 
         data = out_path.read_bytes()
         if len(data) > MAX_BYTES:
@@ -359,6 +392,7 @@ def render(
                     "-y",
                     "-loglevel",
                     "error",
+                    *LEAN,
                     "-i",
                     str(out_path),
                     "-c:v",
@@ -367,6 +401,7 @@ def render(
                     "veryfast",
                     "-crf",
                     "33",
+                    *ENCODE,
                     "-c:a",
                     "copy",
                     "-movflags",
