@@ -22,7 +22,7 @@ from app.models.base import utcnow
 from app.models.marketing import Job, MarketingKit, Reel, ReelStatus
 from app.models.product import Product
 from app.schemas.marketing import JobOut
-from app.services.marketing import audit, jobs, media
+from app.services.marketing import audit, jobs
 from app.services.marketing.acting import resolve_artisan
 from app.services.marketing.views import get_profile, job_out
 from app.services.reels import render as renderer
@@ -179,7 +179,7 @@ def plan_reel(
 
 
 @router.post("/{reel_id}/render", response_model=ReelOut)
-async def render_reel(
+def render_reel(
     reel_id: uuid.UUID,
     user: CurrentUser,
     session: SessionDep,
@@ -211,9 +211,8 @@ async def render_reel(
     order = list(shots)
     keys = shot_keys or order[: len(clips)]
     segments: list[renderer.Segment] = []
-    urls: list[str] = []
     for index, upload in enumerate(clips):
-        data = await upload.read()
+        data = upload.file.read()
         if not data:
             continue
         if len(data) > MAX_CLIP_BYTES:
@@ -235,11 +234,6 @@ async def render_reel(
                 data, is_video, float(shot.get("seconds", 4.0)), shot.get("caption", "")
             )
         )
-        urls.append(
-            media.save(
-                data, media.kit_path(str(reel.kit_id), "clip", "mp4" if is_video else "jpg"), kind
-            )
-        )
 
     if sum(1 for s in segments if s.is_video) < MIN_VIDEO_SHOTS:
         raise AppError(
@@ -249,7 +243,7 @@ async def render_reel(
 
     job = jobs.create_job(session, "reel", user.id, REEL_STEPS)
     reel.job_id = job.id
-    reel.clip_urls = urls
+    reel.clip_urls = []  # raw clips are not kept
     reel.status = ReelStatus.RENDERING
     reel.error = None
     reel.updated_at = utcnow()

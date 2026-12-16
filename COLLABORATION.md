@@ -91,6 +91,10 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 
 Newest first.
 
+### 2026-12-16 · Sarthak (Claude) · Reel upload no longer restarts the server
+- Saving raw 4K clips to the database inside the async upload route froze the server; Render's health check restarted it mid-upload.
+- Raw clips are no longer stored (`reels.clip_urls` stays empty; nothing read it), and the route runs on a worker thread. Old stored clips (~145 MB) are still in `media_files`.
+
 ### 2026-12-16 · Sarthak (Claude) · Reels: music, badge, title text, readable fonts
 - Every reel gets one of three CC0 tracks (`api/app/services/reels/music/`), 0 dB alone and -20 dB under a voice note; a "Made with HaatSetu" badge; a title on the first shot; captions only when there is a voice note.
 - API behaviour change (no shape change): `audio_mode` "voice" now means "drop the video's own sound"; "mix"/"ambient" keep it. Android: same values work.
