@@ -25,7 +25,12 @@ MAX_ANSWER_BYTES = 6 * 1024 * 1024  # about a minute of 16 kHz wav
 class VoiceAnswer(BaseModel):
     field: str
     transcript: str
+    # What she sees: her own script for name, village, district and craft.
     value: str | float | None = None
+    # The English form, stored as the main record ("Devansh" for "देवांश").
+    value_en: str | float | None = None
+    # The language she answered in, as sent by the screen.
+    language: str | None = None
     # One short question to ask back when the answer did not answer. Null
     # when it did, or when this was already the answer to a follow-up.
     follow_up: str | None = None
@@ -55,9 +60,16 @@ async def voice_answer(
         mime = "audio/wav"
     try:
         transcript = await run_in_threadpool(answers.hear, data, mime, language)
-        heard = await run_in_threadpool(answers.value_of, field, transcript, follow_up_asked)
+        heard = await run_in_threadpool(
+            answers.value_of, field, transcript, follow_up_asked, language
+        )
     except AppError as exc:
         raise exc.as_http() from exc
     return VoiceAnswer(
-        field=field, transcript=transcript, value=heard.value, follow_up=heard.follow_up
+        field=field,
+        transcript=transcript,
+        value=heard.value,
+        value_en=heard.value_en,
+        language=language,
+        follow_up=heard.follow_up,
     )

@@ -15,7 +15,12 @@ const USER_KEY = "hk.user";
 export type VoiceAnswer = {
   field: string;
   transcript: string;
+  /** What she sees: her own script for name, village, district and craft. */
   value: string | number | null;
+  /** The English form, stored as the main record ("Devansh" for "देवांश"). */
+  value_en?: string | number | null;
+  /** The language she answered in. */
+  language?: string | null;
   follow_up: string | null;
 };
 
@@ -174,7 +179,10 @@ export type Home = {
 export type Profile = {
   user_id: string;
   name: string;
+  /** Her name in her own script, when she said or typed it in one. */
+  name_local?: string | null;
   preferred_language: string;
+  spoken_language?: string | null;
   slug?: string;
   village?: string;
   district?: string;

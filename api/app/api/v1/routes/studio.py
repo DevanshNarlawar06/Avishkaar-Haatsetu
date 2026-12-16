@@ -57,6 +57,7 @@ from app.schemas.marketing import (
     SentRequest,
     VoiceProfileOut,
 )
+from app.services.ai import answers, script
 from app.services.ai import kit as kit_ai
 from app.services.marketing import audit, events, jobs, posts
 from app.services.marketing.acting import resolve_artisan
@@ -164,10 +165,20 @@ def update_profile(
         # Her wage sets the floor. Nobody else sets it.
         raise ForbiddenError("Only the artisan can set her own wage.").as_http()
     profile = _ensure_profile(session, artisan)
-    if "name" in data and data["name"]:
-        artisan.name = data.pop("name")
-    else:
-        data.pop("name", None)
+    name = (data.pop("name", None) or "").strip()
+    name_local = (data.pop("name_local", None) or "").strip()
+    spoken = data.pop("spoken_language", None)
+    if spoken:
+        artisan.spoken_language = spoken
+    if name and not script.is_latin(name):
+        # Typed or heard in her own script with no English form: keep it as
+        # hers, and store the English form as the main name.
+        name_local = name_local or name
+        name = answers.to_latin(name, spoken or artisan.preferred_language) or name
+    if name:
+        artisan.name = name
+    if name_local:
+        artisan.name_local = name_local
     if "preferred_language" in data and data["preferred_language"]:
         artisan.preferred_language = data.pop("preferred_language")
     else:

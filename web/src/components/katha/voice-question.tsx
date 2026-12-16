@@ -33,6 +33,7 @@ export function VoiceQuestion({
   optional = false,
   numeric = false,
   nextLabel,
+  onHeard,
 }: {
   field: string;
   hi: string;
@@ -45,6 +46,8 @@ export function VoiceQuestion({
   optional?: boolean;
   numeric?: boolean;
   nextLabel?: React.ReactNode;
+  /** The answer as shown (her script) and in English, each time we fill the box from her voice. */
+  onHeard?: (shown: string, english: string) => void;
 }) {
   const lang = useLang();
   const [rec, setRec] = useState<Recorder | null>(null);
@@ -78,7 +81,9 @@ export function VoiceQuestion({
       } else if (heard || (!value && (STORY.has(field) || !out.follow_up))) {
         // A short answer we did not understand stays out of the box: asking
         // again is better than saving a garbled village name.
-        onChange(numeric ? heard.replace(/[^\d.]/g, "") : heard || out.transcript);
+        const shown = numeric ? heard.replace(/[^\d.]/g, "") : heard || out.transcript;
+        onChange(shown);
+        if (heard && out.value_en != null && out.value_en !== "") onHeard?.(shown, String(out.value_en));
       }
       if (out.follow_up && !askedBack) {
         setFollowUp(out.follow_up);

@@ -21,8 +21,10 @@ class JobOut(BaseModel):
 class ProfileOut(BaseModel):
     user_id: uuid.UUID
     name: str
+    name_local: str | None = None
     phone: str | None = None
     preferred_language: str
+    spoken_language: str | None = None
     slug: str | None = None
     village: str | None = None
     district: str | None = None
@@ -41,6 +43,8 @@ class ProfileOut(BaseModel):
 
 class ProfileUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=120)
+    name_local: str | None = Field(default=None, max_length=120)
+    spoken_language: str | None = Field(default=None, max_length=8)
     preferred_language: str | None = Field(default=None, max_length=8)
     village: str | None = Field(default=None, max_length=80)
     district: str | None = Field(default=None, max_length=80)

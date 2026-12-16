@@ -165,6 +165,13 @@ export function AboutYou({ onDone }: { onDone: () => void }) {
   const [form, setForm] = useState<Form>({ name: "", village: "", district: "", craft: "", years_experience: "", wage_per_hour: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The English form of each answer we heard, kept while the box still shows
+  // what we heard. If she edits the box, the server works out the English.
+  const [english, setEnglish] = useState<Partial<Record<keyof Form, { shown: string; en: string }>>>({});
+  const enOf = (field: keyof Form) => {
+    const e = english[field];
+    return e && e.shown === form[field] ? e.en : form[field];
+  };
 
   useEffect(() => {
     api
@@ -172,7 +179,7 @@ export function AboutYou({ onDone }: { onDone: () => void }) {
       .then((p: Profile) =>
         setForm((f) => ({
           ...f,
-          name: p.name === "New artisan" ? "" : p.name,
+          name: p.name === "New artisan" ? "" : p.name_local || p.name,
           village: p.village ?? "",
           district: p.district ?? "",
           craft: p.craft ?? "",
@@ -192,11 +199,15 @@ export function AboutYou({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError(null);
     try {
+      const shownName = form.name.trim();
+      const nameEn = enOf("name").trim();
       await api.updateProfile({
-        name: form.name.trim(),
-        village: form.village || undefined,
-        district: form.district || undefined,
-        craft: form.craft || undefined,
+        name: nameEn,
+        name_local: nameEn !== shownName ? shownName : undefined,
+        spoken_language: lang,
+        village: enOf("village") || undefined,
+        district: enOf("district") || undefined,
+        craft: enOf("craft") || undefined,
         years_experience: form.years_experience ? Number(form.years_experience) : undefined,
         preferred_language: lang,
       } as Partial<Profile>);
@@ -215,7 +226,7 @@ export function AboutYou({ onDone }: { onDone: () => void }) {
       if (form.wage_per_hour) await api.updateProfile({ wage_per_hour: Number(form.wage_per_hour) } as Partial<Profile>);
       const p = await api.finishOnboarding();
       const s = getSession();
-      if (s) saveSession({ ...s, name: p.name, onboarded: true });
+      if (s) saveSession({ ...s, name: p.name_local || p.name, onboarded: true });
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -274,6 +285,7 @@ export function AboutYou({ onDone }: { onDone: () => void }) {
         en={q.en}
         value={form[q.field]}
         onChange={(v) => setForm((f) => ({ ...f, [q.field]: v }))}
+        onHeard={(shown, en) => setEnglish((m) => ({ ...m, [q.field]: { shown, en } }))}
         onNext={() => (last ? saveAbout() : setQi(qi + 1))}
         step={qi + 1}
         total={ABOUT.length}

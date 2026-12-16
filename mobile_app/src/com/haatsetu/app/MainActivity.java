@@ -15,6 +15,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
@@ -29,20 +30,26 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * HaatSetu artisan app: a WebView shell around the bundled app in assets/.
- *  - The whole UI ships inside the APK, so the demo works with no network.
- *  - Live mode calls the HaatSetu API at the address saved in Settings (window.HaatSetuNative.setServer).
- *  - Microphone and camera are granted to the bundled pages only, after Android's own permission prompt.
+ * HaatSetu artisan app: a WebView shell around the live HaatSetu web app.
+ *  - It opens the deployed web app (assets/web_url.txt, written by build_apk.py), so the phone shows
+ *    exactly the same screens as the web, and every web deploy reaches the app without a new APK.
+ *  - No network: a bundled offline page (assets/offline.html) with a retry button.
+ *  - Microphone and camera are granted to the web app's own address only, after Android's own prompt.
  *  - "Choose photo" opens the camera or the gallery; photos taken here are saved to the phone's Pictures.
  *  - Read-aloud uses Android's own TextToSpeech (WebView has no speechSynthesis), so every screen can be heard.
  */
 public class MainActivity extends Activity {
     static final String ASSETS = "file:///android_asset/";
+    static final String DEFAULT_WEB = "https://haathsetu.vercel.app";
+    private String webUrl = DEFAULT_WEB;
+    private String webOrigin = DEFAULT_WEB;
     static final int REQ_MEDIA = 7, REQ_FILE = 8;
 
     private WebView web;
@@ -57,6 +64,9 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("haatsetu", MODE_PRIVATE);
+        webUrl = readAsset("web_url.txt", DEFAULT_WEB);
+        Uri w = Uri.parse(webUrl);
+        webOrigin = w.getScheme() + "://" + w.getAuthority();
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
 
         web = new WebView(this);
@@ -77,7 +87,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "HaatSetuNative");
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#FAF3E1"));
+        root.setBackgroundColor(Color.parseColor("#FBF7F2"));
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
@@ -91,17 +101,74 @@ public class MainActivity extends Activity {
             return insets.consumeSystemWindowInsets();
         });
         setContentView(root);
-        getWindow().setStatusBarColor(Color.parseColor("#1E2A78"));
-        getWindow().setNavigationBarColor(Color.parseColor("#FAF3E1"));
+        // Paper background with dark icons, like the web app's top bar.
+        getWindow().setStatusBarColor(Color.parseColor("#FBF7F2"));
+        getWindow().setNavigationBarColor(Color.parseColor("#FBF7F2"));
+        int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= 26) flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        getWindow().getDecorView().setSystemUiVisibility(flags);
 
         tts = new TextToSpeech(this, status -> ttsReady = status == TextToSpeech.SUCCESS);
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String id) { }
+            @Override public void onDone(String id) { spoke(); }
+            @Override public void onError(String id) { spoke(); }
+        });
 
-        if (state == null || web.restoreState(state) == null) web.loadUrl(ASSETS + "index.html");
+        if (state == null || web.restoreState(state) == null) web.loadUrl(webUrl);
     }
 
-    static boolean bundled(String url) { return url != null && url.startsWith(ASSETS); }
+    String readAsset(String name, String fallback) {
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(getAssets().open(name), "UTF-8"))) {
+            String line = r.readLine();
+            return line == null || line.trim().isEmpty() ? fallback : line.trim().replaceAll("/+$", "");
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    /** Pages we trust: the bundled offline page and the web app's own address. */
+    boolean bundled(String url) {
+        return url != null && (url.startsWith(ASSETS) || url.equals(webOrigin) || url.startsWith(webOrigin + "/"));
+    }
+
+    /** Tell the page the phone finished reading aloud (ends the "Stop" state of a Listen button). */
+    void spoke() {
+        runOnUiThread(() -> web.evaluateJavascript("window.__hsSpoke && window.__hsSpoke()", null));
+    }
+
+    /**
+     * WebView has no speechSynthesis, so the web app would hide every Listen button. This stands in
+     * for it with Android's own text-to-speech, through the bridge.
+     */
+    static final String SPEECH_SHIM =
+        "(function(){if(window.__hsShim||!window.HaatSetuNative)return;window.__hsShim=1;var cur=null;" +
+        "window.SpeechSynthesisUtterance=function(t){this.text=t||'';this.lang='hi-IN';this.rate=1;this.onend=null;this.onerror=null;};" +
+        "window.__hsSpoke=function(){var u=cur;cur=null;if(u&&u.onend)try{u.onend({})}catch(e){}};" +
+        "var s={speaking:false,pending:false,paused:false," +
+        "speak:function(u){cur=u;HaatSetuNative.speak(u.text,u.lang||'hi-IN');}," +
+        "cancel:function(){var u=cur;cur=null;HaatSetuNative.stopSpeaking();if(u&&u.onend)try{u.onend({})}catch(e){}}," +
+        "getVoices:function(){return[]},pause:function(){},resume:function(){}," +
+        "addEventListener:function(){},removeEventListener:function(){}};" +
+        "try{Object.defineProperty(window,'speechSynthesis',{value:s,configurable:true});}catch(e){window.speechSynthesis=s;}})();";
 
     private class Client extends WebViewClient {
+        @Override
+        public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+            if (bundled(url)) view.evaluateJavascript(SPEECH_SHIM, null);
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            if (bundled(url)) view.evaluateJavascript(SPEECH_SHIM, null);
+        }
+
+        /** No network (or the site is down): show the bundled offline page instead of Chrome's error. */
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest req, android.webkit.WebResourceError err) {
+            if (req.isForMainFrame()) view.loadUrl(ASSETS + "offline.html");
+        }
+
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
             String url = req.getUrl().toString();
@@ -268,6 +335,10 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** The offline page's "Try again": open the web app once more. */
+        @JavascriptInterface
+        public void retry() { runOnUiThread(() -> web.loadUrl(webUrl)); }
+
         /** True once the phone's text-to-speech engine is ready. */
         @JavascriptInterface
         public boolean canSpeak() { return ttsReady; }
@@ -308,8 +379,8 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        web.evaluateJavascript("window.hsBack ? window.hsBack() : false", v -> {
-            if (!"true".equals(v)) MainActivity.super.onBackPressed();
-        });
+        String url = web.getUrl();
+        if (url != null && url.startsWith(ASSETS)) { super.onBackPressed(); return; }
+        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 }
