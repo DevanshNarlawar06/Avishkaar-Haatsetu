@@ -15,6 +15,7 @@ from app.models.passport import CraftPassport
 from app.services.marketing import jobs, media
 from app.services.passport.public import passport_url, qr_png
 from app.services.reels import render as renderer
+from app.services.reels.templates import kicker
 
 log = get_logger(__name__)
 
@@ -33,11 +34,14 @@ def run_reel_job(job_id: uuid.UUID, reel_id: uuid.UUID, segments: list[renderer.
             jobs.set_step(session, job, "cut", jobs.RUNNING)
 
             voice = None
-            if reel.audio_mode in ("voice", "mix") and kit and kit.audio_url:
+            if kit and kit.audio_url:
                 try:
                     voice = media.load(kit.audio_url)
                 except Exception:  # noqa: BLE001 - a missing voice note downgrades to ambient
                     log.warning("reel_voice_missing", reel_id=str(reel.id))
+            # The title uses the first line of her story, short words for the piece.
+            shots = (reel.plan or {}).get("shots") or []
+            headline = (shots[0].get("caption") if shots else "") or ""
 
             qr = None
             if kit and kit.product_id:
@@ -53,13 +57,14 @@ def run_reel_job(job_id: uuid.UUID, reel_id: uuid.UUID, segments: list[renderer.
 
             result = renderer.render(
                 segments,
-                audio_mode=reel.audio_mode if voice else "ambient",
+                audio_mode=reel.audio_mode,
+                title=(kicker(reel.template, headline), headline),
                 voice=voice,
                 end_lines=(reel.plan or {}).get("end_card") or [],
                 qr_png=qr,
             )
             jobs.set_step(session, job, "cut", jobs.DONE)
-            jobs.set_step(session, job, "sound", jobs.DONE, reel.audio_mode if voice else "ambient")
+            jobs.set_step(session, job, "sound", jobs.DONE, "music and voice" if voice else "music")
 
             jobs.set_step(session, job, "finish", jobs.RUNNING)
             reel.video_url = media.save(

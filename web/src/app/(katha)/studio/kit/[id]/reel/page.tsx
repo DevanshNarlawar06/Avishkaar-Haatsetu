@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Clapperboard, Download, Film, Image as ImageIcon, Info, Loader2, Mic, Music, Video, X } from "lucide-react";
+import { Check, Clapperboard, Download, Film, Image as ImageIcon, Info, Loader2, Music, Video, Volume2, VolumeX, X } from "lucide-react";
 
 import { ErrorNote, One, Shell, Skeleton, StepList, T, useToast, vars } from "@/components/katha/ui";
 import { useLang } from "@/i18n/client";
@@ -15,10 +15,11 @@ import { api, type Reel } from "@/lib/katha/api";
    her voice and her passport QR at the end. Three photos never make a reel. */
 
 type Templates = Awaited<ReturnType<typeof api.reelTemplates>>;
-const AUDIO = [
-  { id: "mix", icon: Music, hi: "आवाज़ + माहौल", en: "Voice and workshop sound" },
-  { id: "voice", icon: Mic, hi: "सिर्फ़ आवाज़", en: "Only your voice" },
-  { id: "ambient", icon: Video, hi: "सिर्फ़ माहौल", en: "Only the workshop sound" },
+/* Music is added to every reel. The one thing she decides is whether the sound
+   recorded in her videos stays. */
+const SOUND = [
+  { id: "mix", icon: Volume2, hi: "वीडियो की आवाज़ रखें", en: "Keep video sound" },
+  { id: "voice", icon: VolumeX, hi: "वीडियो की आवाज़ हटाएँ", en: "Remove video sound" },
 ];
 
 export default function ReelStudio() {
@@ -132,7 +133,7 @@ export default function ReelStudio() {
   /* ---------- Rendering ---------- */
   if (reel?.status === "rendering")
     return (
-      <Shell back={`/studio/kit/${id}`} title={<One hi="रील बन रही है…" en="Making your reel…" />} subtitle="About half a minute">
+      <Shell back={`/studio/kit/${id}`} title={<One hi="रील बन रही है…" en="Making your reel…" />} subtitle="A few minutes. You can come back later.">
         <div className="kh-rise relative mx-auto my-4 grid h-40 w-24 place-items-center overflow-hidden rounded-2xl bg-[var(--kattha)]">
           <Film size={40} className="text-[var(--gold)]" />
           <span className="kh-shimmer absolute inset-0 opacity-20" />
@@ -171,7 +172,37 @@ export default function ReelStudio() {
         ))}
       </div>
 
-      <p className="mb-2 font-semibold"><T k="ये शॉट लीजिए · Film these shots" /></p>
+      <div className="mb-5 rounded-[24px] border-2 border-[var(--ink)] bg-[var(--surface)] p-4">
+        <p className="flex items-center gap-2 text-[1.15rem] font-semibold">
+          <Music size={22} className="text-[var(--clay)]" /> <T k="आवाज़ · Sound" />
+        </p>
+        <p className="mb-3 mt-1 text-sm text-[var(--muted)]">
+          <T k="हर रील में संगीत होता है · Music is added to every reel. If you recorded a voice note, it plays on top with captions." />
+        </p>
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Video sound">
+          {SOUND.map((a) => {
+            const on = (audio === "voice") === (a.id === "voice");
+            return (
+              <button
+                key={a.id}
+                onClick={() => setAudio(a.id)}
+                aria-pressed={on}
+                className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-[18px] border px-2 py-3 text-center text-sm font-semibold transition ${
+                  on ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]" : "border-[var(--line-strong)]"
+                }`}
+              >
+                <a.icon size={22} />
+                {hindi ? a.hi : a.en}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <p className="mb-1 font-semibold"><T k="ये शॉट लीजिए · Film these shots" /></p>
+      <p className="mb-2 text-sm text-[var(--muted)]">
+        <T k="फ़ोन सीधा रखें, 1080p पर · Hold the phone upright and set the camera to 1080p, 30 fps. 4K takes much longer." />
+      </p>
       <ol className="space-y-3">
         {shots.map((s, i) => {
           const f = clips[s.key];
@@ -184,7 +215,6 @@ export default function ReelStudio() {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold leading-tight">{hindi ? s.prompt_hi : s.prompt_en}</p>
                   <p className="text-sm text-[var(--muted)]">{hindi ? `${s.prompt_en} · ` : ""}~{Math.round(s.seconds)}s</p>
-                  {s.caption && <p className="mt-1 text-sm italic text-[var(--clay)]">“{s.caption}”</p>}
                 </div>
               </div>
               {f ? (
@@ -225,33 +255,11 @@ export default function ReelStudio() {
         })}
       </ol>
 
-      <p className="mb-2 mt-5 font-semibold"><T k="आवाज़ · Sound" /></p>
-      <div className="space-y-2">
-        {AUDIO.map((a) => (
-          <button
-            key={a.id}
-            onClick={() => setAudio(a.id)}
-            aria-pressed={audio === a.id}
-            className={`flex w-full items-center gap-3 rounded-[20px] border px-3 py-3 text-left transition ${
-              audio === a.id ? "border-[var(--ink)] bg-[var(--surface)] shadow-[var(--shadow)]" : "border-[var(--line-strong)]"
-            }`}
-          >
-            <a.icon size={20} />
-            <span className="flex-1 leading-tight">
-              <span className="block font-semibold">{hindi ? a.hi : a.en}</span>
-              {hindi && <span className="text-sm text-[var(--muted)]">{a.en}</span>}
-            </span>
-            {audio === a.id && <Check size={18} className="kh-pop text-[var(--clay)]" />}
-          </button>
-        ))}
-      </div>
-
-      <div className="kh-well mt-5 p-3 text-sm text-[var(--muted)]">
-        <b className="text-[var(--ink)]">{videoCount} / 2</b> video clips. A reel needs at least two real clips; photos can fill the
-        other shots. It ends with your name, price and passport QR.
-      </div>
+      <p className="mt-5 text-center text-sm text-[var(--muted)]">
+        <T k="कम से कम 2 वीडियो · At least 2 videos; a photo can fill the other shots." /> <b className="text-[var(--ink)]">{videoCount}/2</b>
+      </p>
       {error && <div className="mt-3"><ErrorNote message={error} /></div>}
-      <button className="kh-btn kh-btn-primary kh-btn-lg mt-4 w-full" disabled={!ready || busy || !templates.available} onClick={render}>
+      <button className="kh-btn kh-btn-primary kh-btn-lg mt-3 w-full" disabled={!ready || busy || !templates.available} onClick={render}>
         {busy ? <Loader2 className="kh-spin" /> : <Clapperboard />} <T k="रील बनाओ · Make the reel" />
       </button>
     </Shell>

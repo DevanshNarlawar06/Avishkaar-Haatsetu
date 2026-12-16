@@ -88,6 +88,20 @@ TEMPLATES: dict[str, dict] = {
     },
 }
 
+# The words above the piece's name at the start of the reel: (English, Hindi).
+KICKERS = {
+    "making_of": ("POV: you make", "आप बना रहे हैं"),
+    "before_after": ("Before and after", "पहले और बाद"),
+    "meet_maker": ("Meet the maker of", "मिलिए कारीगर से"),
+}
+
+
+def kicker(template: str, headline: str) -> str:
+    english, hindi = KICKERS.get(template, KICKERS["making_of"])
+    return hindi if any("\u0900" <= ch <= "\u097f" for ch in headline) else english
+
+
+# "voice" drops the video's own sound; "mix" and "ambient" keep it. Every reel has music.
 AUDIO_MODES = ("voice", "ambient", "mix")
 MIN_VIDEO_SHOTS = 2
 MAX_SHOTS = 5

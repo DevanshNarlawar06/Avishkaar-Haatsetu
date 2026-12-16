@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 import shutil
 import subprocess
 import tempfile
@@ -23,6 +24,12 @@ FADE = 0.2  # each shot dips in and out; a cross-fade needs two shots in memory
 END_SECONDS = 3.2
 MAX_BYTES = 4 * 1024 * 1024
 NEEL, KHADI, HALDI = "0x1F2E6B", "0xF6F1E6", "0xE2A019"
+HERE = Path(__file__).parent
+BADGE = HERE / "badge.png"  # "Made with HaatSetu", on every frame
+BADGE_Y = 48
+# CC0 instrumentals, levelled to -16 LUFS; see music/CREDITS.md.
+TRACKS = sorted((HERE / "music").glob("*.mp3"))
+MUSIC_UNDER_VOICE_DB = -20
 
 
 class ReelError(Exception):
@@ -50,7 +57,7 @@ def _dips(length: float, *, start_dip: bool, end_dip: bool = True) -> str:
 
 def _run(args: list[str]) -> None:
     try:
-        subprocess.run(args, check=True, capture_output=True, timeout=300)
+        subprocess.run(args, check=True, capture_output=True, timeout=600)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError) as exc:
         err = (getattr(exc, "stderr", b"") or b"").decode(errors="ignore")
         log.error(
@@ -150,10 +157,10 @@ SCRIPTS = {
 }
 
 
-def _font_for(text: str, default: str) -> str:
+def _font_for(text: str, default: str, weight: str = "Regular") -> str:
     """The Noto font for the script of this line, else the one font we have."""
     script = next((SCRIPTS[ord(c) & ~0x7F] for c in text if ord(c) & ~0x7F in SCRIPTS), "")
-    face = NOTO / f"NotoSans{script}-Regular.ttf"
+    face = NOTO / f"NotoSans{script}-{weight}.ttf"
     return str(face) if face.exists() else default
 
 
@@ -201,6 +208,33 @@ def _caption(
     return "drawtext=" + ":".join(parts)
 
 
+def _title(d: Path, font: str, kicker: str, headline: str) -> str:
+    """The big opening words: a small line, then the thing itself, rising in."""
+    out, y = "", 170
+    for n, (text, size, color, most) in enumerate(((kicker, 44, HALDI, 1), (headline, 80, "white", 2))):
+        if not text.strip():
+            continue
+        face = _font_for(text, font, "Bold")
+        rows, size = _fit(text, face, size, most)
+        for r, row in enumerate(rows[:most]):
+            tf = d / f"title{n}-{r}.txt"
+            tf.write_text(row, encoding="utf-8")
+            start = 0.2 + n * 0.25
+            out += (
+                f",drawtext=fontfile='{_esc(face)}':textfile='{_esc(str(tf))}':fontsize={size}"
+                f":fontcolor={color}:x=(w-text_w)/2"
+                f":y='{y}+30*(1-min(1,max(0,(t-{start})/0.4)))'"
+                f":alpha='min(1,max(0,(t-{start})/0.4))'"
+                ":borderw=3:bordercolor=black@0.45:shadowx=0:shadowy=4:shadowcolor=black@0.4"
+            )
+            y += round(size * 1.3)
+    return out
+
+
+def _badged(chain: str, index: int) -> str:
+    return f"{chain}[pre];[pre][{index}:v]overlay=(W-w)/2:{BADGE_Y},format=yuv420p[v]"
+
+
 def window(clip_seconds: float, wanted: float) -> tuple[float, float]:
     """Pick the stretch of a clip to use: skip the shaky first moment, and the
     last half second when she reaches for the button."""
@@ -224,6 +258,8 @@ def _render(
     voice: bytes | None = None,
     end_lines: list[str] | None = None,
     qr_png: bytes | None = None,
+    title: tuple[str, str] | None = None,
+    music: Path | None = None,
     max_seconds: float | None = None,
 ) -> Rendered:
     if not available():
@@ -232,6 +268,9 @@ def _render(
         raise ReelError("Film at least two clips to make a reel.")
 
     max_seconds = float(max_seconds or settings.REEL_MAX_SECONDS)
+    keep_clip_sound = audio_mode != "voice"  # "voice" means: drop the video's own sound
+    if music is None and TRACKS:
+        music = random.choice(TRACKS)
     font = _font()
     if font is None:
         log.warning("reel_font_missing", path=settings.REEL_FONT_PATH)
@@ -272,7 +311,8 @@ def _render(
                     f"zoompan=z='min(1+0.0018*in,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
                     f":d=1:s={W}x{H}:fps={FPS},setsar=1,format=yuv420p"
                 )
-            if font and seg.caption.strip():
+            # Subtitles belong to a voice. Without one the reel is pictures and music.
+            if voice and font and seg.caption.strip():
                 # One drawtext per line: centring wrapped text inside a single
                 # drawtext needs a newer ffmpeg than some servers have.
                 face = _font_for(seg.caption, font)
@@ -282,6 +322,8 @@ def _render(
                     tf.write_text(row, encoding="utf-8")
                     up = 230 + (len(rows) - 1 - k) * (size + 52)
                     chain += "," + _caption(tf, face, size, f"h-th-{up}")
+            if i == 0 and font and title:
+                chain += _title(d, font, *title)
             chain += f",trim=duration={length},setpts=PTS-STARTPTS"
             chain += _dips(length, start_dip=i > 0)
             # Ambient audio of the clip, or silence of the same length.
@@ -295,7 +337,8 @@ def _render(
             # One ffmpeg run per shot, so only one full-size clip is ever open.
             video, wav = d / f"shot{i}.mp4", d / f"shot{i}.wav"
             _run(
-                [*base, *source, "-filter_complex", f"{chain}[v];{sound}[a]"]
+                [*base, *source, "-i", str(BADGE)]
+                + ["-filter_complex", f"{_badged(chain, 1)};{sound}[a]"]
                 + ["-map", "[v]", *SHOT, "-t", str(length), str(video)]
                 + ["-map", "[a]", "-c:a", "pcm_s16le", "-t", str(length), str(wav)]
             )
@@ -313,6 +356,7 @@ def _render(
             qr.write_bytes(qr_png)
             source += ["-loop", "1", "-framerate", str(FPS), "-t", str(END_SECONDS), "-i", str(qr)]
             graph.append("[1:v]scale=300:300,format=rgba,fade=in:st=0.5:d=0.5:alpha=1[qr]")
+        source += ["-i", str(BADGE)]
         if font:
             lines = [ln for ln in (end_lines or []) if ln.strip()][:4]
             y = 210
@@ -348,8 +392,9 @@ def _render(
                         tf, face, 32, str(1010 + k * 48), KHADI, box=False, fade_at=0.8
                     )
         graph.append(f"{end_chain}[card]")
-        out = f"format=yuv420p{_dips(END_SECONDS, start_dip=True, end_dip=False)}[v]"
-        graph.append(f"[card][qr]overlay=(W-w)/2:640:format=auto,{out}" if qr_png else f"[card]{out}")
+        dip = _dips(END_SECONDS, start_dip=True, end_dip=False)
+        placed = "[card][qr]overlay=(W-w)/2:640:format=auto," if qr_png else "[card]"
+        graph.append(_badged(f"{placed}format=yuv420p{dip}", 2 if qr_png else 1))
         video = d / "end.mp4"
         _run(
             [*base, *source, "-filter_complex", ";".join(graph)]
@@ -363,20 +408,34 @@ def _render(
         video_list, sound_list = d / "videos.txt", d / "sounds.txt"
         video_list.write_text("".join(f"file '{v.name}'\n" for v in videos), encoding="utf-8")
         sound_list.write_text("".join(f"file '{a.name}'\n" for a in sounds), encoding="utf-8")
-        args = [*base, "-f", "concat", "-i", str(video_list), "-f", "concat", "-i", str(sound_list)]
-        af = [f"[1:a]apad,atrim=0:{total}[amb]"]
-        if voice and audio_mode in ("voice", "mix"):
+        args = [*base, "-f", "concat", "-i", str(video_list)]
+        af: list[str] = []
+        mix: list[str] = []
+        mono = "aresample=44100,aformat=channel_layouts=mono"
+
+        def add(source: list[str], filters: str, label: str) -> None:
+            index = args.count("-i")
+            args.extend(source)
+            af.append(f"[{index}:a]{filters},apad,atrim=0:{total}[{label}]")
+            mix.append(f"[{label}]")
+
+        if keep_clip_sound:
+            level = 0.25 if voice else 1.0
+            add(["-f", "concat", "-i", str(sound_list)], f"volume={level}", "amb")
+        if music is not None:
+            level = MUSIC_UNDER_VOICE_DB if voice else 0
+            add(["-stream_loop", "-1", "-i", str(music)], f"{mono},volume={level}dB", "mus")
+        if voice:
             vpath = d / "voice"
             vpath.write_bytes(voice)
-            args += ["-i", str(vpath)]
-            af.append(f"[2:a]aresample=44100,aformat=channel_layouts=mono,apad,atrim=0:{total}[vox]")
-            level = 0 if audio_mode == "voice" else 0.25
-            af.append(
-                f"[amb]volume={level}[ambq];[vox][ambq]amix=inputs=2:duration=first:normalize=0[aout]"
-            )
-        else:
-            af.append("[amb]anull[aout]")
-        af.append(f"[aout]afade=t=out:st={max(total - 0.8, 0)}:d=0.8[afinal]")
+            add(["-i", str(vpath)], mono, "vox")
+        if not mix:
+            af.append(f"anullsrc=r=44100:cl=mono,atrim=0:{total}[amb]")
+            mix.append("[amb]")
+        af.append(
+            f"{''.join(mix)}amix=inputs={len(mix)}:duration=longest:normalize=0,"
+            f"alimiter=limit=0.95,atrim=0:{total},afade=t=out:st={max(total - 0.8, 0)}:d=0.8[afinal]"
+        )
 
         out_path = d / "reel.mp4"
         args += ["-filter_complex", ";".join(af), "-map", "0:v", "-map", "[afinal]"]
@@ -437,5 +496,13 @@ def _render(
             timeout=60,
         )
         poster_bytes = poster.read_bytes() if poster.exists() else b""
-        log.info("reel_rendered", seconds=total, bytes=len(data), shots=n, audio=audio_mode)
+        log.info(
+            "reel_rendered",
+            seconds=total,
+            bytes=len(data),
+            shots=n,
+            audio=audio_mode,
+            voice=bool(voice),
+            music=music.stem if music else None,
+        )
         return Rendered(video=data, poster=poster_bytes, seconds=total)
