@@ -9,12 +9,15 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from PIL import ImageFont
+
 from app.core.config import settings
 from app.core.logging import get_logger
 
 log = get_logger(__name__)
 
 W, H, FPS = 720, 1280, 30
+SAFE_X = 56  # keep captions this far from the left and right edges
 FADE = 0.35  # cross-fade between shots
 END_SECONDS = 3.2
 MAX_BYTES = 4 * 1024 * 1024
@@ -96,6 +99,26 @@ def _font() -> str | None:
         if candidate and Path(candidate).exists():
             return candidate
     return None
+
+
+def _fit(text: str, font: str, size: int, lines: int = 2) -> tuple[list[str], int]:
+    """Wrap a caption so it stays inside the frame, shrinking it only if it
+    would still need more than `lines` lines."""
+    room = W - 2 * SAFE_X
+    words = text.split()
+    while True:
+        face = ImageFont.truetype(font, size)
+        rows: list[str] = []
+        for word in words:
+            longer = f"{rows[-1]} {word}" if rows else word
+            if rows and face.getlength(longer) <= room:
+                rows[-1] = longer
+            else:
+                rows.append(word)
+        fits = len(rows) <= lines and all(face.getlength(r) <= room for r in rows)
+        if fits or size <= 30:
+            return rows, size
+        size -= 2
 
 
 def _caption(
@@ -186,9 +209,14 @@ def render(
                     f":d=1:s={W}x{H}:fps={FPS},setsar=1,format=yuv420p"
                 )
             if font and seg.caption.strip():
-                tf = d / f"cap{i}.txt"
-                tf.write_text(seg.caption.strip(), encoding="utf-8")
-                chain += "," + _caption(tf, font, 50, "h-th-230")
+                # One drawtext per line: centring wrapped text inside a single
+                # drawtext needs a newer ffmpeg than some servers have.
+                rows, size = _fit(seg.caption, font, 50)
+                for k, row in enumerate(rows):
+                    tf = d / f"cap{i}-{k}.txt"
+                    tf.write_text(row, encoding="utf-8")
+                    up = 230 + (len(rows) - 1 - k) * (size + 52)
+                    chain += "," + _caption(tf, font, size, f"h-th-{up}")
             chain += f",trim=duration={length},setpts=PTS-STARTPTS"
             vf.append(f"{chain}[v{i}]")
             # Ambient audio of the clip, or silence of the same length.
@@ -217,22 +245,30 @@ def render(
             qr_index = None
         if font:
             lines = [ln for ln in (end_lines or []) if ln.strip()][:4]
+            y = 210
             for k, line in enumerate(lines):
-                tf = d / f"end{k}.txt"
-                tf.write_text(line.strip(), encoding="utf-8")
                 is_price = line.strip().startswith("₹")
-                end_chain += "," + _caption(
-                    tf,
-                    font,
-                    64 if k == 0 else (60 if is_price else 40),
-                    str(210 + k * 86),
-                    HALDI if is_price else KHADI,
-                    box=False,
-                    fade_at=0.1 + k * 0.15,
-                )
+                # A name or a price is one line. A long title may take two.
+                most = 1 if k == 0 or is_price else 2
+                rows, size = _fit(line, font, 64 if k == 0 else (60 if is_price else 40), most)
+                for r, row in enumerate(rows[:most]):
+                    tf = d / f"end{k}_{r}.txt"
+                    tf.write_text(row, encoding="utf-8")
+                    end_chain += "," + _caption(
+                        tf,
+                        font,
+                        size,
+                        str(y + r * round(size * 1.25)),
+                        HALDI if is_price else KHADI,
+                        box=False,
+                        fade_at=0.1 + k * 0.15,
+                    )
+                y += 86 + (len(rows[:most]) - 1) * round(size * 1.25)
             if qr_png:
                 tf = d / "scan.txt"
-                tf.write_text("स्कैन करें · Scan to meet the maker", encoding="utf-8")
+                hindi = any("\u0900" <= ch <= "\u097f" for line in lines for ch in line)
+                scan = "स्कैन करें · Scan to meet the maker" if hindi else "Scan to meet the maker"
+                tf.write_text(scan, encoding="utf-8")
                 end_chain += "," + _caption(tf, font, 32, "1010", KHADI, box=False, fade_at=0.8)
         vf.append(f"{end_chain}[vendbase]")
         if qr_index is not None:

@@ -54,8 +54,9 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Marketplace web app (`marketplace/`, https://haatsetu-bazaar.vercel.app): shop, makers, bag, checkout, orders, swipe Explore | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | live, needs review |
 | Studio photo: second look for hard backgrounds, retry button with a reason | Sarthak (with Claude) | `fix/studio-retry` | in review |
 | Android app: kits/posts endpoints + Mitti tokens, new logo, landing-film animations | Devansh (with Claude) | `app/kits-flow` | done, merged (PR #1) |
-| Voice: answers in her own script (Marathi name shows as मराठी, stored in English too), Whisper language prompt for Telugu and others; **migration** `c4d0_name_local` | Devansh (with Claude) | `fix/voice-native-script` | in review |
-| Android app 3.0: opens the live web app (same screens as `haathsetu.vercel.app`), offline page, phone read-aloud for Listen | Devansh (with Claude) | `fix/voice-native-script` | in review |
+| Voice: answers in her own script (Marathi name shows as मराठी, stored in English too), Whisper language prompt for Telugu and others; **migration** `c4d0_name_local` | Devansh (with Claude) | `fix/voice-native-script` | done, merged (PR #11) |
+| Android app 3.0: opens the live web app (same screens as `haathsetu.vercel.app`), offline page, phone read-aloud for Listen | Devansh (with Claude) | `fix/voice-native-script` | done, merged (PR #11) |
+| English mode shows English only (studio, maker page, passport, errors); reel captions stay in frame | Sarthak (with Claude) | `fix/english-mode` | done |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
 
@@ -63,6 +64,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-16 · Sarthak · No shape changes. A buyer message's `lang` is now the language it was written in (it was the language of their page), and reply drafts use it. `reel_lines` and the reel title follow the language she spoke, so an English kit gets English captions.
 - 2026-12-16 · Devansh · Changed: `POST /voice/answer` gains `value_en` and `language`. For `name`, `village`, `district` and `craft`, when `language` has its own script (hi, mr, te, ta, bn, gu, kn, ml, pa, ...), `value` is now in that script (देवांश) and `value_en` is the English form (Devansh); before, `value` was in Latin letters. For every other field and for English, `value_en` equals `value`. Transcripts in Latin letters for such a language are rewritten into its script. `PATCH /profile` takes optional `name_local` and `spoken_language`; a `name` sent in a non-Latin script is kept as `name_local` and `name` becomes its English form. `ProfileOut` gains `name_local` and `spoken_language`. Migration `c4d0_name_local` adds two nullable columns to `users`. Old clients that save `value` as the name still end up with an English `name`.
 - 2026-12-15 · Sarthak · New: `POST /kits/{id}/studio` (form, all optional: `photo`, `keep_background`, `artisan_id`) redoes only the studio photo of a ready kit, live or not, and returns `{kit, job, reused}`; poll the job (kind `kit_studio`, one step `studio`), then read the kit again. Changed (additive): `KitOut` gains `studio: {method, clean, reason} | null`, where `reason` is `unsure`, `unsure_again`, `flat`, `kept` or `unknown`; the `studio` job step may carry the same `reason`. Old clients ignore them.
 - 2026-12-15 · Sarthak · Changed (additive): the public passport response gains `district`, and its `state_code` is null instead of the placeholder `XX`.
@@ -88,6 +90,11 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 ## Handoff notes
 
 Newest first.
+
+### 2026-12-16 (later) · Sarthak (Claude) · English mode
+- **For new screens:** write one-string labels as `<T k="हिंदी · English" />`, one-line labels as `<One hi= en= />`, two-line labels as `<Bi hi= en= />`. `Shell` now takes `listen={{ hi, en }}`. Never put bare Hindi in the JSX: English readers would see it.
+- Reel captions wrap to two lines and shrink to fit (`_fit` in `services/reels/render.py`).
+- Checked on a local copy in English (every studio screen, maker page, passport, 404), Hindi and Tamil; a reel with long captions was rendered. Not checked: a new kit recorded in English from start to finish.
 
 ### 2026-12-16 · Devansh (Claude) · `fix/voice-native-script`
 

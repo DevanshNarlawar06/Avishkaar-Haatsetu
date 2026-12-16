@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, Bell, Clock, Hand, Loader2, MapPin, MessageCircle, Play, ShieldCheck, Sparkles, X } from "lucide-react";
 
 import { Empty, ErrorNote, Mark, Sheet, Skeleton, ToastHost, useToast, vars } from "@/components/katha/ui";
+import { useLang } from "@/i18n/client";
 import { BRAND } from "@/lib/brand";
 import { api, type PublicMaker, type PublicProduct, rupees } from "@/lib/katha/api";
 
@@ -67,7 +68,7 @@ function Maker({ slug, item, channel }: { slug: string; item?: string; channel?:
     );
 
   const story = maker.story_en || maker.story_hi || maker.story_local;
-  const place = [maker.village, maker.district, maker.state_code].filter(Boolean).join(", ");
+  const place = [...new Set([maker.village, maker.district, maker.state_code])].filter(Boolean).join(", ");
   const first = maker.name.split(" ")[0];
 
   return (
@@ -203,6 +204,7 @@ function Maker({ slug, item, channel }: { slug: string; item?: string; channel?:
 }
 
 function ProductView({ product, maker, onClose, onAsk }: { product: PublicProduct; maker: PublicMaker; onClose: () => void; onAsk: () => void }) {
+  const hindi = useLang() === "hi";
   const media = [...(product.reel_url ? [product.reel_url] : []), ...product.images];
   const [index, setIndex] = useState(0);
   const current = media[index];
@@ -244,7 +246,7 @@ function ProductView({ product, maker, onClose, onAsk }: { product: PublicProduc
         <div className="space-y-4 p-6">
           <div>
             <h3 className="text-[2rem]">{product.title_en || product.title_hi}</h3>
-            {product.title_hi && product.title_en && <p className="text-lg text-[var(--muted)]">{product.title_hi}</p>}
+            {hindi && product.title_hi && product.title_en && <p className="text-lg text-[var(--muted)]">{product.title_hi}</p>}
           </div>
           <p className="num text-[2.6rem] leading-none">{rupees(product.price)}</p>
           {product.story && <p className="text-[1.05rem] leading-relaxed">{product.story}</p>}

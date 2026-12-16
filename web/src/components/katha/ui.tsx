@@ -10,7 +10,7 @@ import { BrandWordmark } from "@/components/brand-wordmark";
 import { LogoMark } from "@/components/shell/wordmark";
 import type { Step } from "@/lib/katha/api";
 import { BRAND } from "@/lib/brand";
-import { useLang, useTranslation } from "@/i18n/client";
+import { useLang, useTranslation, useTranslator } from "@/i18n/client";
 
 type CSSVars = React.CSSProperties & Record<`--${string}`, string | number>;
 export const vars = (v: Record<string, string | number>) => v as CSSVars;
@@ -66,9 +66,11 @@ export function Shell({
   tabs?: boolean | { badge?: number };
   /** Paint the sunrise glow behind the top of the screen. */
   glow?: boolean;
-  /** Hindi text read aloud by the speaker button in the header. */
-  listen?: string;
+  /** Text read aloud by the speaker button in the header, in Hindi and English. */
+  listen?: { hi: string; en: string };
 }) {
+  const say = useSay();
+  const inHindi = useLang() === "hi";
   return (
     <div className="kh-desk flex min-h-dvh justify-center sm:py-6">
       <div className="relative flex w-full max-w-[460px] flex-col overflow-clip bg-[var(--paper)] sm:min-h-[calc(100dvh-3rem)] sm:rounded-[36px] sm:border sm:border-[var(--line)] sm:shadow-[var(--shadow-lg)]">
@@ -90,14 +92,14 @@ export function Shell({
               </button>
             )}
             <div className="min-w-0 flex-1">
-              {title && <h1 className="kh-rise truncate text-[1.55rem]">{title}</h1>}
+              {title && <h1 className="kh-rise truncate text-[1.55rem]">{typeof title === "string" ? say(title) : title}</h1>}
               {subtitle && (
                 <p className="kh-rise truncate text-[0.95rem] text-[var(--muted)]" style={vars({ "--i": 1 })}>
                   {subtitle}
                 </p>
               )}
             </div>
-            {listen && <Listen text={listen} />}
+            {listen && <Listen text={inHindi ? listen.hi : listen.en} lang={inHindi ? "hi-IN" : "en-IN"} />}
             {right}
           </header>
         )}
@@ -190,10 +192,16 @@ const STEP_LABELS: Record<string, [string, string]> = {
 };
 
 export function StepList({ steps }: { steps: Step[] }) {
+  const translate = useTranslator();
+  const lang = useLang();
   return (
     <ol className="kh-card divide-y divide-[var(--line)] overflow-hidden">
       {steps.map((s, i) => {
         const [hi, en] = STEP_LABELS[s.key] ?? [s.key, s.key];
+        const first = lang === "hi" ? hi : (translate(en) ?? en);
+        const note =
+          s.state === "done" && s.note ? DONE_NOTES[s.note] : s.state === "skipped" && s.note ? skipNote(s.note) : undefined;
+        const second = [first === en ? null : en, note].filter(Boolean).join(" · ");
         const active = s.state === "running";
         return (
           <li
@@ -227,12 +235,8 @@ export function StepList({ steps }: { steps: Step[] }) {
               ) : null}
             </span>
             <span className={`min-w-0 leading-tight ${s.state === "pending" ? "opacity-50" : ""}`}>
-              <span className="block font-semibold">{hi}</span>
-              <span className="block text-sm text-[var(--muted)]">
-                {en}
-                {s.note && s.state === "done" && DONE_NOTES[s.note] ? ` · ${DONE_NOTES[s.note]}` : ""}
-                {s.state === "skipped" && s.note ? ` · ${skipNote(s.note)}` : ""}
-              </span>
+              <span className="block font-semibold">{first}</span>
+              {second && <span className="block text-sm text-[var(--muted)]">{second}</span>}
             </span>
           </li>
         );
@@ -272,6 +276,7 @@ export function Seal({
   tone?: "gold" | "ink";
   animate?: boolean;
 }) {
+  const hindi = useLang() === "hi";
   const arcId = `seal-arc-${useId().replace(/:/g, "")}`;
   const color = !ok ? "var(--danger)" : tone === "gold" ? "var(--gold)" : "var(--sage)";
   return (
@@ -293,7 +298,9 @@ export function Seal({
         <circle cx="70" cy="70" r="40" fill="none" stroke={color} strokeWidth="1.2" />
         <text fontSize="11.5" fontWeight="600" fill={color} fontFamily="var(--font-body)" letterSpacing="1">
           <textPath href={`#${arcId}`} textLength="316" lengthAdjust="spacing">
-            {ok ? "HAATSETU · CRAFT PASSPORT · हाथ से बना · " : "NOT VERIFIED · जाँच विफल · NOT VERIFIED · "}
+            {ok
+              ? `HAATSETU · CRAFT PASSPORT · ${hindi ? "हाथ से बना" : "MADE BY HAND"} · `
+              : `NOT VERIFIED · ${hindi ? "जाँच विफल" : "DO NOT TRUST"} · NOT VERIFIED · `}
           </textPath>
         </text>
         {ok ? (
@@ -335,6 +342,7 @@ export function PassportCover({
   ok?: boolean;
   children?: React.ReactNode;
 }) {
+  const hindi = useLang() === "hi";
   const date = issued ? new Date(issued) : null;
   const mrz = `HS<IN<${maker.toUpperCase().replace(/[^A-Z]/g, "<").slice(0, 16)}<<${id.replace(/-/g, "").toUpperCase().slice(0, 12)}`;
   return (
@@ -342,18 +350,18 @@ export function PassportCover({
       <div className="relative flex items-start justify-between gap-3">
         <div>
           <p className="text-[0.72rem] font-semibold uppercase tracking-[0.22em] opacity-80">Craft Passport</p>
-          <p className="text-[0.85rem] opacity-70">शिल्प पासपोर्ट · {BRAND.name}</p>
+          <p className="text-[0.85rem] opacity-70">{hindi ? `शिल्प पासपोर्ट · ${BRAND.name}` : BRAND.name}</p>
         </div>
         <Seal ok={ok} tone="gold" size={78} label={ok ? "Verified" : "Not verified"} animate={false} />
       </div>
       <h3 className="relative mt-3 text-[1.7rem] text-[#fff7e8]">{title}</h3>
       <dl className="relative mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-[0.95rem]">
-        <Field k="Made by · कारीगर" v={maker} />
-        <Field k="Made in · जगह" v={place || "—"} />
-        <Field k="Handwork · घंटे" v={hours ? `${hours} hours` : "—"} />
-        <Field k="Craft · हुनर" v={craft || "—"} />
+        <Field k="कारीगर · Made by" v={maker} />
+        <Field k="जगह · Made in" v={place || "—"} />
+        <Field k="घंटे · Handwork" v={hours ? `${hours} hours` : "—"} />
+        <Field k="हुनर · Craft" v={craft || "—"} />
         {date && !Number.isNaN(date.getTime()) && (
-          <Field k="Signed · तारीख" v={date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} />
+          <Field k="तारीख · Signed" v={date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} />
         )}
       </dl>
       {children && <div className="relative mt-5">{children}</div>}
@@ -367,7 +375,7 @@ export function PassportCover({
 function Field({ k, v }: { k: string; v: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[0.7rem] uppercase tracking-[0.12em] opacity-65">{k}</dt>
+      <dt className="text-[0.7rem] uppercase tracking-[0.12em] opacity-65"><T k={k} /></dt>
       <dd className="truncate font-semibold text-[#fff7e8]">{v}</dd>
     </div>
   );
@@ -402,7 +410,7 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
             <span className="grid h-7 w-7 place-items-center rounded-full bg-[var(--sage)]">
               <Check size={16} />
             </span>
-            {msg}
+            <T k={msg} />
           </div>
         )}
       </div>
@@ -474,8 +482,8 @@ export function Compare({ before, after, alt, children }: { before: string; afte
           ‹›
         </span>
       </span>
-      <span className="kh-tag pointer-events-none absolute bottom-3 left-3 bg-black/55 text-white">पहले · Before</span>
-      <span className="kh-tag pointer-events-none absolute bottom-3 right-3 bg-white/90 text-[var(--ink)]">बाद · After</span>
+      <span className="kh-tag pointer-events-none absolute bottom-3 left-3 bg-black/55 text-white"><T k="पहले · Before" /></span>
+      <span className="kh-tag pointer-events-none absolute bottom-3 right-3 bg-white/90 text-[var(--ink)]"><T k="बाद · After" /></span>
       <input
         type="range"
         min={0}
@@ -514,17 +522,18 @@ export function Sheet({
       document.body.style.overflow = overflow;
     };
   }, [open, onClose]);
+  const say = useSay();
   if (!open) return null;
   // Portal out of <main> (a z-10 stacking context) so the sheet sits above the tab bar.
   // Mount inside the .katha root so the Mitti tokens still apply.
   const host = typeof document === "undefined" ? null : (document.querySelector(".katha") ?? document.body);
   const sheet = (
-    <div className="fixed inset-0 z-40 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-40 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={say(title)}>
       <button aria-label="Close" className="kh-scrim absolute inset-0 bg-[#2a1611]/45 backdrop-blur-[2px]" onClick={onClose} />
       <div className="kh-sheet relative max-h-[90dvh] w-full max-w-[460px] overflow-y-auto rounded-t-[32px] bg-[var(--paper)] px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-[var(--line-strong)]" />
         <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 className="text-[1.5rem]">{title}</h2>
+          <h2 className="text-[1.5rem]">{say(title)}</h2>
           <button aria-label="Close" className="kh-icon-btn -mt-1 h-10 w-10" onClick={onClose}>
             <X size={18} />
           </button>
@@ -550,7 +559,7 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
         <p className="font-medium">{message}</p>
         {onRetry && (
           <button className="mt-1.5 text-sm font-semibold underline underline-offset-2" onClick={onRetry}>
-            फिर कोशिश करें · Try again
+            <T k="फिर कोशिश करें · Try again" />
           </button>
         )}
       </div>
@@ -572,6 +581,33 @@ export function Empty({ icon: Icon, hi, en }: { icon: React.ElementType; hi: str
 }
 
 /**
+ * Labels written as one string, "सही दाम · Fair price".
+ *
+ * Hindi keeps both halves, English shows only the English, and any other
+ * language shows its translation of the English. A string with no Hindi half
+ * ("17 seconds · 9:16") comes back as it is.
+ */
+export function useSay(): (label: string) => string {
+  const lang = useLang();
+  const translate = useTranslator();
+  return (label) => {
+    const at = label.indexOf(" · ");
+    if (lang === "hi" || at < 0 || !/[\u0900-\u097f]/.test(label.slice(0, at))) return label;
+    const en = label.slice(at + 3);
+    return translate(en) ?? en;
+  };
+}
+
+export function T({ k }: { k: string }) {
+  return <>{useSay()(k)}</>;
+}
+
+/** Only the reader's own line, where there is no room for two. */
+export function One({ hi, en }: { hi: string; en: string }) {
+  return <>{useBilingual(hi, en)[0]}</>;
+}
+
+/**
  * The two lines every label carries: the reader's language on top, English
  * underneath. Screens are written in Hindi and English; any other language is
  * translated from the English on the fly (see i18n/client.ts).
@@ -590,7 +626,7 @@ export function Bi({ hi, en, className = "" }: { hi: string; en: string; classNa
     <span className={`leading-tight ${className}`}>
       <span className="block">{first}</span>
       {/* Inherit the colour and fade it, so it reads on a dark button as well as on paper. */}
-      {second && <span className="block text-[0.82em] font-normal opacity-70">{second}</span>}
+      {second && <span data-second className="block text-[0.82em] font-normal opacity-70">{second}</span>}
     </span>
   );
 }

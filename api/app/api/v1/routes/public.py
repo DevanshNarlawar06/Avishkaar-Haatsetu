@@ -261,7 +261,8 @@ def public_enquiry(body: PublicEnquiryIn, request: Request, session: SessionDep)
             enquiry_id=enquiry.id,
             direction="in",
             text_original=body.message,
-            lang=body.language or translated.detected_language or None,
+            # What they wrote in, not the language their page was shown in.
+            lang=(translated.detected_language or body.language or "")[:8] or None,
             text_translated=translated.text if translated.text != body.message else None,
         )
     )

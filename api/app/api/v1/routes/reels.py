@@ -121,6 +121,11 @@ def plan_reel(
     product = session.get(Product, kit.product_id) if kit.product_id else None
     profile = get_profile(session, artisan.id)
     maker = session.get(User, artisan.id)
+    # The listing model names the language ("English"); the app sends a code ("en").
+    english = (kit.language or "").lower().startswith("en")
+    title = None
+    if product:
+        title = (english and product.title_en) or product.title_hi or product.title_en
     try:
         plan = build_plan(
             body.template,
@@ -128,14 +133,16 @@ def plan_reel(
             maker.name if maker and maker.name not in ("New artisan", "New user") else None,
             ", ".join(
                 x
-                for x in (
-                    (profile.village if profile else None),
-                    (profile.district if profile else None),
+                for x in dict.fromkeys(
+                    (
+                        (profile.village if profile else None),
+                        (profile.district if profile else None),
+                    )
                 )
                 if x
             )
             or None,
-            (product.title_hi or product.title_en) if product else None,
+            title,
             product.price if product else None,
         )
     except AppError as exc:

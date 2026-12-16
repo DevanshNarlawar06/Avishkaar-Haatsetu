@@ -151,5 +151,17 @@ export function useTranslation(en: string): string | null {
   return hit ?? null;
 }
 
+/** The same, as a function: for labels that are picked inside a loop or an event. */
+export function useTranslator(): (en: string) => string | null {
+  const lang = useLang();
+  useSyncExternalStore(subscribeTx, () => version, () => 0);
+  return (en) => {
+    if (lang === "en" || lang === "hi" || typeof window === "undefined") return null;
+    const hit = table(lang)[en];
+    if (hit === undefined) want(lang, en);
+    return hit ?? null;
+  };
+}
+
 /** The phone voice for reading a screen aloud in the chosen language. */
 export { langInfo } from "./languages";

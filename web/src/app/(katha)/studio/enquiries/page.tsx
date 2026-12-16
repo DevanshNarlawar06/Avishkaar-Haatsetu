@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, ChevronRight, IndianRupee, Loader2, MapPin, MessageCircle, Send } from "lucide-react";
 
-import { Empty, ErrorNote, Shell, Sheet, Skeleton, useToast, vars } from "@/components/katha/ui";
+import { Empty, ErrorNote, One, Sheet, Shell, Skeleton, T, useToast, vars } from "@/components/katha/ui";
 import { api, type Enquiry } from "@/lib/katha/api";
 
 const INTENTS = [
@@ -38,7 +38,7 @@ export default function Enquiries() {
   useEffect(load, [load]);
 
   return (
-    <Shell tabs={{ badge: list?.filter((e) => e.status === "new").length }} title="सवाल" subtitle="Buyers who asked about your work" listen="यहाँ ख़रीदारों के सवाल हैं। किसी सवाल को दबाइए, फिर एक जवाब चुनिए। हम उसे ख़रीदार की भाषा में लिख देंगे।">
+    <Shell tabs={{ badge: list?.filter((e) => e.status === "new").length }} title={<One hi="सवाल" en="Messages" />} subtitle="Buyers who asked about your work" listen={{ hi: "यहाँ ख़रीदारों के सवाल हैं। किसी सवाल को दबाइए, फिर एक जवाब चुनिए। हम उसे ख़रीदार की भाषा में लिख देंगे।", en: "Questions from buyers are here. Tap a question, then pick an answer. We write it in the buyer's language." }}>
       {error && <ErrorNote message={error} onRetry={load} />}
       {!list && !error && (
         <div className="space-y-3">
@@ -65,7 +65,7 @@ export default function Enquiries() {
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
                 <span className="font-bold">{e.buyer_name}</span>
-                {e.status === "new" && <span className="kh-tag kh-tag-clay">नया · New</span>}
+                {e.status === "new" && <span className="kh-tag kh-tag-clay"><T k="नया · New" /></span>}
               </span>
               {e.buyer_city && (
                 <span className="flex items-center gap-1 text-xs text-[var(--muted)]">
@@ -146,11 +146,11 @@ function Thread({ enquiry, onClose }: { enquiry: Enquiry; onClose: () => void })
         ))}
       </div>
 
-      <p className="mb-2 font-semibold">क्या कहना है? · What do you want to say?</p>
+      <p className="mb-2 font-semibold"><T k="क्या कहना है? · What do you want to say?" /></p>
       <div className="mb-2 flex flex-wrap gap-2">
         {INTENTS.map((t) => (
           <button key={t.en} className="kh-chip" aria-pressed={intent === t.en} onClick={() => makeDraft(t.en)}>
-            {t.hi}
+            <One hi={t.hi} en={t.en} />
           </button>
         ))}
       </div>
@@ -164,11 +164,11 @@ function Thread({ enquiry, onClose }: { enquiry: Enquiry; onClose: () => void })
       {draft && (
         <div className="kh-pop kh-card mt-4 space-y-3 p-4" aria-live="polite">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">खरीदार को जाएगा · Goes to the buyer</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]"><T k="खरीदार को जाएगा · Goes to the buyer" /></p>
             <p className="mt-1 text-[1.02rem]">{draft.for_buyer}</p>
           </div>
           <div className="kh-well p-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">मतलब · It means</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]"><T k="मतलब · It means" /></p>
             <p className="mt-1">{draft.for_artisan}</p>
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -182,7 +182,7 @@ function Thread({ enquiry, onClose }: { enquiry: Enquiry; onClose: () => void })
               </button>
             )}
             <button className="kh-btn kh-btn-ghost" onClick={sent}>
-              <Check size={18} /> भेज दिया
+              <Check size={18} /> <One hi="भेज दिया" en="I sent it" />
             </button>
           </div>
         </div>
@@ -190,7 +190,7 @@ function Thread({ enquiry, onClose }: { enquiry: Enquiry; onClose: () => void })
 
       {enquiry.product_id && (
         <div className="mt-5 rounded-[20px] bg-[var(--sage-soft)] p-4">
-          <p className="mb-2 font-semibold text-[var(--sage)]">बिक गया? · Sold it?</p>
+          <p className="mb-2 font-semibold text-[var(--sage)]"><T k="बिक गया? · Sold it?" /></p>
           <div className="flex gap-2">
             <div className="relative flex-1">
               <IndianRupee size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />

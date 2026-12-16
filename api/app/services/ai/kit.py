@@ -102,10 +102,11 @@ Rules:
    warm message to people who bought from her before. instagram may carry
    hashtags. Write captions in Hindi with a short English line where it helps
    a city buyer.
-5. reel_lines: four very short lines (at most six words each) in her
-   language, in the order of her making story: what it is, how she makes it,
-   a detail, and an invitation to buy. These become reel captions if she
-   later films making-of clips.
+5. reel_lines: four very short lines (at most six words each) in the
+   language she spoke (English if she spoke English), in the order
+   of her making story: what it is, how she makes it, a detail, and an
+   invitation to buy. These become reel captions if she later films
+   making-of clips.
 6. prompts_covered: which of these she talked about: what (what it is),
    how (how she made it), how_long (how long it took), special (what makes it
    special). Only include ones she actually covered.
@@ -397,7 +398,8 @@ def draft_reply(
                 f"Product facts (only use these): {product or {}}\n"
                 f"Write for_buyer in language '{buyer_language}' and the same reply "
                 f"for_artisan in language '{artisan_language}'. Never promise a price, "
-                "date or discount she did not state."
+                "date or discount she did not state. Each field holds only the message "
+                "itself: no introduction, no quotation marks around it."
             ],
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",

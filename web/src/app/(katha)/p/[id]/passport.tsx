@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Hand, ScanLine, ShieldCheck, Store } from "lucide-react";
 
-import { CountUp, ErrorNote, Mark, PassportCover, Seal, Skeleton, vars } from "@/components/katha/ui";
+import { CountUp, ErrorNote, Mark, PassportCover, Seal, Skeleton, T, vars } from "@/components/katha/ui";
 import { api, type PublicPassport, rupees } from "@/lib/katha/api";
 import { BRAND } from "@/lib/brand";
 import { type LocalCheck, verifyFragment } from "@/lib/katha/passport";
@@ -71,7 +71,7 @@ export default function PassportView({ productId }: { productId: string }) {
   const maker = data?.maker_name ?? (offline?.maker as string) ?? "the maker";
   const first = maker.split(" ")[0];
   const village = data?.village ?? (offline?.vill as string | undefined);
-  const place = [village, (offline?.dist as string | undefined) ?? data?.district, data?.state_code].filter(Boolean).join(", ");
+  const place = [...new Set([village, (offline?.dist as string | undefined) ?? data?.district, data?.state_code])].filter(Boolean).join(", ");
   const hours = data?.hours_of_work ?? (offline?.hours as number | undefined);
   const title = p?.title_en || p?.title_hi || (offline?.title as string) || "Handmade piece";
   const craft = data?.craft || (offline?.mat as string | undefined) || p?.material;
@@ -89,7 +89,7 @@ export default function PassportView({ productId }: { productId: string }) {
           }`}
           style={vars({ "--i": 8 })}
         >
-          <ShieldCheck size={16} /> {ok ? "असली · Verified handmade" : "जाँच विफल · Not verified"}
+          <ShieldCheck size={16} /> <T k={ok ? "असली · Verified handmade" : "जाँच विफल · Not verified"} />
         </p>
         <h1 className="kh-rise mt-4 text-[2.3rem] leading-[1.08]" style={vars({ "--i": 9 })}>
           Made by hand by {maker}

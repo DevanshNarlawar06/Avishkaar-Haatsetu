@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { BadgeCheck, ChevronRight, Mic, Package } from "lucide-react";
 
 import { LanguagePicker } from "@/components/katha/language-picker";
-import { Bi, CountUp, Empty, ErrorNote, Shell, Skeleton, vars } from "@/components/katha/ui";
+import { Bi, CountUp, Empty, ErrorNote, One, Shell, Skeleton, T, vars } from "@/components/katha/ui";
+import { useLang } from "@/i18n/client";
 import { api, type Home, type Kit, rupees } from "@/lib/katha/api";
 
 /* Home is three things, in order of how often she needs them:
@@ -33,10 +34,13 @@ export default function StudioHome() {
   const waiting = home?.pending_approvals ?? [];
 
   return (
-    <Shell glow tabs={{ badge: home?.new_enquiries }} listen="नमस्ते! कुछ नया बनाया? बड़ा माइक दबाइए और उसके बारे में बोलिए। नीचे आपकी चीज़ें हैं। सवाल वाले टैब में ख़रीदारों के सवाल हैं।">
+    <Shell glow tabs={{ badge: home?.new_enquiries }} listen={{
+        hi: "नमस्ते! कुछ नया बनाया? बड़ा माइक दबाइए और उसके बारे में बोलिए। नीचे आपकी चीज़ें हैं। सवाल वाले टैब में ख़रीदारों के सवाल हैं।",
+        en: "Welcome! Made something new? Tap the big microphone and tell us about it. Your pieces are below. Questions from buyers are in the Messages tab.",
+      }}>
       <header className="flex items-center gap-3 pt-5">
         <span className="display grid h-11 w-11 place-items-center rounded-full bg-[var(--ink)] text-lg text-[var(--paper)]">
-          {(firstName ?? "न").slice(0, 1)}
+          {(firstName ?? "H").slice(0, 1)}
         </span>
         <p className="kh-fade min-w-0 flex-1 text-[1.05rem] leading-tight">
           {/* Only the greeting is translated: a name must never go through the translator. */}
@@ -49,7 +53,7 @@ export default function StudioHome() {
       {/* 1. Speak */}
       <section className="flex flex-col items-center pb-2 pt-10 text-center">
         <h1 className="kh-rise text-[2.2rem]">
-          <Bi hi="आज क्या बनाया?" en="What did you make today?" className="[&>span:last-child]:mt-1 [&>span:last-child]:text-base" />
+          <Bi hi="आज क्या बनाया?" en="What did you make today?" className="[&>[data-second]]:mt-1 [&>[data-second]]:text-base" />
         </h1>
         <Link
           href="/studio/new"
@@ -64,7 +68,7 @@ export default function StudioHome() {
           </span>
         </Link>
         <p className="kh-rise display mt-4 text-xl" style={vars({ "--i": 3 })}>
-          <Bi hi="दबाइए और बोलिए" en="Tap and tell us about a new piece" className="[&>span:last-child]:mt-1 [&>span:last-child]:font-[var(--font-body)] [&>span:last-child]:text-sm" />
+          <Bi hi="दबाइए और बोलिए" en="Tap and tell us about a new piece" className="[&>[data-second]]:mt-1 [&>[data-second]]:font-[var(--font-body)] [&>[data-second]]:text-sm" />
         </p>
       </section>
 
@@ -76,7 +80,7 @@ export default function StudioHome() {
 
       {/* This week, in one line */}
       <section className="kh-rise kh-card mt-8 px-2 pb-4 pt-3" style={vars({ "--i": 4 })}>
-        <p className="mb-3 text-center text-sm text-[var(--muted)]">इस हफ़्ते · This week</p>
+        <p className="mb-3 text-center text-sm text-[var(--muted)]"><T k="इस हफ़्ते · This week" /></p>
         <div className="grid grid-cols-3 divide-x divide-[var(--line)] text-center">
         {[
           { k: "opens", hi: "लोगों ने देखा", en: "views" },
@@ -88,7 +92,7 @@ export default function StudioHome() {
               <div className="num text-[1.7rem] leading-none">
                 <CountUp value={week[s.k] ?? 0} prefix={s.money ? "₹" : ""} />
               </div>
-              <div className="mt-1.5 text-[0.85rem] leading-tight">{s.hi}</div>
+              <div className="mt-1.5 text-[0.85rem] leading-tight"><One hi={s.hi} en={s.en} /></div>
             </div>
           ) : (
             <div key={s.k} className="px-3">
@@ -110,7 +114,7 @@ export default function StudioHome() {
             {waiting.length}
           </span>
           <span className="min-w-0 flex-1 leading-tight">
-            <span className="block font-semibold">आपकी हाँ चाहिए</span>
+            <span className="block font-semibold"><One hi="आपकी हाँ चाहिए" en="We need your yes" /></span>
             <span className="text-sm opacity-75">{waiting.length === 1 ? "A post is" : `${waiting.length} posts are`} waiting for your yes</span>
           </span>
           <ChevronRight size={20} />
@@ -120,8 +124,8 @@ export default function StudioHome() {
       {/* 3. Her pieces */}
       <section className="mt-8">
         <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-[1.35rem]">आपकी चीज़ें</h2>
-          <span className="text-sm text-[var(--muted)]">Your pieces{home?.kits.length ? ` · ${home.kits.length}` : ""}</span>
+          <h2 className="text-[1.35rem]"><One hi="आपकी चीज़ें" en="Your pieces" /></h2>
+          {!!home?.kits.length && <span className="num text-sm text-[var(--muted)]">{home.kits.length}</span>}
         </div>
         {!home && !error && (
           <div className="space-y-3">
@@ -146,7 +150,10 @@ function PieceRow({ kit: k, i }: { kit: Kit; i: number }) {
   // A photo that will not load gives way to her next one, then to an icon.
   const [failed, setFailed] = useState<string[]>([]);
   const img = [k.post_image_url, ...k.image_urls].find((u) => u && !failed.includes(u));
-  const title = k.product?.title_hi || k.product?.title_en || "नई चीज़";
+  const hindi = useLang() === "hi";
+  const title = hindi
+    ? k.product?.title_hi || k.product?.title_en || "नई चीज़"
+    : k.product?.title_en || k.product?.title_hi || "New piece";
   return (
     <Link href={`/studio/kit/${k.id}`} className="kh-rise kh-card kh-lift flex items-center gap-3.5 p-2.5 pr-4" style={vars({ "--i": i })}>
       <span className="relative h-[72px] w-[72px] shrink-0 overflow-hidden rounded-[18px] bg-[var(--sand)]">
@@ -161,8 +168,8 @@ function PieceRow({ kit: k, i }: { kit: Kit; i: number }) {
         <span className="line-clamp-1 font-semibold">{title}</span>
         <span className="num mt-0.5 block text-[1.15rem]">{k.status === "ready" ? rupees(k.product?.price) : "…"}</span>
         <span className="mt-1 flex flex-wrap gap-1.5">
-          {k.status === "processing" && <span className="kh-tag kh-tag-wait">बन रहा है · Making</span>}
-          {k.status === "failed" && <span className="kh-tag kh-tag-bad">रुका · Stopped</span>}
+          {k.status === "processing" && <span className="kh-tag kh-tag-wait"><T k="बन रहा है · Making" /></span>}
+          {k.status === "failed" && <span className="kh-tag kh-tag-bad"><T k="रुका · Stopped" /></span>}
           {k.status === "ready" && k.has_passport && (
             <span className="kh-tag kh-tag-ok">
               <BadgeCheck size={13} /> Passport

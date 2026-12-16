@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Clapperboard, Download, Film, Image as ImageIcon, Info, Loader2, Mic, Music, Video, X } from "lucide-react";
 
-import { ErrorNote, Shell, Skeleton, StepList, useToast, vars } from "@/components/katha/ui";
+import { ErrorNote, One, Shell, Skeleton, StepList, T, useToast, vars } from "@/components/katha/ui";
+import { useLang } from "@/i18n/client";
 import { api, type Reel } from "@/lib/katha/api";
 
 /* The reel is optional and separate from the kit. A photo already makes a
@@ -21,6 +22,7 @@ const AUDIO = [
 ];
 
 export default function ReelStudio() {
+  const hindi = useLang() === "hi";
   const { id } = useParams<{ id: string }>();
   const toast = useToast();
   const [templates, setTemplates] = useState<Templates | null>(null);
@@ -112,13 +114,13 @@ export default function ReelStudio() {
         </div>
         <div className="mt-5 space-y-2">
           <a href={reel.video_url} download className="kh-btn kh-btn-primary kh-btn-lg w-full">
-            <Download size={20} /> फ़ोन में रखें · Save to phone
+            <Download size={20} /> <T k="फ़ोन में रखें · Save to phone" />
           </a>
           <Link href={`/studio/kit/${id}#share`} className="kh-btn kh-btn-dark w-full" onClick={() => toast("Reel added to your posts")}>
-            <Check size={18} /> पोस्ट में लगाएँ · Use in my posts
+            <Check size={18} /> <T k="पोस्ट में लगाएँ · Use in my posts" />
           </Link>
           <button className="kh-btn kh-btn-ghost w-full" onClick={() => { setReel(null); setClips({}); plan(template); }}>
-            <Clapperboard size={18} /> दूसरी रील · Make another
+            <Clapperboard size={18} /> <T k="दूसरी रील · Make another" />
           </button>
         </div>
       </Shell>
@@ -127,7 +129,7 @@ export default function ReelStudio() {
   /* ---------- Rendering ---------- */
   if (reel?.status === "rendering")
     return (
-      <Shell back={`/studio/kit/${id}`} title="रील बन रही है…" subtitle="About half a minute">
+      <Shell back={`/studio/kit/${id}`} title={<One hi="रील बन रही है…" en="Making your reel…" />} subtitle="About half a minute">
         <div className="kh-rise relative mx-auto my-4 grid h-40 w-24 place-items-center overflow-hidden rounded-2xl bg-[var(--kattha)]">
           <Film size={40} className="text-[var(--gold)]" />
           <span className="kh-shimmer absolute inset-0 opacity-20" />
@@ -147,7 +149,7 @@ export default function ReelStudio() {
       )}
       {reel?.status === "failed" && <ErrorNote message={reel.error || "The reel could not be made. Try other clips."} />}
 
-      <p className="mb-2 mt-1 font-semibold">कैसी रील? · Choose a story</p>
+      <p className="mb-2 mt-1 font-semibold"><T k="कैसी रील? · Choose a story" /></p>
       <div className="mb-5 grid grid-cols-3 gap-2">
         {Object.entries(templates.templates).map(([key, t], i) => (
           <button
@@ -159,14 +161,14 @@ export default function ReelStudio() {
             }`}
             style={vars({ "--i": i })}
           >
-            <span className="display block text-[1.05rem] leading-tight">{t.title_hi}</span>
-            <span className="block text-xs opacity-75">{t.title_en}</span>
+            <span className="display block text-[1.05rem] leading-tight">{hindi ? t.title_hi : t.title_en}</span>
+            {hindi && <span className="block text-xs opacity-75">{t.title_en}</span>}
             <span className="mt-1 block text-xs opacity-75">{t.shots.length} shots</span>
           </button>
         ))}
       </div>
 
-      <p className="mb-2 font-semibold">ये शॉट लीजिए · Film these shots</p>
+      <p className="mb-2 font-semibold"><T k="ये शॉट लीजिए · Film these shots" /></p>
       <ol className="space-y-3">
         {shots.map((s, i) => {
           const f = clips[s.key];
@@ -177,8 +179,8 @@ export default function ReelStudio() {
                   {i + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold leading-tight">{s.prompt_hi}</p>
-                  <p className="text-sm text-[var(--muted)]">{s.prompt_en} · ~{Math.round(s.seconds)}s</p>
+                  <p className="font-semibold leading-tight">{hindi ? s.prompt_hi : s.prompt_en}</p>
+                  <p className="text-sm text-[var(--muted)]">{hindi ? `${s.prompt_en} · ` : ""}~{Math.round(s.seconds)}s</p>
                   {s.caption && <p className="mt-1 text-sm italic text-[var(--clay)]">“{s.caption}”</p>}
                 </div>
               </div>
@@ -187,7 +189,7 @@ export default function ReelStudio() {
               ) : (
                 <div className="grid grid-cols-2 border-t border-[var(--line)]">
                   <label className="flex min-h-[52px] cursor-pointer items-center justify-center gap-2 font-semibold text-[var(--clay)] hover:bg-[var(--sand)]">
-                    <Video size={18} /> वीडियो
+                    <Video size={18} /> <One hi="वीडियो" en="Video" />
                     <input
                       type="file"
                       accept="video/*"
@@ -220,7 +222,7 @@ export default function ReelStudio() {
         })}
       </ol>
 
-      <p className="mb-2 mt-5 font-semibold">आवाज़ · Sound</p>
+      <p className="mb-2 mt-5 font-semibold"><T k="आवाज़ · Sound" /></p>
       <div className="space-y-2">
         {AUDIO.map((a) => (
           <button
@@ -233,8 +235,8 @@ export default function ReelStudio() {
           >
             <a.icon size={20} />
             <span className="flex-1 leading-tight">
-              <span className="block font-semibold">{a.hi}</span>
-              <span className="text-sm text-[var(--muted)]">{a.en}</span>
+              <span className="block font-semibold">{hindi ? a.hi : a.en}</span>
+              {hindi && <span className="text-sm text-[var(--muted)]">{a.en}</span>}
             </span>
             {audio === a.id && <Check size={18} className="kh-pop text-[var(--clay)]" />}
           </button>
@@ -247,25 +249,33 @@ export default function ReelStudio() {
       </div>
       {error && <div className="mt-3"><ErrorNote message={error} /></div>}
       <button className="kh-btn kh-btn-primary kh-btn-lg mt-4 w-full" disabled={!ready || busy || !templates.available} onClick={render}>
-        {busy ? <Loader2 className="kh-spin" /> : <Clapperboard />} रील बनाओ · Make the reel
+        {busy ? <Loader2 className="kh-spin" /> : <Clapperboard />} <T k="रील बनाओ · Make the reel" />
       </button>
     </Shell>
   );
 }
 
 function ClipPreview({ file, onRemove }: { file: File; onRemove: () => void }) {
-  const url = useMemo(() => URL.createObjectURL(file), [file]);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  // The link lives exactly as long as the element that shows it.
+  const show = useCallback(
+    (el: HTMLVideoElement | HTMLImageElement | null) => {
+      if (!el) return;
+      const url = URL.createObjectURL(file);
+      // Phones show a black box until told which frame to show.
+      el.src = file.type.startsWith("video/") ? `${url}#t=0.1` : url;
+      return () => URL.revokeObjectURL(url);
+    },
+    [file],
+  );
   const isVideo = file.type.startsWith("video/");
   return (
     <div className="kh-pop relative flex items-center gap-3 border-t border-[var(--line)] bg-[var(--sage-soft)] p-2.5">
-      {url &&
-        (isVideo ? (
-          <video src={url} muted playsInline className="h-16 w-12 rounded-lg bg-black object-cover" />
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt="" className="h-16 w-12 rounded-lg object-cover" />
-        ))}
+      {isVideo ? (
+        <video ref={show} muted playsInline preload="auto" className="h-16 w-12 rounded-lg bg-black object-cover" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img ref={show} alt="" className="h-16 w-12 rounded-lg object-cover" />
+      )}
       <span className="flex-1 text-sm font-semibold text-[var(--sage)]">
         <Check size={14} className="inline" /> {isVideo ? "Clip added" : "Photo added (slow zoom)"}
       </span>
