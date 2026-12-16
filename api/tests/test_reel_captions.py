@@ -15,7 +15,7 @@ pytestmark = pytest.mark.skipif(font is None, reason="no caption font on this ma
         "Handmade",
         "Hand-cut leather, stitched and braided by Kamla Devi in Kolhapur",
         "कोल्हापुर में हाथ से काटी, सिली और गूँथी हुई असली चमड़े की चप्पल",
-        "One very long caption that keeps going well past what two lines could ever hold at full size",
+        "One very long caption that keeps going well past what two lines could hold at full size",
     ],
 )
 def test_caption_fits_the_frame(text: str) -> None:
