@@ -5,7 +5,7 @@ import { ArrowRight, Loader2, Phone } from "lucide-react";
 
 import { LanguagePicker } from "@/components/katha/language-picker";
 import { AboutYou, ChooseLanguage, INTRO_KEY, Story } from "@/components/katha/onboarding";
-import { Bi, ErrorNote, Shell, ToastHost, Wordmark, vars } from "@/components/katha/ui";
+import { Bi, ErrorNote, One, Shell, ToastHost, Wordmark, vars } from "@/components/katha/ui";
 import { hasChosenLang, setLang, subscribeLang } from "@/i18n/client";
 import { isLang } from "@/i18n/languages";
 import { api, ApiError, getSession, saveSession } from "@/lib/katha/api";
@@ -93,7 +93,10 @@ function SignIn({ onDone }: { onDone: () => void }) {
   return (
     <Shell
       glow
-      listen="हाटसेतु में आपका स्वागत है। अपना दस अंकों का फ़ोन नंबर लिखिए और आगे दबाइए। फिर फ़ोन पर आया कोड लिखिए।"
+      listen={{
+        hi: "हाटसेतु में आपका स्वागत है। अपना दस अंकों का फ़ोन नंबर लिखिए और आगे दबाइए। फिर फ़ोन पर आया कोड लिखिए।",
+        en: "Welcome to HaatSetu. Type your ten digit phone number and tap Send code. Then type the code that comes to your phone.",
+      }}
       right={<LanguagePicker />}
     >
       <div className="flex min-h-[calc(100dvh-8.5rem)] flex-col justify-between pt-1 sm:min-h-[calc(100dvh-11rem)]">
@@ -102,7 +105,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
             <Wordmark />
           </div>
           <h1 className="kh-rise mt-16 text-[2.7rem] leading-[1.08]" style={vars({ "--i": 1 })}>
-            <Bi hi="आपका हुनर, आपकी कहानी।" en="Your craft, your story." className="[&>span:last-child]:mt-2 [&>span:last-child]:text-[1.1rem]" />
+            <Bi hi="आपका हुनर, आपकी कहानी।" en="Your craft, your story." className="[&>[data-second]]:mt-2 [&>[data-second]]:text-[1.1rem]" />
           </h1>
           <p className="kh-rise mt-4 max-w-[22rem] text-[1.08rem] text-[var(--muted)]" style={vars({ "--i": 2 })}>
             <Bi hi="अपने फ़ोन नंबर से अंदर आइए।" en="Sign in with your phone number." />
@@ -138,7 +141,8 @@ function SignIn({ onDone }: { onDone: () => void }) {
           ) : (
             <>
               <label className="kh-label" htmlFor="code">
-                कोड डालें <span className="font-normal text-[var(--muted)]">· Code sent to +91 {digits}</span>
+                <One hi="कोड डालें" en="Enter the code" />{" "}
+                <span className="font-normal text-[var(--muted)]">· Code sent to +91 {digits}</span>
               </label>
               <input
                 id="code"

@@ -552,7 +552,7 @@ async def draft_enquiry_reply(
     draft = await run_in_threadpool(
         kit_ai.draft_reply,
         last_in.text_original if last_in else "",
-        (buyer.language if buyer else None) or "en",
+        (last_in.lang if last_in else None) or (buyer.language if buyer else None) or "en",
         artisan.preferred_language or "hi",
         body.intent,
         facts,

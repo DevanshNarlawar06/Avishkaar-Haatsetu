@@ -231,7 +231,7 @@ function Money({ piece }: { piece: Piece }) {
   const parts = [
     { label: `Pay for ${piece.hours} hours of work`, v: piece.wage, c: "var(--clay)" },
     { label: "Material", v: piece.materialCost, c: "var(--haldi)" },
-    { label: "What the maker keeps on top", v: rest, c: "var(--sage)" },
+    { label: "Tools, wear, travel and margin", v: rest, c: "var(--sage)" },
   ];
   return (
     <section className="mt-6 rounded-[24px] bg-white p-6">

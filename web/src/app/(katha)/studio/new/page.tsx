@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Camera, Check, Mic, Pause, Play, Plus, RotateCcw, ShieldCheck, Square, Upload, X } from "lucide-react";
 
-import { Bi, ErrorNote, Shell, StepList, vars } from "@/components/katha/ui";
+import { Bi, ErrorNote, One, Shell, StepList, T, vars } from "@/components/katha/ui";
 import { VoiceQuestion } from "@/components/katha/voice-question";
 import { api, newClientId, type Job } from "@/lib/katha/api";
 import { shrinkPhoto } from "@/lib/katha/photo";
@@ -28,18 +28,31 @@ const QUESTIONS = [
 ] as const;
 type Answers = Partial<Record<(typeof QUESTIONS)[number]["field"], string>>;
 
+// The title shows one line only: Hindi for Hindi readers, else English.
 const HEAD: Record<Stage, [string, string]> = {
-  speak: ["बोलिए", "Tell us about the piece"],
-  photos: ["फ़ोटो", "One to three photos"],
-  details: ["समय और लागत", "So we can protect your wage"],
-  making: ["बन रहा है…", "This takes about a minute"],
+  speak: ["बोलिए · Speak", "Tell us about the piece"],
+  photos: ["फ़ोटो · Photos", "One to three photos"],
+  details: ["समय और लागत · Time and cost", "So we can protect your wage"],
+  making: ["बन रहा है… · Making it…", "This takes about a minute"],
 };
 
-const SAY: Record<Stage, string> = {
-  speak: "माइक दबाइए और अपनी चीज़ के बारे में बताइए। यह क्या है, कैसे बनाया, कितना समय लगा, और इसमें क्या ख़ास है। फिर माइक दोबारा दबाइए।",
-  photos: "अपनी चीज़ की एक से तीन फ़ोटो लीजिए। दिन की रोशनी में, सादे पीछे के साथ। पहली फ़ोटो सबसे ज़रूरी है।",
-  details: "इसे बनाने में कितने घंटे लगे, और सामान पर कितने रुपये लगे, बताइए। इससे आपकी मज़दूरी पक्की होती है। कोई इससे कम दाम नहीं लगा सकता।",
-  making: "हम आपकी कहानी, फ़ोटो, सही दाम और पासपोर्ट बना रहे हैं। एक मिनट लगेगा।",
+const SAY: Record<Stage, { hi: string; en: string }> = {
+  speak: {
+    hi: "माइक दबाइए और अपनी चीज़ के बारे में बताइए। यह क्या है, कैसे बनाया, कितना समय लगा, और इसमें क्या ख़ास है। फिर माइक दोबारा दबाइए।",
+    en: "Tap the microphone and tell us about your piece. What it is, how you made it, how long it took, and what makes it special. Then tap the microphone again.",
+  },
+  photos: {
+    hi: "अपनी चीज़ की एक से तीन फ़ोटो लीजिए। दिन की रोशनी में, सादे पीछे के साथ। पहली फ़ोटो सबसे ज़रूरी है।",
+    en: "Take one to three photos of your piece, in daylight, with a plain background. The first photo matters most.",
+  },
+  details: {
+    hi: "इसे बनाने में कितने घंटे लगे, और सामान पर कितने रुपये लगे, बताइए। इससे आपकी मज़दूरी पक्की होती है। कोई इससे कम दाम नहीं लगा सकता।",
+    en: "Tell us how many hours it took and what the materials cost. This protects your wage. Nobody can set a price below it.",
+  },
+  making: {
+    hi: "हम आपकी कहानी, फ़ोटो, सही दाम और पासपोर्ट बना रहे हैं। एक मिनट लगेगा।",
+    en: "We are writing your story, cleaning the photo, working out a fair price and signing the passport. It takes about a minute.",
+  },
 };
 
 export default function NewPiece() {
@@ -119,7 +132,7 @@ export default function NewPiece() {
       glow={stage === "speak" || stage === "making"}
       back={stage === "speak" && !(asking && qi > 0) ? "/studio" : undefined}
       onBack={asking && qi > 0 ? () => setQi(qi - 1) : stage === "photos" || stage === "details" ? back : undefined}
-      title={asking ? undefined : HEAD[stage][0]}
+      title={asking ? undefined : <One hi={HEAD[stage][0].split(" · ")[0]} en={HEAD[stage][0].split(" · ")[1]} />}
       subtitle={asking ? undefined : HEAD[stage][1]}
       listen={asking ? undefined : SAY[stage]}
     >
@@ -198,7 +211,7 @@ export default function NewPiece() {
           {job ? (
             <StepList steps={job.steps} />
           ) : (
-            !error && <p className="text-center text-[var(--muted)]">भेज रहे हैं… · Uploading…</p>
+            !error && <p className="text-center text-[var(--muted)]"><T k="भेज रहे हैं… · Uploading…" /></p>
           )}
           {job?.status === "failed" && <ErrorNote message={job.error || "Something went wrong while making your piece."} />}
           {error && <ErrorNote message={error} onRetry={submit} />}
@@ -210,7 +223,7 @@ export default function NewPiece() {
               </button>
             )}
             <button className="kh-btn kh-btn-ghost w-full" onClick={() => { setQi(0); setStage("speak"); }}>
-              <RotateCcw size={18} /> फिर से बोलिए · Record again
+              <RotateCcw size={18} /> <T k="फिर से बोलिए · Record again" />
             </button>
             </>
           )}
@@ -291,7 +304,7 @@ function Speak({
       setSeconds(0);
       setRec(await startRecording());
     } catch {
-      setError("माइक नहीं मिला। Allow the microphone, or upload a voice note below.");
+      setError("Allow the microphone, or upload a voice note below.");
     }
   }
 
@@ -340,14 +353,14 @@ function Speak({
       <div className="kh-noscroll -mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
         {PROMPTS.map((p, i) => (
           <span key={p.en} className="kh-rise kh-chip shrink-0 bg-[var(--surface)] py-2 shadow-[var(--shadow)]" style={vars({ "--i": i })}>
-            {p.hi}
+            <One hi={p.hi} en={p.en} />
           </span>
         ))}
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center py-8">
         <p className="mb-6 text-lg font-medium" aria-live="polite">
-          {rec ? `सुन रहे हैं… ${mm}` : audio ? "✓ रिकॉर्ड हो गया · Recorded" : ""}
+          {rec ? <><One hi="सुन रहे हैं…" en="Listening…" /> {mm}</> : audio ? <>✓ <T k="रिकॉर्ड हो गया · Recorded" /></> : ""}
         </p>
         <div className="relative flex h-32 items-center gap-3" aria-hidden="true">
           <span
@@ -377,10 +390,10 @@ function Speak({
       {audio && !rec && (
         <div className="kh-pop mb-5 flex gap-2">
           <button className="kh-btn kh-btn-ghost flex-1" onClick={togglePlay}>
-            {playing ? <Pause size={18} /> : <Play size={18} />} सुनिए · Listen
+            {playing ? <Pause size={18} /> : <Play size={18} />} <T k="सुनिए · Listen" />
           </button>
           <button className="kh-btn kh-btn-ghost" onClick={start}>
-            <RotateCcw size={18} /> फिर से
+            <RotateCcw size={18} /> <One hi="फिर से" en="Again" />
           </button>
         </div>
       )}
@@ -393,7 +406,7 @@ function Speak({
 
       {audio && !rec ? (
         <button className="kh-btn kh-btn-primary kh-btn-lg w-full" onClick={onNext}>
-          आगे · Next <ArrowRight size={20} />
+          <T k="आगे · Next" /> <ArrowRight size={20} />
         </button>
       ) : (
         <div className="flex flex-col items-center">
@@ -407,7 +420,7 @@ function Speak({
             <span className="absolute -inset-4 -z-10 rounded-full bg-[var(--clay-bright)] opacity-15" />
             {rec ? <Square size={30} fill="currentColor" /> : <Mic size={38} />}
           </button>
-          <p className="display mt-4 text-xl">{rec ? "रोकने के लिए दबाइए" : "दबाकर बोलिए"}</p>
+          <p className="display mt-4 text-xl">{rec ? <One hi="रोकने के लिए दबाइए" en="Tap to stop" /> : <One hi="दबाकर बोलिए" en="Tap and speak" />}</p>
           <p className="text-sm text-[var(--muted)]">{rec ? "Tap to stop · up to 2 minutes" : "Tap and speak in any language"}</p>
           {!rec && (
             <label className="kh-btn kh-btn-quiet mt-2 cursor-pointer text-sm">
@@ -468,7 +481,7 @@ function Photos({ photos, setPhotos, onNext }: { photos: File[]; setPhotos: (f: 
             <div key={urls[i]} className="kh-pop relative aspect-[3/4] overflow-hidden rounded-[20px] shadow-[var(--shadow)]" style={vars({ "--i": i })}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={urls[i]} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
-              {i === 0 && <span className="kh-tag kh-tag-clay absolute bottom-2 left-2">मुख्य · Main</span>}
+              {i === 0 && <span className="kh-tag kh-tag-clay absolute bottom-2 left-2"><T k="मुख्य · Main" /></span>}
               <button
                 aria-label={`Remove photo ${i + 1}`}
                 className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full bg-black/55 text-white"
@@ -490,7 +503,7 @@ function Photos({ photos, setPhotos, onNext }: { photos: File[]; setPhotos: (f: 
               <span className={`grid h-11 w-11 place-items-center rounded-full ${i === photos.length ? "bg-[var(--clay)] text-white" : "bg-[var(--sand)] text-[var(--muted)]"}`}>
                 <Plus size={18} />
               </span>
-              <span className="text-[0.8rem] leading-tight">{tips[i].hi}</span>
+              <span className="text-[0.8rem] leading-tight"><One hi={tips[i].hi} en={tips[i].en} /></span>
               <input
                 type="file"
                 accept="image/*"
@@ -524,12 +537,11 @@ function Photos({ photos, setPhotos, onNext }: { photos: File[]; setPhotos: (f: 
         </label>
       )}
       <p className="kh-well px-4 py-3 text-[0.95rem] text-[var(--muted)]">
-        दिन की रोशनी में, खिड़की के पास। एक फ़ोटो भी काफ़ी है।
-        <span className="block text-sm">Daylight near a window works best. One photo is enough.</span>
+        <Bi hi="दिन की रोशनी में, खिड़की के पास। एक फ़ोटो भी काफ़ी है।" en="Daylight near a window works best. One photo is enough." />
       </p>
       {error && <ErrorNote message={error} />}
       <button className="kh-btn kh-btn-primary kh-btn-lg w-full" disabled={!photos.length} onClick={onNext}>
-        आगे · Next <ArrowRight size={20} />
+        <T k="आगे · Next" /> <ArrowRight size={20} />
       </button>
     </div>
   );
@@ -556,7 +568,7 @@ function Details({
     <div className="space-y-7">
       <div className="kh-rise">
         <p className="kh-label">
-          कितने घंटे लगे? <span className="font-normal text-[var(--muted)]">· Hours of work</span>
+          <T k="कितने घंटे लगे? · Hours of work" />
         </p>
         <div className="grid grid-cols-4 gap-2">
           {HOURS.map((h, i) => (
@@ -575,7 +587,7 @@ function Details({
           <input
             inputMode="decimal"
             aria-label="Other number of hours"
-            placeholder="और"
+            placeholder="Other"
             className="kh-input col-span-2 min-h-[54px] text-center text-lg"
             value={HOURS.includes(hours) ? "" : hours}
             onChange={(e) => setHours(e.target.value.replace(/[^\d.]/g, "").slice(0, 5))}
@@ -584,7 +596,7 @@ function Details({
       </div>
       <div className="kh-rise" style={vars({ "--i": 2 })}>
         <label htmlFor="material" className="kh-label">
-          सामान की लागत <span className="font-normal text-[var(--muted)]">· Cost of materials</span>
+          <T k="सामान की लागत · Cost of materials" />
         </label>
         <div className="relative">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-xl text-[var(--muted)]">₹</span>
@@ -601,15 +613,15 @@ function Details({
       <div className="kh-rise flex gap-3 rounded-[20px] bg-[var(--sage-soft)] p-4 text-[var(--sage)]" style={vars({ "--i": 3 })}>
         <ShieldCheck size={22} className="shrink-0" />
         <p className="text-[0.98rem]">
-          <b>आपकी मज़दूरी पक्की।</b> Your hours and costs set a floor. The price can never go below your fair wage.
+          <b><One hi="आपकी मज़दूरी पक्की।" en="Your wage is safe." /></b> Your hours and costs set a floor. The price can never go below your fair wage.
         </p>
       </div>
       <div className="space-y-1">
         <button className="kh-btn kh-btn-primary kh-btn-lg w-full" onClick={onNext}>
-          बनाइए · Make it <ArrowRight size={20} />
+          <T k="बनाइए · Make it" /> <ArrowRight size={20} />
         </button>
         <button className="kh-btn kh-btn-quiet w-full" onClick={onNext}>
-          बाद में बताऊँगी · Skip for now
+          <T k="बाद में बताऊँगी · Skip for now" />
         </button>
       </div>
     </div>

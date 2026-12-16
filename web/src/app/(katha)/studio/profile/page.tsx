@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, ChevronDown, ExternalLink, Loader2, LogOut, Mic, Square } from "lucide-react";
 
-import { ErrorNote, Shell, Skeleton, useToast, vars } from "@/components/katha/ui";
+import { ErrorNote, One, Shell, Skeleton, T, useToast, vars } from "@/components/katha/ui";
 import { api, clearSession, type Profile } from "@/lib/katha/api";
 import { type Recorder, startRecording, useReleaseMic } from "@/lib/katha/audio";
 
@@ -88,7 +88,7 @@ export default function ProfilePage() {
   const field = (k: keyof Form, hi: string, en: string, opts: { numeric?: boolean; area?: boolean } = {}, i = 0) => (
     <label key={k} className="kh-rise block" style={vars({ "--i": i })}>
       <span className="kh-label">
-        {hi} <span className="font-normal text-[var(--muted)]">· {en}</span>
+        <T k={/[\u0900-\u097f]/.test(hi) ? `${hi} · ${en}` : `${hi} (${en})`} />
       </span>
       {opts.area ? (
         <textarea className="kh-input min-h-28" value={(form[k] as string) ?? ""} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
@@ -106,9 +106,12 @@ export default function ProfilePage() {
   return (
     <Shell
       tabs
-      title="मैं"
+      title={<One hi="मैं" en="Me" />}
       subtitle="What buyers see on your page"
-      listen="यह आपकी जानकारी है, जो ख़रीदार आपके पेज पर देखते हैं। ऊपर का बटन दबाकर बोलकर भर सकते हैं। फिर रखें दबाइए।"
+      listen={{
+        hi: "यह आपकी जानकारी है, जो ख़रीदार आपके पेज पर देखते हैं। ऊपर का बटन दबाकर बोलकर भर सकते हैं। फिर रखें दबाइए।",
+        en: "This is what buyers see on your page. Tap the button at the top to fill it in by voice. Then tap Save.",
+      }}
       right={
         <button
           className="kh-icon-btn"
@@ -138,7 +141,7 @@ export default function ProfilePage() {
               {listening ? <Loader2 className="kh-spin" /> : rec ? <Square fill="currentColor" /> : <Mic />}
             </span>
             <span className="leading-tight">
-              <span className="display block text-lg font-bold">{rec ? "रोकने के लिए दबाइए" : "बोलकर भरिए"}</span>
+              <span className="display block text-lg font-bold">{rec ? <One hi="रोकने के लिए दबाइए" en="Tap to stop" /> : <One hi="बोलकर भरिए" en="Fill it by voice" />}</span>
               <span className="text-sm opacity-80">
                 {rec ? "Tap to stop" : "Say your name, village, craft and how long you've done it"}
               </span>
@@ -158,7 +161,7 @@ export default function ProfilePage() {
           <details className="kh-rise group" style={vars({ "--i": 7 })}>
             <summary className="flex cursor-pointer list-none items-center justify-between rounded-[18px] bg-[var(--sand)] px-4 py-3.5 font-semibold">
               <span>
-                मेरी कहानी <span className="font-normal text-[var(--muted)]">· My story</span>
+                <T k="मेरी कहानी · My story" />
               </span>
               <ChevronDown size={18} className="transition-transform group-open:rotate-180" />
             </summary>
@@ -169,13 +172,13 @@ export default function ProfilePage() {
           </details>
 
           <button className="kh-btn kh-btn-primary kh-btn-lg w-full" disabled={saving || !form.name?.trim()} onClick={save}>
-            {saving ? <Loader2 className="kh-spin" /> : <Check />} रखें · Save
+            {saving ? <Loader2 className="kh-spin" /> : <Check />} <T k="रखें · Save" />
           </button>
 
           {profile.slug && (
             <Link href={`/m/${profile.slug}`} target="_blank" className="kh-rise kh-card kh-lift flex items-center justify-between p-4" style={vars({ "--i": 9 })}>
               <span>
-                <span className="block font-semibold">मेरा पेज · My page</span>
+                <span className="block font-semibold"><T k="मेरा पेज · My page" /></span>
                 <span className="text-sm text-[var(--clay)]">haatsetu · /m/{profile.slug}</span>
               </span>
               <ExternalLink size={18} />
