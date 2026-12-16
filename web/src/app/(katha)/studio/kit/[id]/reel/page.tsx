@@ -36,8 +36,11 @@ export default function ReelStudio() {
   useEffect(() => {
     Promise.all([api.reelTemplates(), api.reels(id).catch(() => [] as Reel[])])
       .then(async ([t, rs]) => {
-        const latest = rs[0];
-        if (latest && latest.status !== "failed") {
+        // Drafts pile up each time a story is picked, so the newest row is not
+        // the reel: a finished or running one comes before any draft.
+        const made = rs.find((r) => r.status !== "planned");
+        const latest = made && made.status !== "failed" ? made : rs.find((r) => r.status === "planned");
+        if (latest) {
           setReel(latest);
           setTemplate(latest.template);
           setAudio(latest.audio_mode);
