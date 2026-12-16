@@ -42,6 +42,12 @@ class User(SQLModel, table=True):
     # stays the source of truth for what they are inside the product.
     firebase_uid: str | None = Field(default=None, index=True, unique=True, max_length=128)
     name: str = Field(max_length=120)
+    # Her name in her own script ("देवांश"), shown to her. `name` stays the
+    # English form ("Devansh"), used everywhere else.
+    name_local: str | None = Field(default=None, max_length=120)
+    # The language she speaks to the app in, as heard (may differ from the
+    # language of her screen).
+    spoken_language: str | None = Field(default=None, max_length=8)
     role: Role = Field(default=Role.ARTISAN, index=True, sa_type=String)
     password_hash: str | None = Field(default=None)
     preferred_language: str = Field(default="hi", max_length=8)

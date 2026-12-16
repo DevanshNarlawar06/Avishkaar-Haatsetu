@@ -5,10 +5,12 @@ or from --sdk. Output: mobile_app/build/HaatSetu.apk, signed with a local debug 
 (never in this repo).
 
     python mobile_app/build_apk.py --sdk D:/CodeApex/_local/android
-    python mobile_app/build_apk.py --sdk ... --server https://haatsetu-api.onrender.com
-    python mobile_app/build_apk.py --sdk ... --release --server https://...     not debuggable, HTTPS only
+    python mobile_app/build_apk.py --sdk ...                          opens https://haathsetu.vercel.app
+    python mobile_app/build_apk.py --sdk ... --web https://...        opens another deploy of the web app
+    python mobile_app/build_apk.py --sdk ... --release                not debuggable, HTTPS only
 
---server only sets the API address the app starts with; it can be changed in the app's Settings at any time.
+The APK opens the live web app, so it always shows the same screens as the website, and a web deploy
+reaches phones without a new APK. --server is kept for old scripts and does nothing now.
 Leave it out and the app opens in demo mode (sample data, works offline).
 """
 import argparse
@@ -42,6 +44,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Build the HaatSetu Android app")
     ap.add_argument("--sdk", default=os.environ.get("ANDROID_HOME", ""), help="Android SDK folder")
     ap.add_argument("--server", default="", help="API address the app starts with, e.g. https://haatsetu-api.onrender.com")
+    ap.add_argument("--web", default="https://haathsetu.vercel.app",
+                    help="web app the APK opens (the same screens as the website)")
     ap.add_argument("--release", action="store_true", help="not debuggable, no plain HTTP")
     a = ap.parse_args()
 
@@ -62,11 +66,16 @@ def main() -> None:
     shutil.rmtree(OUT, ignore_errors=True)
     (OUT / "classes").mkdir(parents=True)
 
-    # 0. staged assets with the one build-time setting, and the manifest for this build type
-    shutil.copytree(APP / "assets", OUT / "assets")
-    (OUT / "assets" / "config.js").write_text(
-        "// Written by build_apk.py\n"
-        f"window.HS_CONFIG = {json.dumps({'defaultServer': server, 'release': a.release})};\n", encoding="utf-8")
+    web = a.web.strip().rstrip("/")
+    if not web.startswith("https://") and not (web.startswith("http://") and not a.release):
+        sys.exit("--web must be an https:// address")
+
+    # 0. staged assets: the app opens the live web app, so only the offline page ships inside.
+    #    (The old bundled HTML app in assets/ is kept in the repo for reference, not shipped.)
+    (OUT / "assets").mkdir()
+    for name in ("offline.html", "logo.svg"):
+        shutil.copy(APP / "assets" / name, OUT / "assets" / name)
+    (OUT / "assets" / "web_url.txt").write_text(web + "\n", encoding="utf-8")
     manifest = (APP / "AndroidManifest.xml").read_text(encoding="utf-8")
     if a.release:
         manifest = (manifest.replace('android:debuggable="true"', 'android:debuggable="false"')
@@ -97,7 +106,7 @@ def main() -> None:
         "--out", apk, OUT / "aligned.apk", env=env)
     run(bt / f"apksigner{BAT}", "verify", apk, env=env)
     print(f"\nAPK: {apk}  ({apk.stat().st_size // 1024} KB)  {'release' if a.release else 'development'} build; "
-          f"API: {server or '(none: demo mode until set in Settings)'}")
+          f"Opens: {web}")
 
 
 if __name__ == "__main__":

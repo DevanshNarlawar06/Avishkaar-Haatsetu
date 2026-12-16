@@ -119,6 +119,8 @@ def profile_out(session: Session, user: User) -> ProfileOut:
     return ProfileOut(
         user_id=user.id,
         name=user.name,
+        name_local=user.name_local,
+        spoken_language=user.spoken_language,
         phone=user.phone,
         preferred_language=user.preferred_language,
         slug=slug,

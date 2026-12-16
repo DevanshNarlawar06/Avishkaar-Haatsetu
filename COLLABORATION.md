@@ -54,6 +54,8 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Marketplace web app (`marketplace/`, https://haatsetu-bazaar.vercel.app): shop, makers, bag, checkout, orders, swipe Explore | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | live, needs review |
 | Studio photo: second look for hard backgrounds, retry button with a reason | Sarthak (with Claude) | `fix/studio-retry` | in review |
 | Android app: kits/posts endpoints + Mitti tokens, new logo, landing-film animations | Devansh (with Claude) | `app/kits-flow` | done, merged (PR #1) |
+| Voice: answers in her own script (Marathi name shows as मराठी, stored in English too), Whisper language prompt for Telugu and others; **migration** `c4d0_name_local` | Devansh (with Claude) | `fix/voice-native-script` | in review |
+| Android app 3.0: opens the live web app (same screens as `haathsetu.vercel.app`), offline page, phone read-aloud for Listen | Devansh (with Claude) | `fix/voice-native-script` | in review |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
 
@@ -61,6 +63,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-16 · Devansh · Changed: `POST /voice/answer` gains `value_en` and `language`. For `name`, `village`, `district` and `craft`, when `language` has its own script (hi, mr, te, ta, bn, gu, kn, ml, pa, ...), `value` is now in that script (देवांश) and `value_en` is the English form (Devansh); before, `value` was in Latin letters. For every other field and for English, `value_en` equals `value`. Transcripts in Latin letters for such a language are rewritten into its script. `PATCH /profile` takes optional `name_local` and `spoken_language`; a `name` sent in a non-Latin script is kept as `name_local` and `name` becomes its English form. `ProfileOut` gains `name_local` and `spoken_language`. Migration `c4d0_name_local` adds two nullable columns to `users`. Old clients that save `value` as the name still end up with an English `name`.
 - 2026-12-15 · Sarthak · New: `POST /kits/{id}/studio` (form, all optional: `photo`, `keep_background`, `artisan_id`) redoes only the studio photo of a ready kit, live or not, and returns `{kit, job, reused}`; poll the job (kind `kit_studio`, one step `studio`), then read the kit again. Changed (additive): `KitOut` gains `studio: {method, clean, reason} | null`, where `reason` is `unsure`, `unsure_again`, `flat`, `kept` or `unknown`; the `studio` job step may carry the same `reason`. Old clients ignore them.
 - 2026-12-15 · Sarthak · Changed (additive): the public passport response gains `district`, and its `state_code` is null instead of the placeholder `XX`.
 - 2026-12-15 · Sarthak · Changed (additive): `GET /catalog/products` and `/catalog/products/{id}` items gain `hours_of_work`, `material_cost`, `wage_share`, `has_passport`, and `artisan` gains `slug`, `village`, `district`, `state_code`, `craft`, `years_experience`, `story_en`, `is_verified`. Never a phone number. Old clients ignore them.
@@ -85,6 +88,13 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 ## Handoff notes
 
 Newest first.
+
+### 2026-12-16 · Devansh (Claude) · `fix/voice-native-script`
+
+- **Problem:** a Marathi speaker saying her name saw it in English letters, and Telugu was often misheard. Sarvam is paid and Bhashini is not approved yet, so this stays on Groq Whisper (then Gemini).
+- **Done:** Whisper now gets the language plus a short prompt in that script (`api/app/services/ai/script.py`), which keeps Telugu and Marathi in their own script. A Latin-letter transcript is rewritten into the script. Name, village, district and craft come back twice: her script for the screen, English for the record. The web onboarding shows her script and saves both; `users.name_local` and `users.spoken_language` are new.
+- **Android app 3.0:** the APK no longer carries its own HTML screens. It opens `https://haathsetu.vercel.app` in the WebView, so it always matches the web app and each web deploy reaches phones with no new APK. Mic, camera and photo picking are allowed for that address only; Listen buttons use the phone's text-to-speech (WebView has no `speechSynthesis`, so the shell provides one); Android back goes back a page; no network shows `assets/offline.html`. Build: `python mobile_app/build_apk.py --sdk <sdk>` (`--web` to open another deploy). The old screens stay in `mobile_app/assets/` but are not shipped.
+- **Not done:** not tried with real Telugu or Marathi recordings yet (no Groq key in my local `.env`; the text steps were checked live against Gemini). Migration `c4d0_name_local` must be run on Supabase before this deploys. The Android app does not use `/voice/answer` yet.
 
 ### 2026-12-15 (night) · Sarthak (Claude) · studio photo retry
 
