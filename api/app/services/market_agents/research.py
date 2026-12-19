@@ -20,14 +20,14 @@ from typing import Literal
 from urllib.parse import urljoin, urlsplit
 
 import httpx
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, func, select
 
 from app.core.config import settings
 from app.core.errors import AppError, ProviderUnavailableError
 from app.core.logging import get_logger
 from app.db import session as db
 from app.models.base import utcnow
-from app.models.marketing import Job, MarketResearch
+from app.models.marketing import Job, JobStatus, MarketingKit, MarketResearch
 from app.models.product import Product
 from app.services.market_agents import lyzr
 from app.services.market_agents.advice import Findings, Note, Piece, Rejected, advise
@@ -43,6 +43,8 @@ MANAGER_TIMEOUT = 170
 SCOUT_TIMEOUT = 60
 # One big shop is not the market.
 PER_SHOP = 4
+# One person cannot use up everybody's credits.
+RUNS_PER_PERSON = 6
 
 # What the thing is. A saree and a stole of the same cloth have different prices.
 TYPES = (
@@ -356,6 +358,46 @@ def research(query: dict[str, str]) -> Findings:
     except ProviderUnavailableError:
         pass  # already logged in lyzr.chat
     return read_findings(lyzr.chat("retail_scout", message, SCOUT_TIMEOUT))
+
+
+def running(session: Session, kit: MarketingKit) -> Job | None:
+    return session.exec(
+        select(Job).where(
+            Job.kind == JOB,
+            Job.result_ref == str(kit.id),
+            col(Job.status).in_((JobStatus.QUEUED, JobStatus.RUNNING)),
+            col(Job.updated_at) > utcnow() - timedelta(minutes=5),
+        )
+    ).first()
+
+
+def _runs_today(session: Session, owner_id: uuid.UUID | None = None) -> int:
+    query = select(func.count()).where(
+        Job.kind == JOB, col(Job.created_at) > utcnow() - timedelta(days=1)
+    )
+    if owner_id:
+        query = query.where(Job.owner_id == owner_id)
+    return session.exec(query).one()
+
+
+def queue(session: Session, kit: MarketingKit, product: Product, owner_id: uuid.UUID) -> Job | None:
+    """A market check ready for run_research_job, or None when there is nothing
+    to do: no price floor yet, not set up, checked this week, or out of runs.
+    The caller commits."""
+    if product.price_floor is None or not is_available() or running(session, kit):
+        return None
+    if is_fresh(latest(session, key_for(describe(product)))):
+        return None
+    if (
+        _runs_today(session) >= settings.LYZR_DAILY_RUNS
+        or _runs_today(session, owner_id) >= RUNS_PER_PERSON
+    ):
+        log.info("price_research_limit_reached")
+        return None
+    job = jobs.create_job(session, JOB, owner_id, STEPS)
+    job.result_ref = str(kit.id)
+    session.add(job)
+    return job
 
 
 SORRY = "We could not check the market just now. Please try again later."

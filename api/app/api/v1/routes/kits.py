@@ -22,7 +22,7 @@ from app.models.marketing import Job, JobStatus, KitStatus, MarketingKit
 from app.models.product import Product, ProductStatus
 from app.schemas.marketing import KitCreated, KitOut, KitUpdate
 from app.services.images.cutout import normalise
-from app.services.market_agents.research import suggested_price
+from app.services.market_agents import research
 from app.services.marketing import audit, jobs, media
 from app.services.marketing.acting import resolve_artisan
 from app.services.marketing.kits import (
@@ -235,6 +235,7 @@ def update_kit(
     body: KitUpdate,
     user: CurrentUser,
     session: SessionDep,
+    background: BackgroundTasks,
     artisan_id: uuid.UUID | None = Query(default=None),
     x_device: Annotated[str | None, Header()] = None,
 ) -> KitOut:
@@ -249,7 +250,7 @@ def update_kit(
     noted = {}
     if product is not None and data.get("price") is not None:
         # Kept beside her own price: what she was shown when she decided.
-        noted["ai_price"] = suggested_price(session, product)
+        noted["ai_price"] = research.suggested_price(session, product)
     for field in ("story_en", "story_hi", "story_local"):
         if field in data:
             before[field] = getattr(kit, field)
@@ -292,7 +293,13 @@ def update_kit(
         after={k: v for k, v in {**data, **noted}.items() if not isinstance(v, dict)},
         device=x_device,
     )
+    # Her hours and costs were missing when the piece was made: look now.
+    check = None
+    if product is not None and ("hours_of_work" in data or "material_cost" in data):
+        check = research.queue(session, kit, product, user.id)
     session.commit()
+    if check is not None and product is not None:
+        background.add_task(research.run_research_job, check.id, research.describe(product))
     session.refresh(kit)
     return kit_out(session, kit)
 

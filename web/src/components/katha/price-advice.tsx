@@ -12,7 +12,9 @@ import { api, type Job, type MarketPiece, type PriceAdvice, rupees } from "@/lib
 
 const POLL_MS = 2000;
 
-export function usePriceAdvice(kitId: string) {
+/** `stamp` changes when the piece is ready or its costs change: the server may
+    have started a check by itself, so look again. */
+export function usePriceAdvice(kitId: string, stamp: string) {
   const [view, setView] = useState<PriceAdvice | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,7 +32,7 @@ export function usePriceAdvice(kitId: string) {
     return () => {
       gone = true;
     };
-  }, [kitId, show]);
+  }, [kitId, stamp, show]);
 
   useEffect(() => {
     if (!job) return;
@@ -70,6 +72,30 @@ export function usePriceAdvice(kitId: string) {
   }, [kitId, show]);
 
   return { view, job, busy, error, ask };
+}
+
+/** One line on the piece's own page: what the AI is doing, or what it found. */
+export function PriceAdviceLine({ state: { view, job }, price }: { state: ReturnType<typeof usePriceAdvice>; price?: number | null }) {
+  const advice = view?.advice;
+  if (job)
+    return (
+      <span className="mt-2 flex items-center gap-1.5 text-sm text-[var(--muted)]">
+        <Loader2 size={15} className="kh-spin shrink-0" /> <One hi="AI बाज़ार का दाम देख रहा है" en="The AI is checking market prices" />
+      </span>
+    );
+  const found: [string, string] | null =
+    advice?.outcome === "below_floor"
+      ? ["बाज़ार में दाम कम है। देखिए क्या करें।", "The market pays less than this. See what to do."]
+      : advice?.price != null && advice.price !== price
+        ? [`AI का सुझाव ${rupees(advice.price)}। देखिए क्यों।`, `AI suggests ${rupees(advice.price)}. See why.`]
+        : null;
+  return (
+    found && (
+      <span className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-[#7a4b05]">
+        <Sparkles size={15} className="shrink-0" /> <One hi={found[0]} en={found[1]} />
+      </span>
+    )
+  );
 }
 
 const SURE: Record<string, [string, string]> = {

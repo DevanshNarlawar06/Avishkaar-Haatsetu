@@ -88,7 +88,8 @@ listing is published, so the guarantee does not live only in the app.
 Lyzr agents research what similar pieces sell for, and `advice.py` picks the
 price inside that range with the best (price minus floor) times the estimated
 chance of selling. The agents return evidence only. It is shown as a suggestion
-and never written to `products.price`. Set `LYZR_API_KEY`, then run
+and never written to `products.price`. The check starts by itself when a new kit
+is ready or its costs change, and cannot fail or delay the kit. Set `LYZR_API_KEY`, then run
 `python scripts/lyzr_setup.py` once to create the agents, and again after
 editing `definitions.py`.
 

@@ -28,7 +28,7 @@ import {
 
 import { Compare, ErrorNote, Listen, One, PassportCover, Sheet, Shell, Skeleton, StepList, T, useCantRead, useToast, vars } from "@/components/katha/ui";
 import { useReadAloud } from "@/lib/katha/speech";
-import { PriceAdviceCard, usePriceAdvice } from "@/components/katha/price-advice";
+import { PriceAdviceCard, PriceAdviceLine, usePriceAdvice } from "@/components/katha/price-advice";
 import { StudioPhoto } from "@/components/katha/studio-photo";
 import { useLang } from "@/i18n/client";
 import { BRAND } from "@/lib/brand";
@@ -52,6 +52,7 @@ export default function KitPage() {
   const [me, setMe] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | "share" | "price" | "revise" | "words">(null);
+  const ai = usePriceAdvice(id, `${kit?.status}-${kit?.product?.price_floor}`);
   // Arriving straight from the new-piece flow: say it is done, as the app does.
   const [fresh, setFresh] = useState(false);
   useEffect(() => {
@@ -237,6 +238,7 @@ export default function KitPage() {
                   <span className="text-[var(--clay)]">Add hours and cost to set a fair price</span>
                 )}
               </span>
+              <PriceAdviceLine state={ai} price={p.price} />
             </span>
             <span className="kh-chip">
               <Pencil size={14} /> <One hi="बदलें" en="Change" />
@@ -366,7 +368,7 @@ export default function KitPage() {
 
       {p && (
         <Sheet open={sheet === "price"} onClose={closeSheet} title="सही दाम · Fair price">
-          <Price key={`${p.price}-${p.price_floor}`} kit={kit} wage={me?.wage_per_hour} onChange={(k) => { setKit(k); closeSheet(); }} />
+          <Price key={`${p.price}-${p.price_floor}`} kit={kit} ai={ai} wage={me?.wage_per_hour} onChange={(k) => { setKit(k); closeSheet(); }} />
         </Sheet>
       )}
       <Sheet open={sheet === "share"} onClose={closeSheet} title="कहाँ दिखाएँ? · Where to share">
@@ -554,10 +556,9 @@ const PRICE_REASONS: [string, string, string][] = [
   ["buyer_asked", "ग्राहक ने कहा", "A buyer asked"],
 ];
 
-function Price({ kit, wage, onChange }: { kit: Kit; wage?: number; onChange: (k: Kit) => void }) {
+function Price({ kit, ai, wage, onChange }: { kit: Kit; ai: ReturnType<typeof usePriceAdvice>; wage?: number; onChange: (k: Kit) => void }) {
   const p = kit.product!;
   const toast = useToast();
-  const ai = usePriceAdvice(kit.id);
   const advice = ai.view?.advice;
   const [reason, setReason] = useState<string | null>(null);
   const [editInputs, setEditInputs] = useState(false);

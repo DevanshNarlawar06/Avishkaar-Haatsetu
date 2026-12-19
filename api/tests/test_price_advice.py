@@ -239,6 +239,13 @@ def agents(monkeypatch):
     return calls
 
 
+def quiet_kit(ctx, **kw):  # noqa: F811
+    """A piece made while the agents were not set up, so nothing was checked."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(research, "is_available", lambda: False)
+        return ready_kit(ctx, **kw)
+
+
 def call(ctx, method, kit, who="meena"):  # noqa: F811
     return ctx["client"].request(
         method, f"/api/v1/kits/{kit['id']}/price-advice", headers=ctx["auth"](who)
@@ -246,7 +253,7 @@ def call(ctx, method, kit, who="meena"):  # noqa: F811
 
 
 def test_asking_gives_advice_and_leaves_her_price_alone(ctx, agents):  # noqa: F811
-    kit = ready_kit(ctx)
+    kit = quiet_kit(ctx)
     before = call(ctx, "GET", kit).json()
     assert before["available"] is True and before["advice"] is None
 
@@ -263,8 +270,8 @@ def test_asking_gives_advice_and_leaves_her_price_alone(ctx, agents):  # noqa: F
 
 
 def test_the_same_kind_of_piece_is_not_researched_twice_in_a_week(ctx, agents):  # noqa: F811
-    call(ctx, "POST", ready_kit(ctx))
-    other = ready_kit(ctx, who="other")
+    call(ctx, "POST", quiet_kit(ctx))
+    other = quiet_kit(ctx, who="other")
     assert call(ctx, "POST", other, who="other").json()["advice"]
     assert agents == ["manager"]
 
@@ -288,7 +295,7 @@ def test_if_the_manager_fails_the_scout_is_asked_alone(ctx, agents, monkeypatch)
         return good(agent, message, timeout)
 
     monkeypatch.setattr(lyzr, "chat", chat)
-    kit = ready_kit(ctx)
+    kit = quiet_kit(ctx)
     call(ctx, "POST", kit)
     assert agents == ["retail_scout"]
     assert call(ctx, "GET", kit).json()["advice"]["outcome"] == "suggested"
@@ -299,7 +306,7 @@ def test_lyzr_down_fails_the_job_and_nothing_else(ctx, agents, monkeypatch):  # 
         raise ProviderUnavailableError("down")
 
     monkeypatch.setattr(lyzr, "chat", down)
-    kit = ready_kit(ctx)
+    kit = quiet_kit(ctx)
     job_id = call(ctx, "POST", kit).json()["job"]["id"]
     job = ctx["client"].get(f"/api/v1/jobs/{job_id}", headers=ctx["auth"]("meena")).json()
     assert job["status"] == "failed" and job["error"] == research.SORRY
@@ -308,25 +315,25 @@ def test_lyzr_down_fails_the_job_and_nothing_else(ctx, agents, monkeypatch):  # 
 
 def test_daily_limit_protects_the_credits(ctx, agents, monkeypatch):  # noqa: F811
     monkeypatch.setattr(settings, "LYZR_DAILY_RUNS", 0)
-    assert call(ctx, "POST", ready_kit(ctx)).status_code == 503
+    assert call(ctx, "POST", quiet_kit(ctx)).status_code == 503
     assert agents == []
 
 
 def test_not_set_up_says_so(ctx, monkeypatch):  # noqa: F811
     monkeypatch.setattr(settings, "DEMO_AI", False)
-    kit = ready_kit(ctx)
+    kit = quiet_kit(ctx)
     assert call(ctx, "GET", kit).json()["available"] is False
     assert call(ctx, "POST", kit).status_code == 503
 
 
 def test_another_artisan_cannot_read_or_spend(ctx, agents):  # noqa: F811
-    kit = ready_kit(ctx)
+    kit = quiet_kit(ctx)
     assert call(ctx, "GET", kit, who="other").status_code == 404
     assert call(ctx, "POST", kit, who="other").status_code == 404
 
 
 def test_a_second_tap_shows_the_check_already_going(ctx, agents):  # noqa: F811
-    kit = ready_kit(ctx)
+    kit = quiet_kit(ctx)
     with Session(ctx["engine"]) as s:
         s.add(
             Job(
@@ -342,7 +349,7 @@ def test_a_second_tap_shows_the_check_already_going(ctx, agents):  # noqa: F811
 
 
 def test_her_choice_is_remembered_next_to_the_suggestion(ctx, agents):  # noqa: F811
-    kit = ready_kit(ctx)
+    kit = quiet_kit(ctx)
     call(ctx, "POST", kit)
     advice = call(ctx, "GET", kit).json()["advice"]
     r = ctx["client"].patch(
@@ -358,10 +365,52 @@ def test_her_choice_is_remembered_next_to_the_suggestion(ctx, agents):  # noqa: 
 
 
 def test_her_price_still_cannot_go_below_the_floor(ctx, agents):  # noqa: F811
-    kit = ready_kit(ctx)
+    kit = quiet_kit(ctx)
     r = ctx["client"].patch(
         f"/api/v1/kits/{kit['id']}",
         headers=ctx["auth"]("meena"),
         json={"price": kit["product"]["price_floor"] - 1},
     )
     assert r.status_code == 422
+
+
+def test_adding_a_piece_checks_the_market_by_itself(ctx, agents):  # noqa: F811
+    kit = ready_kit(ctx)
+    assert kit["status"] == "ready"
+    assert agents == ["manager"]
+    view = call(ctx, "GET", kit).json()
+    assert view["advice"]["outcome"] == "suggested"
+    assert kit["product"]["price"] == kit["product"]["price_p50"]  # hers, not the AI's
+
+
+def test_without_her_costs_it_waits_until_she_gives_them(ctx, agents):  # noqa: F811
+    kit = ready_kit(ctx, material=None)
+    assert agents == []
+    r = ctx["client"].patch(
+        f"/api/v1/kits/{kit['id']}",
+        headers=ctx["auth"]("meena"),
+        json={"hours_of_work": 10, "material_cost": 200},
+    )
+    assert r.status_code == 200
+    assert agents == ["manager"]
+    assert call(ctx, "GET", kit).json()["advice"]
+
+
+def test_lyzr_down_or_broken_never_costs_her_the_piece(ctx, agents, monkeypatch):  # noqa: F811
+    def down(*a, **k):
+        raise ProviderUnavailableError("down")
+
+    monkeypatch.setattr(lyzr, "chat", down)
+    assert ready_kit(ctx)["status"] == "ready"
+
+    def broken(*a, **k):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(research, "queue", broken)
+    assert ready_kit(ctx)["status"] == "ready"
+
+
+def test_over_the_daily_limit_the_piece_is_still_made(ctx, agents, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(settings, "LYZR_DAILY_RUNS", 0)
+    assert ready_kit(ctx)["status"] == "ready"
+    assert agents == []
