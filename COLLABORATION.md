@@ -63,6 +63,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Sarvam hears every voice note (22 languages) and reads 11 aloud; Groq and Gemini back it up | Devansh | `fix/listen-all-languages` | done, merged |
 | Questions read themselves and the mic opens on its own (onboarding, new piece) | Devansh | `feat/auto-listen` | in review |
 | AI price suggestion: Lyzr agents research the market, our code sets the price; **migration** `d5e0_market_research` | Devansh | `feat/pricing-agents` | in review |
+| Second Sarvam key that takes over when the first runs out | Sarthak (with Claude) | `api/sarvam-fallback-key` | done, merged |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
 
@@ -70,6 +71,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-19 · Sarthak · No shape change. New optional setting `SARVAM_API_KEY_FALLBACK`: used when Sarvam refuses the first key (401, 402, 403 or 429). `GET /health` `voice` now says how many Sarvam keys are set.
 - 2026-12-19 · Devansh · New: `GET /kits/{id}/price-advice` returns `{available, job, advice, findings, compared_with, checked_at, fresh}`; `POST` to the same path starts a market check (job kind `price_research`, steps `scouts`, `links`, `weigh`) or returns the one from this week, and gives 503 when Lyzr is not set up or the daily limit is reached. Neither changes her price. The same check starts by itself when a new kit is ready, or when `PATCH /kits/{id}` changes hours or material cost. Changed (additive): `PATCH /kits/{id}` takes an optional `price_reason` (`ai`, `better_work`, `sell_fast`, `usual`, `buyer_asked`), kept in the audit log with the AI's price. New settings `LYZR_API_KEY` and `LYZR_DAILY_RUNS`. Migration `d5e0_market_research` adds one table. Old clients are unaffected.
 - 2026-12-19 · Sarthak · No API change. The Render keep-awake now runs only from 7 am to midnight IST, and a scheduled GitHub job (`wake-api.yml`) wakes the API in the morning.
 - 2026-12-19 · Sarthak · New: `POST /profile/photo` (form: `photo`), artisan only, saves the photo and returns `ProfileOut` with a generated avatar; needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (free Workers AI). Changed (additive): `ProfileOut`, `HomeOut` and `PublicMaker` gain `avatar_url`. No migration (uses the existing `artisan_profiles.profile_image_path`). Old clients are unaffected.
