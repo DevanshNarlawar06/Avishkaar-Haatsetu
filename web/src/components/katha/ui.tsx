@@ -435,19 +435,23 @@ export function useCantRead() {
 
 /** Reads the text aloud. `lang` is the language the text is in (an app code such as "mr"). */
 export function Listen({ text, lang, label }: { text: string; lang: string; label?: boolean }) {
+  const { on, toggle } = useReadAloud(useCantRead());
+  return <ListenButton on={on} onClick={() => toggle(text, lang)} label={label} />;
+}
+
+/** The button alone, for a screen that does its own reading. */
+export function ListenButton({ on, onClick: toggle, label, disabled }: { on: boolean; onClick: () => void; label?: boolean; disabled?: boolean }) {
   const [l1, l2] = useBilingual("सुनिए", "Listen");
   const [s1, s2] = useBilingual("रोकें", "Stop");
   const listenLabel = l2 ? `${l1} · ${l2}` : l1;
   const stopLabel = s2 ? `${s1} · ${s2}` : s1;
-  const { on, toggle: read } = useReadAloud(useCantRead());
-  const toggle = () => read(text, lang);
   const name = on ? stopLabel : listenLabel;
   return label ? (
-    <button type="button" className="kh-btn kh-btn-ghost kh-btn-sm" onClick={toggle} aria-pressed={on}>
+    <button type="button" className="kh-btn kh-btn-ghost kh-btn-sm" onClick={toggle} disabled={disabled} aria-pressed={on}>
       {on ? <Square size={14} /> : <Volume2 size={16} />} {name}
     </button>
   ) : (
-    <button type="button" className="kh-icon-btn" onClick={toggle} aria-label={name} aria-pressed={on} title={name}>
+    <button type="button" className="kh-icon-btn" onClick={toggle} disabled={disabled} aria-label={name} aria-pressed={on} title={name}>
       {on ? <Square size={16} className="text-[var(--clay)]" /> : <Volume2 size={19} />}
     </button>
   );

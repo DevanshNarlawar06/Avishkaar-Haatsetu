@@ -48,8 +48,15 @@ function onDevice(text: string, speech: string, voice: SpeechSynthesisVoice | nu
     u.rate = 0.92;
     const end = (ok: boolean) => {
       clearTimeout(t);
+      clearInterval(watch);
       resolve(ok);
     };
+    // Chrome sometimes finishes a line without saying so.
+    let heard = false;
+    const watch = setInterval(() => {
+      if (speechSynthesis.speaking) heard = true;
+      else if (heard) end(true);
+    }, 400);
     const t = setTimeout(() => {
       if (started) return;
       end(false);
@@ -122,41 +129,75 @@ async function read(text: string, lang: string, player: HTMLAudioElement, signal
   }
 }
 
+/** One player for the page: a phone lets it play on its own once a tap has used it. */
+let shared: HTMLAudioElement | null = null;
+if (typeof window !== "undefined") {
+  // Her first tap anywhere is enough for later questions to read themselves.
+  const unlock = () => {
+    if (shared) return;
+    shared = new Audio(SILENCE);
+    shared.play().catch(() => {});
+  };
+  window.addEventListener("click", unlock, { once: true, capture: true });
+}
+
+/** How a reading ended. "blocked": the browser allows no sound before the first tap. */
+export type Reading = "done" | "stopped" | "blocked" | "failed";
+
 /** `toggle` reads the text, or stops it. `on` while it is loading or speaking. */
 export function useReadAloud(onFail: () => void) {
   const [on, setOn] = useState(false);
   const mine = useRef<AbortController | null>(null);
-  useEffect(() => () => mine.current?.abort(), []);
 
-  const toggle = useCallback(
-    async (text: string, lang: string) => {
-      if (mine.current) {
-        mine.current.abort();
-        return;
-      }
-      if (!text.trim()) return;
+  const stop = useCallback(() => {
+    mine.current?.abort();
+    mine.current = null;
+    setOn(false);
+  }, []);
+  useEffect(() => stop, [stop]);
+
+  const readIt = useCallback(
+    async (text: string, lang: string): Promise<Reading> => {
+      stop();
+      if (!text.trim()) return "stopped";
       stopCurrent?.();
       const run = new AbortController();
       mine.current = run;
-      const stop = () => run.abort();
-      stopCurrent = stop;
+      const halt = () => run.abort();
+      stopCurrent = halt;
       // Started inside the tap: phones only let a page play sound later if it
       // already played something when she touched it.
-      const player = new Audio(SILENCE);
+      const player = (shared ??= new Audio());
+      player.onended = player.onerror = null;
+      player.src = SILENCE;
       player.play().catch(() => {});
-      run.signal.addEventListener("abort", () => setOn(false));
+      run.signal.addEventListener("abort", () => mine.current === run && setOn(false));
       setOn(true);
       try {
         await read(text, lang, player, run.signal);
-      } catch {
-        if (!run.signal.aborted) onFail();
+        return run.signal.aborted ? "stopped" : "done";
+      } catch (e) {
+        if (run.signal.aborted) return "stopped";
+        if ((e as Error).name === "NotAllowedError") return "blocked";
+        onFail();
+        return "failed";
       } finally {
-        if (mine.current === run) mine.current = null;
-        if (stopCurrent === stop) stopCurrent = null;
-        setOn(false);
+        if (stopCurrent === halt) stopCurrent = null;
+        if (mine.current === run) {
+          mine.current = null;
+          setOn(false);
+        }
       }
     },
-    [onFail],
+    [onFail, stop],
   );
-  return { on, toggle };
+
+  const toggle = useCallback(
+    (text: string, lang: string) => {
+      if (mine.current) stop();
+      else readIt(text, lang);
+    },
+    [readIt, stop],
+  );
+  return { on, toggle, read: readIt, stop };
 }

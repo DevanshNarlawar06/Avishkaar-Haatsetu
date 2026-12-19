@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Camera, Check, Mic, Pause, Play, Plus, RotateCcw, ShieldCheck, Square, Upload, X } from "lucide-react";
 
-import { Bi, ErrorNote, One, Shell, StepList, T, vars } from "@/components/katha/ui";
+import { Bi, ErrorNote, ListenButton, One, Shell, StepList, T, useBilingual, useCantRead, vars } from "@/components/katha/ui";
 import { VoiceQuestion } from "@/components/katha/voice-question";
 import { api, newClientId, type Job } from "@/lib/katha/api";
 import { shrinkPhoto } from "@/lib/katha/photo";
-import { type Recorder, startRecording, useReleaseMic, toWav } from "@/lib/katha/audio";
+import { useLang, useTranslation } from "@/i18n/client";
+import { type Recorder, toWav } from "@/lib/katha/audio";
+import { useAsk } from "@/lib/katha/use-ask";
 
 type Stage = "speak" | "photos" | "details" | "making";
 
@@ -38,8 +40,8 @@ const HEAD: Record<Stage, [string, string]> = {
 
 const SAY: Record<Stage, { hi: string; en: string }> = {
   speak: {
-    hi: "माइक दबाइए और अपनी चीज़ के बारे में बताइए। यह क्या है, कैसे बनाया, कितना समय लगा, और इसमें क्या ख़ास है। फिर माइक दोबारा दबाइए।",
-    en: "Tap the microphone and tell us about your piece. What it is, how you made it, how long it took, and what makes it special. Then tap the microphone again.",
+    hi: "अपनी चीज़ के बारे में बताइए। यह क्या है, कैसे बनाया, कितना समय लगा, और इसमें क्या ख़ास है। बोल लेने के बाद माइक दबाइए।",
+    en: "Tell us about your piece. What it is, how you made it, how long it took, and what makes it special. When you have finished, tap the microphone.",
   },
   photos: {
     hi: "अपनी चीज़ की एक से तीन फ़ोटो लीजिए। दिन की रोशनी में, सादे पीछे के साथ। पहली फ़ोटो सबसे ज़रूरी है।",
@@ -134,7 +136,7 @@ export default function NewPiece() {
       onBack={asking && qi > 0 ? () => setQi(qi - 1) : stage === "photos" || stage === "details" ? back : undefined}
       title={asking ? undefined : <One hi={HEAD[stage][0].split(" · ")[0]} en={HEAD[stage][0].split(" · ")[1]} />}
       subtitle={asking ? undefined : HEAD[stage][1]}
-      listen={asking ? undefined : SAY[stage]}
+      listen={stage === "speak" ? undefined : SAY[stage]}
     >
       {stage !== "making" && !asking && (
         <div className="mb-6 mt-2 flex gap-1.5" aria-label={`Step ${stepIndex + 1} of 3`}>
@@ -250,14 +252,24 @@ function Speak({
   setAudio: (b: Blob | null) => void;
   onNext: () => void;
 }) {
-  const [rec, setRec] = useState<Recorder | null>(null);
+  const lang = useLang();
+  const [line] = useBilingual(SAY.speak.hi, SAY.speak.en);
+  const translated = useTranslation(SAY.speak.en);
   const [seconds, setSeconds] = useState(0);
   const [levels, setLevels] = useState<number[]>(Array(7).fill(0.15));
   const [error, setError] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
   const player = useRef<HTMLAudioElement | null>(null);
   const url = useRef<string | null>(null);
-  useReleaseMic(rec);
+  const { saying, rec, ask, openMic, finish, drop } = useAsk({
+    text: line,
+    lang,
+    ready: lang === "en" || lang === "hi" || translated !== null,
+    answered: !!audio,
+    onAnswer: keep,
+    onMicError: () => setError("Allow the microphone, or upload a voice note below."),
+    onCantRead: useCantRead(),
+  });
   const setAudio = (b: Blob | null) => {
     player.current?.pause();
     player.current = null;
@@ -283,11 +295,6 @@ function Speak({
     return () => cancelAnimationFrame(raf);
   }, [rec]);
 
-  useEffect(() => {
-    if (rec && seconds >= 120) stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seconds]);
-
   // Stop the mic and free the audio URL when leaving the screen.
   useEffect(
     () => () => {
@@ -297,21 +304,13 @@ function Speak({
     [],
   );
 
-  async function start() {
+  function start() {
     setError(null);
-    try {
-      setAudio(null);
-      setSeconds(0);
-      setRec(await startRecording());
-    } catch {
-      setError("Allow the microphone, or upload a voice note below.");
-    }
+    setAudio(null);
+    openMic();
   }
 
-  async function stop() {
-    if (!rec) return;
-    const r = rec;
-    setRec(null);
+  async function keep(r: Recorder) {
     try {
       setAudio(await r.stop());
     } catch {
@@ -321,6 +320,7 @@ function Speak({
 
   async function upload(file: File) {
     setError(null);
+    drop();
     try {
       setAudio(file.type === "audio/wav" ? file : await toWav(file));
     } catch {
@@ -330,6 +330,7 @@ function Speak({
 
   function togglePlay() {
     if (!audio) return;
+    drop();
     if (!player.current) {
       if (url.current) URL.revokeObjectURL(url.current);
       url.current = URL.createObjectURL(audio);
@@ -349,6 +350,9 @@ function Speak({
 
   return (
     <div className="flex min-h-[62dvh] flex-col">
+      <div className="mb-4">
+        <ListenButton on={saying !== null} onClick={() => (saying !== null ? drop() : ask(line))} label />
+      </div>
       {/* What to talk about: quiet prompts she can glance at. */}
       <div className="kh-noscroll -mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
         {PROMPTS.map((p, i) => (
@@ -411,7 +415,7 @@ function Speak({
       ) : (
         <div className="flex flex-col items-center">
           <button
-            onClick={rec ? stop : start}
+            onClick={rec ? finish : start}
             aria-label={rec ? "Stop recording · रोकें" : "Start recording · बोलना शुरू करें"}
             className={`relative isolate grid h-24 w-24 place-items-center rounded-full text-white transition-transform duration-200 active:scale-95 ${
               rec ? "kh-rings bg-[var(--clay)]" : "bg-[var(--clay)] shadow-[0_18px_40px_-12px_rgba(194,73,26,0.8)] hover:scale-105"
@@ -422,6 +426,11 @@ function Speak({
           </button>
           <p className="display mt-4 text-xl">{rec ? <One hi="रोकने के लिए दबाइए" en="Tap to stop" /> : <One hi="दबाकर बोलिए" en="Tap and speak" />}</p>
           <p className="text-sm text-[var(--muted)]">{rec ? "Tap to stop · up to 2 minutes" : "Tap and speak in any language"}</p>
+          {rec && (
+            <button type="button" className="kh-btn kh-btn-quiet mt-1 text-sm" onClick={drop}>
+              <X size={16} /> <Bi hi="रहने दीजिए" en="Not now" />
+            </button>
+          )}
           {!rec && (
             <label className="kh-btn kh-btn-quiet mt-2 cursor-pointer text-sm">
               <Upload size={15} /> Or upload a voice note
