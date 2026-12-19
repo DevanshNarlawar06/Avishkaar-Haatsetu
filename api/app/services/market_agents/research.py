@@ -13,8 +13,10 @@ import re
 import socket
 import statistics
 import uuid
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -39,6 +41,8 @@ FRESH_FOR = timedelta(days=7)
 # Together under the five minutes after which a silent job counts as dead.
 MANAGER_TIMEOUT = 170
 SCOUT_TIMEOUT = 60
+# One big shop is not the market.
+PER_SHOP = 4
 
 # What the thing is. A saree and a stole of the same cloth have different prices.
 TYPES = (
@@ -139,7 +143,8 @@ def _rows(data: dict, key: str) -> list[dict]:
 def read_findings(data: dict) -> Findings:
     """Nothing an agent returns is trusted: each row is rebuilt or dropped."""
     out = Findings()
-    seen: set[str] = set()
+    seen: set[tuple[str, str]] = set()
+    from_shop: Counter[tuple[str, str]] = Counter()
     for row in _rows(data, "pieces"):
         title, price = _text(row.get("title"), 140), _int(row.get("price_inr"))
         url = _url(row.get("url"))
@@ -150,16 +155,26 @@ def read_findings(data: dict) -> Findings:
                 Rejected(title=title, price=price, url=url, reason="Not made by hand")
             )
             continue
-        if url.rstrip("/") in seen:
+        # Several pieces can share one shop page, so the title counts too.
+        same = (url.rstrip("/"), title.lower())
+        if same in seen:
             continue
-        seen.add(url.rstrip("/"))
+        seen.add(same)
+        shop = (urlsplit(url).hostname or "").removeprefix("www.")
+        kind: Literal["retail", "bulk"] = "bulk" if row.get("kind") == "bulk" else "retail"
+        from_shop[shop, kind] += 1
+        if from_shop[shop, kind] > PER_SHOP:
+            out.rejected.append(
+                Rejected(title=title, price=price, url=url, reason="Enough pieces from this shop")
+            )
+            continue
         out.pieces.append(
             Piece(
                 title=title,
                 price=price,
                 url=url,
-                shop=(urlsplit(url).hostname or "").removeprefix("www."),
-                kind="bulk" if row.get("kind") == "bulk" else "retail",
+                shop=shop,
+                kind=kind,
                 min_quantity=_int(row.get("min_quantity")),
             )
         )

@@ -37,16 +37,20 @@ AGENTS: dict[str, dict] = {
         "name": "haatsetu-retail-scout",
         "description": "Finds current Indian online prices of similar handmade pieces.",
         "agent_role": "You research retail prices of Indian handmade goods.",
-        "agent_goal": "Find up to 12 close matches now on sale in India, from several shops.",
+        "agent_goal": "Find up to 12 close matches now on sale in India, from at least 4 shops.",
         "agent_instructions": (
-            "You are given a product type, technique and material. Find individual product pages "
-            "now on sale in India for the same type made with the same technique, for example on "
+            "You are given a product type, technique and material. Find individual pieces "
+            "now on sale in India of the same type made with the same technique, for example on "
             "iTokri, Jaypore, Okhai, GoCoop, Tribes India, Indiahandmade, Amazon Karigar or a "
-            "maker's own shop. Use different shops. Skip category pages, machine or digital "
+            "maker's own shop. Search several shops and give at most 4 pieces from any one of "
+            "them. Prefer the piece's own page; a shop page that names the piece with its price "
+            "is fine too. Skip machine or digital "
             "prints, sets of several pieces, and sold-out items. Use the price a buyer pays. "
             f'Output {{"pieces": [{PIECE}]}} with kind "retail". {COMMON}'
         ),
         **SEARCH,
+        # The price rests on this one, so it gets the model that searches wider.
+        "model": "perplexity/sonar-pro",
         "usage": "Always call first. Finds retail prices of similar handmade pieces.",
     },
     "bulk_scout": {
@@ -87,8 +91,9 @@ AGENTS: dict[str, dict] = {
         "agent_instructions": (
             "You are given the piece and a list of listings. Reject a listing when it is a "
             "different product type, a different technique, factory made or printed to look "
-            "handmade, a set, a very different size, an antique or designer label, a category "
-            "page, or has no page URL. Never change a price or URL and never add a listing. "
+            "handmade, a set, a very different size, an antique or designer label, or has no "
+            "URL. Several pieces may share one shop page: that alone is no reason to reject. "
+            "Never change a price or URL and never add a listing. "
             f'Output {{"pieces": [{PIECE}], "rejected": [{{"title": string, "price_inr": integer, '
             '"url": string, "reason": string}]}. Each reason is one short plain sentence. '
             "Reply with one JSON object and nothing else."
@@ -107,8 +112,8 @@ MANAGER: dict = {
         "You get one JSON object describing a kind of piece. "
         "1. Ask haatsetu-retail-scout, haatsetu-bulk-scout and haatsetu-demand-scout, passing "
         "them that object. "
-        "2. If the retail scout found fewer than 5 pieces, ask it once more with a broader "
-        "description of the same product type. "
+        "2. If the retail scout found fewer than 5 pieces, or fewer than 3 shops, ask it once "
+        "more for the same product type from shops it has not used. "
         "3. Give the object and every listing found to haatsetu-sceptic. "
         "4. Output one JSON object and nothing else: "
         f'{{"pieces": [{PIECE}], "rejected": [{{"title": string, "price_inr": integer, '

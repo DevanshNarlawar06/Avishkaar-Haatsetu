@@ -16,6 +16,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 MIN_PIECES = 3
+# The dearest is this many times the cheapest: plain and elaborate work are mixed.
+WIDE = 3
 
 
 class Piece(BaseModel):
@@ -110,7 +112,7 @@ def _confidence(pieces: list[Piece], low: int, high: int) -> Literal["low", "med
     shops = len({p.shop.lower() for p in pieces})
     if checked >= 6 and shops >= 4 and high <= 2.5 * low:
         return "high"
-    if checked >= 3 and shops >= 3 and len(pieces) >= 5:
+    if checked >= 3 and shops >= 3 and len(pieces) >= 5 and high <= WIDE * low:
         return "medium"
     return "low"
 
@@ -178,4 +180,13 @@ def advise(floor: int, findings: Findings) -> Advice:
             "By our estimate this price is the best balance of the two.",
         ),
     ]
+    if high > WIDE * low:
+        out.reasons.append(
+            Line(
+                hi="इन चीज़ों के दाम में बहुत फ़र्क़ है। यह दाम सिर्फ़ मोटा अंदाज़ा है: काम बारीक है तो "
+                "ज़्यादा रखें, सादा है तो कम।",
+                en="These prices differ a lot, so this is only a rough guide. Go higher for fine, "
+                "detailed work and lower for simple work.",
+            )
+        )
     return out

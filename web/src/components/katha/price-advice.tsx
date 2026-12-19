@@ -257,7 +257,7 @@ function Listings({ hi, en, rows }: { hi: string; en: string; rows: MarketPiece[
       <h4 className="mt-4 font-semibold"><One hi={hi} en={en} /></h4>
       <ul className="mt-1 divide-y divide-[var(--line)]">
         {rows.map((p) => (
-          <li key={p.url}>
+          <li key={p.url + p.title}>
             <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="flex justify-between gap-3 py-2 text-sm">
               <span className="min-w-0">
                 <span className="block break-words">

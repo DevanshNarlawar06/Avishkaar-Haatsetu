@@ -108,8 +108,8 @@ Newest first.
 - **Done:** on the price sheet she can ask the AI to check the market. A Lyzr manager agent asks three scouts (retail, bulk, demand) and a sceptic. The API then opens every link, drops dead pages and odd prices, and works out one price with plain arithmetic (`api/app/services/market_agents/advice.py`). She sees the price, the reasons, the listings used and the ones left out, and taps Use or sets her own.
 - **Rules:** agents never set a price, the wage floor still wins, and nothing changes until she taps. Agents are told the type, technique, material and category of the piece, never who made it.
 - **Credits:** one check serves every piece of the same kind for 7 days; 25 checks a day for everyone and 6 per person.
-- **To do by hand:** put `LYZR_API_KEY` in `api/.env`, run `python scripts/lyzr_setup.py --try`, commit the `agent_ids.json` it writes, then add the key to Render. Until then the live app hides the card.
-- **Checked:** tests, and the web at phone size with sample data in English and Hindi. **Not tried:** real Lyzr agents (no key yet), so prompts and model names may need a change after the first run.
+- **To do by hand:** add `LYZR_API_KEY` and `LYZR_DAILY_RUNS` (5 suits the free plan's 20 credits) to Render. Until then the live app hides the card. The agents live in Devansh's Lyzr account; after editing `definitions.py`, run `python scripts/lyzr_setup.py` with that key.
+- **Checked:** tests, and the web at phone size with sample data in English and Hindi. Real Lyzr agents, twice, for a cotton Madhubani dupatta: the second run found 12 pieces from 5 shops in under two minutes. **Not tried:** other crafts, or a real run started from the web.
 - **Estimate, not fact:** the chance of selling is read off the spread of listed prices, because we have no sales data yet. Do not call the result "maximum profit".
 
 ### 2026-12-19 (night) · Devansh · Questions ask themselves, on `feat/auto-listen`

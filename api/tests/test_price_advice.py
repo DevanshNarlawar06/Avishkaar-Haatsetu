@@ -64,6 +64,12 @@ def test_unchecked_links_mean_low_confidence():
     assert advise(500, pieces(*range(900, 1700, 100), check="unchecked")).confidence == "low"
 
 
+def test_a_wide_spread_is_called_a_rough_guide():
+    a = advise(1150, pieces(1999, 2599, 2900, 4800, 5200, 8800, 8950))
+    assert a.outcome == "suggested" and a.confidence == "low"
+    assert "rough guide" in a.reasons[-1].en
+
+
 def test_every_number_in_the_reasons_is_ours():
     a = advise(1344, pieces(1700, 1800, 2000, 2100, 2300))
     text = " ".join(line.en for line in a.reasons)
@@ -89,7 +95,7 @@ def test_bad_rows_are_dropped_and_good_ones_cleaned():
         {
             "pieces": [
                 {"title": "Good", "price_inr": "₹1,250", "url": "https://www.a.in/1"},
-                {"title": "Same again", "price_inr": 1250, "url": "https://www.a.in/1/"},
+                {"title": "good", "price_inr": 1250, "url": "https://www.a.in/1/"},
                 {"title": "No link", "price_inr": 900},
                 {"title": "Script", "price_inr": 900, "url": "javascript:alert(1)"},
                 {"title": "Free", "price_inr": 0, "url": "https://a.in/2"},
@@ -103,6 +109,14 @@ def test_bad_rows_are_dropped_and_good_ones_cleaned():
     assert [(p.title, p.price, p.shop) for p in found.pieces] == [("Good", 1250, "a.in")]
     assert [r.title for r in found.rejected] == ["Print"]
     assert len(found.demand) == 1
+
+
+def test_one_shop_cannot_set_the_market():
+    page = "https://big.in/dupattas"
+    rows = [{"title": f"Dupatta {i}", "price_inr": 2900, "url": page} for i in range(9)]
+    found = research.read_findings({"pieces": rows})
+    assert len(found.pieces) == research.PER_SHOP
+    assert len(found.rejected) == 9 - research.PER_SHOP
 
 
 def test_links_into_our_own_network_are_never_opened(monkeypatch):
