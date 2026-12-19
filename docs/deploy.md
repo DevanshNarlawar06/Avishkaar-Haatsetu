@@ -64,7 +64,7 @@ How to set it up from scratch:
    - The container runs `alembic upgrade head` before it starts, so a new migration is applied on deploy.
 4. After it deploys, open `https://<service>.onrender.com/api/v1/health`. It should show `"status":"ok"` and the database as reachable.
 
-The free plan sleeps after 15 minutes idle and takes about 50 seconds to wake. The API now visits its own health address every 10 minutes to stay awake (`KEEP_AWAKE=false` turns that off), and the web app wakes it on opening. Staying awake uses about 744 of the 750 free hours a month, shared by all free services in the workspace. Still open the health link a minute before a demo.
+The free plan sleeps after 15 minutes idle and takes about 50 seconds to wake. The API now visits its own health address every 10 minutes to stay awake (`KEEP_AWAKE=false` turns that off), and the web app wakes it on opening. It only does this from 7 am to midnight IST (about 530 of the 750 free hours a month, shared by all free services in the workspace). `.github/workflows/wake-api.yml` wakes it at 7 am; GitHub turns scheduled jobs off after 60 days without repository activity. Still open the health link a minute before a demo.
 
 ## 4. Point the app and the console at it
 

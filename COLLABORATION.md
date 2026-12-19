@@ -68,6 +68,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-19 · Sarthak · No API change. The Render keep-awake now runs only from 7 am to midnight IST, and a scheduled GitHub job (`wake-api.yml`) wakes the API in the morning.
 - 2026-12-19 · Sarthak · New: `POST /profile/photo` (form: `photo`), artisan only, saves the photo and returns `ProfileOut` with a generated avatar; needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (free Workers AI). Changed (additive): `ProfileOut`, `HomeOut` and `PublicMaker` gain `avatar_url`. No migration (uses the existing `artisan_profiles.profile_image_path`). Old clients are unaffected.
 - 2026-12-19 · Devansh · No request or response shape changed. With `SARVAM_API_KEY` set, Sarvam hears every voice note first, then Groq, then Gemini, and `POST /i18n/speak` uses Sarvam for en, hi, mr, te, ta, bn, gu, kn, ml, pa and or. `GET /health` `voice` now lists who hears, in order.
 - 2026-12-19 · Devansh · New, signed in only: `POST /i18n/speak` `{language, text}` (text up to 1,000 characters, 20 calls a minute) returns a WAV, or 503 when no speech model answers. Clips are kept in `media_files` under `tts/`. New optional settings `GEMINI_TTS_MODELS` and `KEEP_AWAKE` (on by default; only acts on Render). Additive.
