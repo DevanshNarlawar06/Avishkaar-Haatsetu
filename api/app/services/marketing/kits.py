@@ -26,6 +26,7 @@ from app.models.marketing import Job, JobStatus, KitStatus, MarketingKit
 from app.models.passport import CraftPassport
 from app.models.product import Product, ProductImage, ProductStatus
 from app.services.ai import kit as kit_ai
+from app.services.market_agents import research
 from app.services.marketing import jobs, media
 from app.services.pricing import PriceInput, suggest_price
 
@@ -291,6 +292,19 @@ def _passport(session: Session, product: Product) -> bool:
     return True
 
 
+def _queue_market_check(
+    session: Session, kit: MarketingKit, product: Product, owner_id: uuid.UUID
+) -> tuple[uuid.UUID, dict[str, str]] | None:
+    """Line up the AI's look at the market. Extra help: it can never cost her the kit."""
+    try:
+        with session.begin_nested():
+            job = research.queue(session, kit, product, owner_id)
+            return (job.id, research.describe(product)) if job else None
+    except Exception:  # noqa: BLE001
+        log.exception("market_check_not_queued", kit_id=str(kit.id))
+        return None
+
+
 def run_kit_job(
     job_id: uuid.UUID,
     kit_id: uuid.UUID,
@@ -301,6 +315,7 @@ def run_kit_job(
     answers: dict[str, str] | None = None,
 ) -> None:
     """Entry point for BackgroundTasks. Owns its own database session."""
+    market: tuple[uuid.UUID, dict[str, str]] | None = None
     with db.new_session() as session:
         job = session.get(Job, job_id)
         kit = session.get(MarketingKit, kit_id)
@@ -399,6 +414,8 @@ def run_kit_job(
                 product.status = ProductStatus.READY
             session.add(kit)
             session.add(product)
+            if not revising:
+                market = _queue_market_check(session, kit, product, job.owner_id)
             jobs.finish(session, job, str(kit.id))
             log.info("kit_ready", kit_id=str(kit.id))
         except AppError as exc:
@@ -418,3 +435,7 @@ def run_kit_job(
                 kit.status = KitStatus.FAILED if not kit.story_hi else KitStatus.READY
                 session.add(kit)
             jobs.fail(session, job, "Something went wrong on our side. Please try again.")
+
+    # Her piece is ready and on screen; this takes a minute or two more.
+    if market:
+        research.run_research_job(*market)

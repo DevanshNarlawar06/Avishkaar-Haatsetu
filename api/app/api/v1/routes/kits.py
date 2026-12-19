@@ -22,6 +22,7 @@ from app.models.marketing import Job, JobStatus, KitStatus, MarketingKit
 from app.models.product import Product, ProductStatus
 from app.schemas.marketing import KitCreated, KitOut, KitUpdate
 from app.services.images.cutout import normalise
+from app.services.market_agents import research
 from app.services.marketing import audit, jobs, media
 from app.services.marketing.acting import resolve_artisan
 from app.services.marketing.kits import (
@@ -62,7 +63,7 @@ def _parse_answers(raw: str | None) -> dict[str, str]:
     }
 
 
-def _owned_kit(session, kit_id: uuid.UUID, artisan_id: uuid.UUID) -> MarketingKit:
+def owned_kit(session, kit_id: uuid.UUID, artisan_id: uuid.UUID) -> MarketingKit:
     kit = session.get(MarketingKit, kit_id)
     if kit is None or kit.artisan_id != artisan_id:
         raise NotFoundError("No such kit").as_http()
@@ -225,7 +226,7 @@ def get_kit(
     artisan_id: uuid.UUID | None = Query(default=None),
 ) -> KitOut:
     artisan = resolve_artisan(session, user, artisan_id)
-    return kit_out(session, _owned_kit(session, kit_id, artisan.id))
+    return kit_out(session, owned_kit(session, kit_id, artisan.id))
 
 
 @router.patch("/{kit_id}", response_model=KitOut)
@@ -234,17 +235,22 @@ def update_kit(
     body: KitUpdate,
     user: CurrentUser,
     session: SessionDep,
+    background: BackgroundTasks,
     artisan_id: uuid.UUID | None = Query(default=None),
     x_device: Annotated[str | None, Header()] = None,
 ) -> KitOut:
     """Edit text and price. The price can never go below her wage floor,
     whoever is editing."""
     artisan = resolve_artisan(session, user, artisan_id)
-    kit = _owned_kit(session, kit_id, artisan.id)
+    kit = owned_kit(session, kit_id, artisan.id)
     product = session.get(Product, kit.product_id) if kit.product_id else None
 
     data = body.model_dump(exclude_unset=True)
     before = {}
+    noted = {}
+    if product is not None and data.get("price") is not None:
+        # Kept beside her own price: what she was shown when she decided.
+        noted["ai_price"] = research.suggested_price(session, product)
     for field in ("story_en", "story_hi", "story_local"):
         if field in data:
             before[field] = getattr(kit, field)
@@ -284,10 +290,16 @@ def update_kit(
         entity="kit",
         entity_id=kit.id,
         before={k: v for k, v in before.items() if not isinstance(v, dict)},
-        after={k: v for k, v in data.items() if not isinstance(v, dict)},
+        after={k: v for k, v in {**data, **noted}.items() if not isinstance(v, dict)},
         device=x_device,
     )
+    # Her hours and costs were missing when the piece was made: look now.
+    check = None
+    if product is not None and ("hours_of_work" in data or "material_cost" in data):
+        check = research.queue(session, kit, product, user.id)
     session.commit()
+    if check is not None and product is not None:
+        background.add_task(research.run_research_job, check.id, research.describe(product))
     session.refresh(kit)
     return kit_out(session, kit)
 
@@ -304,7 +316,7 @@ async def revise_kit(
 ) -> KitCreated:
     """ "Change it": rewrite the story, captions and reel from a spoken or typed note."""
     artisan = resolve_artisan(session, user, artisan_id)
-    kit = _owned_kit(session, kit_id, artisan.id)
+    kit = owned_kit(session, kit_id, artisan.id)
     if kit.status == KitStatus.PROCESSING:
         raise AppError("This kit is still being made").as_http()
     if not kit.audio_url and not kit.transcript:
@@ -378,7 +390,7 @@ async def redo_studio(
     poll the job, then read the kit again.
     """
     artisan = resolve_artisan(session, user, artisan_id)
-    kit = _owned_kit(session, kit_id, artisan.id)
+    kit = owned_kit(session, kit_id, artisan.id)
     if kit.status != KitStatus.READY:
         raise AppError("This piece is not ready yet").as_http()
 

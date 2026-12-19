@@ -28,6 +28,7 @@ import {
 
 import { Compare, ErrorNote, Listen, One, PassportCover, Sheet, Shell, Skeleton, StepList, T, useCantRead, useToast, vars } from "@/components/katha/ui";
 import { useReadAloud } from "@/lib/katha/speech";
+import { PriceAdviceCard, PriceAdviceLine, usePriceAdvice } from "@/components/katha/price-advice";
 import { StudioPhoto } from "@/components/katha/studio-photo";
 import { useLang } from "@/i18n/client";
 import { BRAND } from "@/lib/brand";
@@ -51,6 +52,7 @@ export default function KitPage() {
   const [me, setMe] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState<null | "share" | "price" | "revise" | "words">(null);
+  const ai = usePriceAdvice(id, `${kit?.status}-${kit?.product?.price_floor}`);
   // Arriving straight from the new-piece flow: say it is done, as the app does.
   const [fresh, setFresh] = useState(false);
   useEffect(() => {
@@ -236,6 +238,7 @@ export default function KitPage() {
                   <span className="text-[var(--clay)]">Add hours and cost to set a fair price</span>
                 )}
               </span>
+              <PriceAdviceLine state={ai} price={p.price} />
             </span>
             <span className="kh-chip">
               <Pencil size={14} /> <One hi="बदलें" en="Change" />
@@ -365,7 +368,7 @@ export default function KitPage() {
 
       {p && (
         <Sheet open={sheet === "price"} onClose={closeSheet} title="सही दाम · Fair price">
-          <Price key={`${p.price}-${p.price_floor}`} kit={kit} wage={me?.wage_per_hour} onChange={(k) => { setKit(k); closeSheet(); }} />
+          <Price key={`${p.price}-${p.price_floor}`} kit={kit} ai={ai} wage={me?.wage_per_hour} onChange={(k) => { setKit(k); closeSheet(); }} />
         </Sheet>
       )}
       <Sheet open={sheet === "share"} onClose={closeSheet} title="कहाँ दिखाएँ? · Where to share">
@@ -544,9 +547,20 @@ function floorWorking(p: NonNullable<Kit["product"]>, wage?: number) {
   return { m, h, w, labour, over, floor };
 }
 
-function Price({ kit, wage, onChange }: { kit: Kit; wage?: number; onChange: (k: Kit) => void }) {
+/* Why she chose a price other than the AI's. Optional, and worth having: her
+   reasons are what a price model would one day learn from. */
+const PRICE_REASONS: [string, string, string][] = [
+  ["better_work", "मेरा काम बेहतर है", "My work is better"],
+  ["sell_fast", "जल्दी बेचना है", "I want to sell fast"],
+  ["usual", "मेरा यही दाम है", "My usual price"],
+  ["buyer_asked", "ग्राहक ने कहा", "A buyer asked"],
+];
+
+function Price({ kit, ai, wage, onChange }: { kit: Kit; ai: ReturnType<typeof usePriceAdvice>; wage?: number; onChange: (k: Kit) => void }) {
   const p = kit.product!;
   const toast = useToast();
+  const advice = ai.view?.advice;
+  const [reason, setReason] = useState<string | null>(null);
   const [editInputs, setEditInputs] = useState(false);
   const [price, setPrice] = useState(p.price ?? p.price_p50 ?? p.price_floor ?? 0);
   const [hours, setHours] = useState(p.hours_of_work?.toString() ?? "");
@@ -556,7 +570,9 @@ function Price({ kit, wage, onChange }: { kit: Kit; wage?: number; onChange: (k:
 
   const priced = p.price_floor != null;
   const floor = p.price_floor ?? 0;
-  const max = Math.max((p.price_p90 ?? floor * 2) * 1.4, floor + 100);
+  // The market range once the AI has looked; until then, our estimate from her costs.
+  const range = { low: advice?.low ?? p.price_p10, mid: advice?.price ?? p.price_p50, high: advice?.high ?? p.price_p90 };
+  const max = Math.max((range.high ?? floor * 2) * 1.4, floor + 100);
   const pct = (v: number) => `${Math.min(100, Math.max(0, ((v - floor) / (max - floor)) * 100))}%`;
 
   async function save(body: Record<string, unknown>) {
@@ -619,11 +635,11 @@ function Price({ kit, wage, onChange }: { kit: Kit; wage?: number; onChange: (k:
       <p className="mt-1 text-center text-sm text-[var(--muted)]">{p.hours_of_work} <T k="घंटे का काम · hours of work" /></p>
 
       <div className="relative mt-8 h-16">
-        {p.price_p10 != null && p.price_p90 != null && (
+        {range.low != null && range.high != null && (
           <span
             className="absolute top-[2px] h-7 rounded-full bg-[var(--haldi-soft)]"
-            style={{ left: pct(p.price_p10), width: `calc(${pct(p.price_p90)} - ${pct(p.price_p10)})` }}
-            title="Where similar pieces sell"
+            style={{ left: pct(range.low), width: `calc(${pct(range.high)} - ${pct(range.low)})` }}
+            title={advice?.low != null ? "Where similar pieces sell" : "Our estimate from your costs"}
           />
         )}
         <input
@@ -637,15 +653,43 @@ function Price({ kit, wage, onChange }: { kit: Kit; wage?: number; onChange: (k:
           className="kh-range absolute inset-x-0 top-0"
         />
         <span className="absolute left-0 top-10 text-xs font-semibold text-[var(--sage)]"><One hi="न्यूनतम" en="Lowest" /> {rupees(floor)}</span>
-        {p.price_p50 != null && (
+        {range.mid != null && (
           <span
             className="absolute top-10 -translate-x-1/2 whitespace-nowrap text-xs font-semibold text-[#7a4b05]"
-            style={{ left: `clamp(9.5rem, ${pct(p.price_p50)}, calc(100% - 3.5rem))` }}
+            style={{ left: `clamp(9.5rem, ${pct(range.mid)}, calc(100% - 3.5rem))` }}
           >
-            <One hi="बाज़ार" en="Market" /> ~{rupees(p.price_p50)}
+            {advice?.price != null ? <One hi="AI का सुझाव" en="AI suggests" /> : <One hi="अंदाज़ा" en="Estimate" />} ~{rupees(range.mid)}
           </span>
         )}
       </div>
+
+      {advice?.price != null && price !== advice.price && price !== p.price && (
+        <div className="mt-4">
+          <p className="text-sm text-[var(--muted)]"><One hi="यह दाम क्यों? बताना ज़रूरी नहीं।" en="Why this price? You can skip this." /></p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {PRICE_REASONS.map(([key, hi, en]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={reason === key}
+                className={`kh-chip min-h-[44px] ${reason === key ? "ring-2 ring-[var(--clay)]" : ""}`}
+                onClick={() => setReason(reason === key ? null : key)}
+              >
+                <One hi={hi} en={en} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <button
+        className="kh-btn kh-btn-primary kh-btn-lg mb-4 mt-4 w-full"
+        disabled={saving || price === p.price}
+        onClick={() => save({ price, ...(reason && price !== advice?.price ? { price_reason: reason } : {}) })}
+      >
+        {saving ? <Loader2 size={18} className="kh-spin" /> : <Check size={18} />} <T k="यह दाम रखें · Keep this price" />
+      </button>
+
+      <PriceAdviceCard state={ai} price={p.price ?? 0} saving={saving} onUse={(v) => save({ price: v, price_reason: "ai" })} />
 
       <div className="mt-3 flex gap-3 rounded-[20px] bg-[var(--sage-soft)] p-4 text-[0.95rem] text-[var(--sage)]">
         <ShieldCheck size={20} className="shrink-0" />
@@ -696,9 +740,6 @@ function Price({ kit, wage, onChange }: { kit: Kit; wage?: number; onChange: (k:
           <ErrorNote message={error} />
         </div>
       )}
-      <button className="kh-btn kh-btn-primary kh-btn-lg mt-5 w-full" disabled={saving || price === p.price} onClick={() => save({ price })}>
-        {saving ? <Loader2 size={18} className="kh-spin" /> : <Check size={18} />} <T k="यह दाम रखें · Keep this price" />
-      </button>
     </div>
   );
 }
