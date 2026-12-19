@@ -61,15 +61,19 @@ class Settings(BaseSettings):
     BHASHINI_ULCA_API_KEY: str = ""
     BHASHINI_PIPELINE_ID: str = "64392f96daac500b55c543cd"
 
+    # Sarvam hears every voice note first and reads eleven languages aloud. Paid
+    # from credits; without a key, or when they run out, Groq and Gemini do it.
     SARVAM_API_KEY: str = ""
 
-    # Groq hears every voice note (Whisper), so audio never spends the Gemini
-    # allowance. Two keys from two Groq accounts: when the first is rate
+    # Groq hears a voice note (Whisper) when Sarvam cannot, so audio rarely
+    # spends the Gemini allowance. Two keys from two Groq accounts: when the first is rate
     # limited or refused, the second is tried, then Gemini as before.
     GROQ_API_KEY: str = ""
     GROQ_API_KEY_FALLBACK: str = ""
     GROQ_STT_MODELS: str = "whisper-large-v3,whisper-large-v3-turbo"
     # Small text step after the transcript (pull out profile fields).
+    # Reads a screen aloud when the phone has no voice for the language.
+    GEMINI_TTS_MODELS: str = "gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts"
     GROQ_TEXT_MODELS: str = "openai/gpt-oss-120b,openai/gpt-oss-20b"
 
     # Image studio. The primary path is generative: Gemini redraws the piece on
@@ -110,6 +114,10 @@ class Settings(BaseSettings):
     # configured and files are served from MEDIA_DIR instead.
     PUBLIC_API_URL: str = "http://localhost:8000"
     MEDIA_DIR: str = "data/media"
+    # Set by Render itself. With KEEP_AWAKE on, the server visits this address
+    # every ten minutes so the free plan does not put it to sleep.
+    RENDER_EXTERNAL_URL: str = ""
+    KEEP_AWAKE: bool = True
 
     # Reel rendering. ffmpeg must be on PATH (it is in the Docker image). The
     # font must cover Devanagari or captions render as boxes.

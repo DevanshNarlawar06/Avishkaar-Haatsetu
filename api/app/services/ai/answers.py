@@ -5,12 +5,12 @@ in practice: she does not know what to say, half the fields come back empty,
 and one bad recording loses all of it. Now each screen asks one thing, she
 answers, sees what we heard, fixes it if needed, and moves on.
 
-Cost: each answer is one Groq Whisper call (a few seconds of audio; Groq
-counts at least 10 s each) plus, for short fields only, one tiny text call
-to pull the value out ("twenty two years" -> 22). Story answers need no text
-call: what she said is the answer. Gemini is only used when Groq is not set or
-fails. The listing itself is then written by one Gemini call from the answers
-as text, which is cheaper than sending Gemini the audio.
+Cost: each answer is one Sarvam call (under a paisa a second; Groq Whisper
+stands in, free, when Sarvam cannot) plus, for short fields only, one tiny text
+call to pull the value out ("twenty two years" -> 22). Story answers need no
+text call: what she said is the answer. Gemini is only used when both fail. The
+listing itself is then written by one Gemini call from the answers as text,
+which is cheaper than sending Gemini the audio.
 
 Like a person listening, it asks back when it did not get it: an answer that
 is empty, off the question or too vague comes back with one short follow-up
@@ -25,7 +25,7 @@ import re
 
 from app.core.errors import ProviderUnavailableError
 from app.core.logging import get_logger
-from app.services.ai import groq, script
+from app.services.ai import ears, groq, script
 
 log = get_logger(__name__)
 
@@ -72,20 +72,13 @@ BOTH_SCRIPTS = {"name", "village", "district", "craft"}
 
 
 def hear(audio: bytes, mime: str, language: str | None = None) -> str:
-    """Word for word, in the language spoken. Groq first, then Gemini.
+    """Word for word, in the language spoken. Sarvam, then Groq, then Gemini.
 
     When her language has its own script and the words come back in Latin
     letters ("maza nav Sita"), they are rewritten into that script, so a
     Marathi answer reads as Marathi on her screen.
     """
-    text = ""
-    if groq.hears(language):
-        try:
-            text = groq.transcribe(audio, mime, language)
-        except ProviderUnavailableError as exc:
-            log.warning("answer_groq_fell_back", error=str(exc)[:200])
-    if not text:
-        text = _gemini_hear(audio, mime, language)
+    text = ears.hear(audio, mime, language) or _gemini_hear(audio, mime, language)
     return to_script(text, language)
 
 

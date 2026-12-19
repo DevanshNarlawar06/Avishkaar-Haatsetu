@@ -26,7 +26,8 @@ import {
   Wand2,
 } from "lucide-react";
 
-import { Compare, ErrorNote, Listen, One, PassportCover, Sheet, Shell, Skeleton, StepList, T, useToast, vars } from "@/components/katha/ui";
+import { Compare, ErrorNote, Listen, One, PassportCover, Sheet, Shell, Skeleton, StepList, T, useCantRead, useToast, vars } from "@/components/katha/ui";
+import { useReadAloud } from "@/lib/katha/speech";
 import { StudioPhoto } from "@/components/katha/studio-photo";
 import { useLang } from "@/i18n/client";
 import { BRAND } from "@/lib/brand";
@@ -412,7 +413,7 @@ function Story({ kit, onChange }: { kit: Kit; onChange: (k: Kit) => void }) {
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [speaking, setSpeaking] = useState(false);
+  const { on: speaking, toggle: readAloud } = useReadAloud(useCantRead());
   // story_local is in the language she spoke, which may be English. It only
   // stands in for Hindi for a reader of some third language.
   const otherReader = reader !== "hi" && reader !== "en" && picked === null;
@@ -420,25 +421,8 @@ function Story({ kit, onChange }: { kit: Kit; onChange: (k: Kit) => void }) {
     lang === "en" ? kit.story_en : otherReader ? kit.story_local || kit.story_hi : kit.story_hi || kit.story_local;
   const captions = CHANNELS.filter((c) => kit.captions[c.id]);
 
-  useEffect(() => () => {
-    if ("speechSynthesis" in window) speechSynthesis.cancel();
-  }, []);
-
-  function speak(text?: string) {
-    if (!text || !("speechSynthesis" in window)) return;
-    if (speaking) {
-      speechSynthesis.cancel();
-      setSpeaking(false);
-      return;
-    }
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang === "hi" ? "hi-IN" : "en-IN";
-    u.rate = 0.95;
-    u.onend = u.onerror = () => setSpeaking(false);
-    setSpeaking(true);
-    speechSynthesis.speak(u);
-  }
+  // The story may be in the language she spoke; read it in that one.
+  const storyLang = lang === "en" ? "en" : story && story === kit.story_hi ? "hi" : kit.language || "hi";
 
   async function save(channel: string) {
     setSaving(true);
@@ -476,7 +460,7 @@ function Story({ kit, onChange }: { kit: Kit; onChange: (k: Kit) => void }) {
         {story || "—"}
       </p>
       {story && (
-        <button className="kh-btn kh-btn-ghost kh-btn-sm mt-4" onClick={() => speak(story)}>
+        <button className="kh-btn kh-btn-ghost kh-btn-sm mt-4" onClick={() => readAloud(story ?? "", storyLang)}>
           <Volume2 size={16} /> <T k={speaking ? "रोकें · Stop" : "सुनिए · Listen"} />
         </button>
       )}
@@ -863,7 +847,7 @@ function PostRow({ post, productId, onChange, onToast }: { post: Post; productId
             </button>
           )}
           {sp.media_urls?.[0] ? (
-            <a href={sp.media_urls[0]} download className="kh-btn kh-btn-ghost kh-btn-sm" target="_blank" rel="noreferrer">
+            <a href={downloadUrl(sp.media_urls[0])} download className="kh-btn kh-btn-ghost kh-btn-sm" target="_blank" rel="noreferrer">
               <Download size={15} /> {sp.media_urls[0].endsWith(".mp4") ? "Reel" : "Photo"}
             </a>
           ) : (
@@ -984,7 +968,7 @@ function Words({ kit, onChange }: { kit: Kit; onChange: (k: Kit) => void }) {
         <figure className="kh-well p-4">
           <figcaption className="mb-1 flex items-center justify-between text-sm text-[var(--muted)]">
             <span><T k="हमने सुना · We heard" />{kit.language ? ` · ${kit.language.toUpperCase()}` : ""}</span>
-            <Listen text={kit.transcript} lang={kit.language === "en" ? "en-IN" : "hi-IN"} />
+            <Listen text={kit.transcript} lang={kit.language || "hi"} />
           </figcaption>
           <blockquote className="text-[1.05rem] italic leading-relaxed">“{kit.transcript}”</blockquote>
           {kit.audio_url && (

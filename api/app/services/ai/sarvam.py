@@ -1,11 +1,18 @@
-"""Sarvam. Best Indic transcription accuracy of the three, used ASR only.
+"""Sarvam: the first ears for every voice note, and the voice for eleven languages.
 
-Its synchronous endpoint caps at 30 seconds of audio, so anything longer has to
-be chunked or sent to the batch endpoint. A real voice note will exceed that,
-which is why this is a fallback rather than the default.
+Trained on Indian speech. Saaras hears all 22 scheduled languages and English;
+Bulbul reads ten of them and English aloud. Both are paid from credits: about
+half a rupee a minute heard, and two rupees per thousand characters read.
+
+One call takes at most 30 seconds of audio, so a longer answer is cut at its
+quietest moments and heard in parts.
 """
 
 from __future__ import annotations
+
+import base64
+import io
+import wave
 
 import httpx
 
@@ -14,36 +21,147 @@ from app.core.errors import ProviderUnavailableError
 from app.core.logging import get_logger
 from app.services.ai.provider import ListingProvider
 from app.services.ai.schema import GeneratedListing
+from app.services.i18n.languages import BY_CODE
 
 log = get_logger(__name__)
 
-STT_URL = "https://api.sarvam.ai/speech-to-text"
-MAX_SYNC_SECONDS = 30
+BASE = "https://api.sarvam.ai"
+STT_MODEL = "saaras:v4"
+TTS_MODEL = "bulbul:v4-flash"
+
+# Sarvam takes 30 s a call. Parts end at a pause somewhere in this stretch.
+PART_MIN_S, PART_MAX_S = 20, 29
+
+# Who reads each language. Malayalam and Odia have no voice of their own, but
+# the docs allow any: the language code decides how the text is read.
+VOICES = {
+    "en": "simran_en_conversation",
+    "hi": "ritu_hi_customer_warm",
+    "mr": "ishita_mr_conversational",
+    "te": "pooja_te_conversation",
+    "ta": "vijay_ta_narration",
+    "bn": "roopa_bn_conversational",
+    "gu": "pooja_gu_conversational",
+    "kn": "chaitra_kn_conversation",
+    "pa": "anand_pa_conversation",
+    "ml": "chaitra_kn_conversation",
+    "or": "roopa_bn_conversational",
+}
+
+
+def available() -> bool:
+    return bool(settings.SARVAM_API_KEY) and not settings.demo_ai
+
+
+def _code(language: str | None) -> str:
+    """Our code to Sarvam's: "or" is "od-IN" there. "unknown" lets it detect."""
+    base = (language or "").split("-")[0].lower()
+    if base not in BY_CODE:
+        return "unknown"
+    return "od-IN" if base == "or" else f"{base}-IN"
+
+
+def _post(path: str, **kwargs) -> dict:
+    if not available():
+        raise ProviderUnavailableError("SARVAM_API_KEY is not set")
+    try:
+        res = httpx.post(
+            BASE + path,
+            headers={"api-subscription-key": settings.SARVAM_API_KEY},
+            timeout=httpx.Timeout(25.0, connect=5.0),
+            **kwargs,
+        )
+    except httpx.HTTPError as exc:
+        raise ProviderUnavailableError(f"Sarvam could not be reached: {exc}") from exc
+    if res.status_code == 402:
+        # Not a glitch: every call fails until someone tops the account up.
+        log.error("sarvam_out_of_credits", path=path)
+    if res.status_code != 200:
+        raise ProviderUnavailableError(f"Sarvam refused ({res.status_code}): {res.text[:200]}")
+    return res.json()
+
+
+def _parts(audio: bytes) -> list[bytes]:
+    """A WAV in pieces Sarvam accepts. Anything else is passed on as it is."""
+    try:
+        with wave.open(io.BytesIO(audio)) as f:
+            params, pcm = f.getparams(), f.readframes(f.getnframes())
+    except (wave.Error, EOFError):
+        return [audio]
+    if params.sampwidth != 2 or len(pcm) <= PART_MAX_S * params.framerate * params.nchannels * 2:
+        return [audio]
+
+    import numpy as np
+
+    samples = np.frombuffer(pcm, "<i2").reshape(-1, params.nchannels)
+    rate, step = params.framerate, params.framerate // 5  # listen 0.2 s at a time
+    cuts = [0]
+    while len(samples) - cuts[-1] > PART_MAX_S * rate:
+        starts = range(cuts[-1] + PART_MIN_S * rate, cuts[-1] + PART_MAX_S * rate - step, step)
+        quietest = min(starts, key=lambda i: np.abs(samples[i : i + step].astype(int)).mean())
+        cuts.append(quietest + step // 2)
+    cuts.append(len(samples))
+
+    out = []
+    for start, end in zip(cuts, cuts[1:], strict=False):
+        part = io.BytesIO()
+        with wave.open(part, "wb") as f:
+            f.setparams(params)
+            f.writeframes(samples[start:end].tobytes())
+        out.append(part.getvalue())
+    return out
+
+
+def transcribe(audio: bytes, mime: str = "audio/wav", language: str | None = None) -> str:
+    """Audio to text in the language spoken. Raises ProviderUnavailableError.
+
+    `language` is what her screen is in. Someone with an English screen often
+    speaks Hindi or Marathi, so English is detected, never assumed.
+    """
+    mime = (mime or "audio/wav").split(";")[0].strip().lower()
+    code = _code(language)
+    if code == "en-IN":
+        code = "unknown"
+    heard = []
+    for part in _parts(audio):
+        out = _post(
+            "/speech-to-text",
+            files={"file": ("voice", part, mime)},
+            data={"model": STT_MODEL, "mode": "transcribe", "language_code": code},
+        )
+        heard.append((out.get("transcript") or "").strip())
+    text = " ".join(t for t in heard if t)
+    log.info("sarvam_heard", chars=len(text), language=code, parts=len(heard))
+    return text
+
+
+def speaks(language: str) -> bool:
+    return available() and language in VOICES
+
+
+def say(text: str, language: str) -> bytes:
+    """A WAV of `text`. Raises ProviderUnavailableError."""
+    out = _post(
+        "/text-to-speech",
+        json={
+            "text": text,
+            "language_code": _code(language),
+            "model": TTS_MODEL,
+            "speaker": VOICES[language],
+            "pace": 0.95,
+        },
+    )
+    try:
+        return base64.b64decode(out["audios"][0])
+    except (KeyError, IndexError, ValueError) as exc:
+        raise ProviderUnavailableError("Sarvam returned no audio") from exc
 
 
 class SarvamProvider(ListingProvider):
     name = "sarvam"
 
     def healthy(self) -> bool:
-        return bool(settings.SARVAM_API_KEY)
-
-    def transcribe(self, audio: bytes, language: str = "hi-IN") -> str:
-        if not self.healthy():
-            raise ProviderUnavailableError("SARVAM_API_KEY is not set")
-
-        try:
-            response = httpx.post(
-                STT_URL,
-                headers={"api-subscription-key": settings.SARVAM_API_KEY},
-                files={"file": ("audio.wav", audio, "audio/wav")},
-                data={"language_code": language, "model": "saarika:v2"},
-                timeout=60,
-            )
-            response.raise_for_status()
-        except httpx.HTTPError as exc:
-            raise ProviderUnavailableError(f"Sarvam transcription failed: {exc}") from exc
-
-        return response.json().get("transcript", "")
+        return available()
 
     def generate(
         self,
@@ -51,7 +169,7 @@ class SarvamProvider(ListingProvider):
         mime_type: str,
         language_hint: str | None = None,
     ) -> GeneratedListing:
-        transcript = self.transcribe(audio, language=language_hint or "hi-IN")
+        transcript = transcribe(audio, mime_type, language_hint)
 
         from app.services.ai.text_listing import listing_from_text
 

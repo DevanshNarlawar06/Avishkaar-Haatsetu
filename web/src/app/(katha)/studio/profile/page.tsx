@@ -29,7 +29,7 @@ export default function ProfilePage() {
       .profile()
       .then((p) => {
         setProfile(p);
-        setForm({ ...p, name: p.name === "New artisan" ? "" : p.name });
+        setForm({ ...p, name: p.name === "New artisan" ? "" : p.name_local || p.name });
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -72,6 +72,8 @@ export default function ProfilePage() {
     try {
       const body = {
         ...form,
+        // The name box shows her own script when she has one; the server works out the English.
+        name_local: undefined,
         years_experience: form.years_experience ? Number(form.years_experience) : undefined,
         wage_per_hour: form.wage_per_hour ? Number(form.wage_per_hour) : undefined,
       };

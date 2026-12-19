@@ -5,6 +5,7 @@ us swap a model later without shipping an app update to a phone that may never
 receive one.
 """
 
+import asyncio
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -17,6 +18,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
 from app.api.v1.router import api_router
+from app.core import keep_awake
 from app.core.config import settings
 from app.core.errors import AppError
 from app.core.logging import configure_logging, get_logger
@@ -32,7 +34,9 @@ async def lifespan(app: FastAPI):
         environment=settings.ENVIRONMENT,
         listing_provider=settings.LISTING_PROVIDER,
     )
+    awake = asyncio.create_task(keep_awake.run())
     yield
+    awake.cancel()
     log.info("stopping")
 
 

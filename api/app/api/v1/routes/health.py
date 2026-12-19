@@ -46,8 +46,13 @@ def health() -> Health:
 
 
 def _voice() -> str:
-    """Who hears voice notes. Names how many Groq keys, never the keys."""
+    """Who hears voice notes. Says which keys are set, never the keys."""
+    if settings.demo_ai:
+        return "demo"
+    ears = ["sarvam"] if settings.SARVAM_API_KEY else []
     keys = len({k for k in (settings.GROQ_API_KEY, settings.GROQ_API_KEY_FALLBACK) if k})
-    if keys and not settings.demo_ai:
-        return f"groq ({keys} key{'s' if keys > 1 else ''}), gemini as fallback"
-    return "gemini (no Groq key)"
+    if keys:
+        ears.append(f"groq ({keys} key{'s' if keys > 1 else ''})")
+    if not ears:
+        return "gemini (no Sarvam or Groq key)"
+    return ", then ".join([*ears, "gemini as fallback"])
