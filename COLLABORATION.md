@@ -61,6 +61,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Onboarding: optional photo painted into a profile avatar | Sarthak (with Claude) | `feat/profile-avatar` | done, merged |
 | Listen works in every language (server speech when the phone has no voice), Render keep-awake, Android 3.2 | Devansh | `fix/listen-all-languages` | done, merged |
 | Sarvam hears every voice note (22 languages) and reads 11 aloud; Groq and Gemini back it up | Devansh | `fix/listen-all-languages` | done, merged |
+| Questions read themselves and the mic opens on its own (onboarding, new piece) | Devansh | `feat/auto-listen` | in review |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
 
@@ -99,6 +100,14 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 ## Handoff notes
 
 Newest first.
+
+### 2026-12-19 (night) · Devansh · Questions ask themselves, on `feat/auto-listen`
+
+- **Done (web only, no API change):** on every voice question (onboarding, new piece, the follow-up, the one long note) the question is read aloud on arrival, then the mic opens. The logic is in `web/src/lib/katha/use-ask.ts`; use that hook for any new voice question.
+- **By hand:** Listen reads it again, tapping the mic during the reading skips to answering, tapping it again sends the answer, "Not now" closes it and sends nothing. Typing also closes it.
+- **Limits:** the mic closes after 15 s with nobody speaking, and an answer ends at 2 minutes. An answered question is only read, so her answer is not recorded over. Nothing starts on a fresh page load before the first tap, where the browser blocks sound.
+- **Not changed:** "Fill by voice" on the profile page asks no question, so it still waits for a tap.
+- **Checked:** in a browser with a pretend microphone playing Telugu speech. Not tried yet on a real phone or in a noisy place.
 
 ### 2026-12-19 (later) · Devansh · Sarvam, on `fix/listen-all-languages`
 

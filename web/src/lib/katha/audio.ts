@@ -12,7 +12,11 @@ export type Recorder = {
   stop: () => Promise<Blob>;
   cancel: () => void;
   level: () => number; // 0..1, for the live bars
+  quiet: () => boolean; // nobody has spoken yet
 };
+
+/** Louder than a quiet room (about 0.03), softer than a soft voice. */
+const SPOKEN = 0.07;
 
 export async function startRecording(): Promise<Recorder> {
   const stream = await navigator.mediaDevices.getUserMedia({
@@ -30,18 +34,28 @@ export async function startRecording(): Promise<Recorder> {
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   recorder.start(250);
 
+  const level = () => {
+    analyser.getByteTimeDomainData(buf);
+    let peak = 0;
+    for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+    return Math.min(1, peak / 64);
+  };
+  // When the meter cannot run, assume she spoke: never throw an answer away.
+  ctx.resume().catch(() => {});
+  let spoke = false;
+  const listen = setInterval(() => {
+    if (level() > SPOKEN) spoke = true;
+  }, 30);
+
   const shutdown = () => {
+    clearInterval(listen);
     stream.getTracks().forEach((t) => t.stop());
     ctx.close().catch(() => {});
   };
 
   return {
-    level() {
-      analyser.getByteTimeDomainData(buf);
-      let peak = 0;
-      for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
-      return Math.min(1, peak / 64);
-    },
+    level,
+    quiet: () => ctx.state === "running" && !spoke,
     cancel() {
       if (recorder.state !== "inactive") recorder.stop();
       shutdown();
