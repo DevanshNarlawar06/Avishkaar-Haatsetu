@@ -59,12 +59,12 @@ How to set it up from scratch:
 
 1. Push this repo to GitHub (done: `Avishkaar-Haatsetu`) and give Render access to it.
 2. Render → **New → Blueprint** → pick the repo. Render reads `api/render.yaml` and creates the `haatsetu-api` web service. If the blueprint is not detected, create a **Web Service** by hand: runtime Docker, root directory `api`, health check path `/api/v1/health`.
-3. In the service's **Environment** tab, fill in every value marked "sync: false" in `render.yaml`: `DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_LISTING_API_KEY`, `SUPABASE_SERVICE_KEY`, `PASSPORT_PRIVATE_KEY_HEX`, `PASSPORT_PUBLIC_KEY_HEX`, and `BHASHINI_USER_ID` / `BHASHINI_ULCA_API_KEY` once registered (and `FIREBASE_PROJECT_ID` if used).
+3. In the service's **Environment** tab, fill in every value marked "sync: false" in `render.yaml`: `DATABASE_URL`, `SARVAM_API_KEY` (voice; from dashboard.sarvam.ai), `GEMINI_API_KEY`, `GEMINI_LISTING_API_KEY`, `SUPABASE_SERVICE_KEY`, `PASSPORT_PRIVATE_KEY_HEX`, `PASSPORT_PUBLIC_KEY_HEX`, and `BHASHINI_USER_ID` / `BHASHINI_ULCA_API_KEY` once registered (and `FIREBASE_PROJECT_ID` if used).
    - Passport keys: use the pair in `api/data/dev_keys.json` on the PC that ran the local backend against Supabase. Passports already signed with that pair will then still verify on Render.
    - The container runs `alembic upgrade head` before it starts, so a new migration is applied on deploy.
 4. After it deploys, open `https://<service>.onrender.com/api/v1/health`. It should show `"status":"ok"` and the database as reachable.
 
-The free plan sleeps after 15 minutes idle and takes about 50 seconds to wake. Open the health link a minute before a demo.
+The free plan sleeps after 15 minutes idle and takes about 50 seconds to wake. The API now visits its own health address every 10 minutes to stay awake (`KEEP_AWAKE=false` turns that off), and the web app wakes it on opening. Staying awake uses about 744 of the 750 free hours a month, shared by all free services in the workspace. Still open the health link a minute before a demo.
 
 ## 4. Point the app and the console at it
 

@@ -59,7 +59,8 @@ from app.schemas.marketing import (
 )
 from app.services.ai import answers, script
 from app.services.ai import kit as kit_ai
-from app.services.marketing import audit, events, jobs, posts
+from app.services.images import avatar
+from app.services.marketing import audit, events, jobs, media, posts
 from app.services.marketing.acting import resolve_artisan
 from app.services.marketing.views import get_profile, job_out, kit_out, post_out, profile_out
 
@@ -70,6 +71,8 @@ PostStateFilter = Annotated[PostState | None, Query()]
 
 # --- Jobs ------------------------------------------------------------------
 
+
+MAX_PROFILE_PHOTO_BYTES = 12 * 1024 * 1024
 
 # No single step takes this long, so a job this quiet is dead.
 STALE = timedelta(minutes=5)
@@ -171,10 +174,14 @@ def update_profile(
     if spoken:
         artisan.spoken_language = spoken
     if name and not script.is_latin(name):
-        # Typed or heard in her own script with no English form: keep it as
-        # hers, and store the English form as the main name.
-        name_local = name_local or name
+        # Typed or heard in her own script: that is her name as she writes
+        # it, and the English form becomes the main name.
+        name_local = name
         name = answers.to_latin(name, spoken or artisan.preferred_language) or name
+    elif name and not name_local and name != artisan.name:
+        # She changed her name and wrote it in English: the old own-script
+        # form no longer matches.
+        artisan.name_local = None
     if name:
         artisan.name = name
     if name_local:
@@ -208,6 +215,53 @@ def update_profile(
     )
     session.commit()
     return profile_out(session, artisan)
+
+
+@router.post("/profile/photo", response_model=ProfileOut)
+def upload_profile_photo(
+    user: CurrentUser, session: SessionDep, photo: Annotated[UploadFile, File()]
+) -> ProfileOut:
+    """Optional. Keep her photo and draw the avatar used as her profile picture.
+
+    Her own only: a helper does not put a face on someone else's page. The photo
+    is saved first, so it survives if drawing fails. Takes tens of seconds.
+    """
+    if user.role != Role.ARTISAN:
+        raise ForbiddenError("Only the artisan can add her photo.").as_http()
+    data = photo.file.read(MAX_PROFILE_PHOTO_BYTES + 1)
+    if not data:
+        raise AppError("Empty photo").as_http()
+    if len(data) > MAX_PROFILE_PHOTO_BYTES:
+        raise AppError("This photo is too large. Use one under 12 MB.").as_http()
+
+    folder = f"avatars/{user.id}"
+    try:
+        clean = avatar.prepare_photo(data)
+        # Kept in her own storage folder. No row or response carries its
+        # address, and the random name cannot be guessed.
+        media.save(clean, f"{folder}/photo-{uuid.uuid4().hex}.jpg", "image/jpeg")
+        profile = _ensure_profile(session, user)
+        session.commit()  # frees the connection while the model draws
+
+        drawn = avatar.draw(clean)
+        ext, kind = ("png", "image/png") if drawn.startswith(b"\x89PNG") else ("jpg", "image/jpeg")
+        profile.profile_image_path = media.save(
+            drawn, f"{folder}/avatar-{uuid.uuid4().hex}.{ext}", kind
+        )
+    except AppError as exc:
+        raise exc.as_http() from exc
+    profile.updated_at = utcnow()
+    session.add(profile)
+    audit.record(
+        session,
+        actor_id=user.id,
+        artisan_id=user.id,
+        action="profile.avatar",
+        entity="profile",
+        entity_id=profile.id,
+    )
+    session.commit()
+    return profile_out(session, user)
 
 
 @router.post("/onboarding/done", response_model=ProfileOut)
@@ -270,6 +324,7 @@ def home(
     profile = get_profile(session, artisan.id)
     return HomeOut(
         name=artisan.name,
+        name_local=artisan.name_local,
         slug=profile.slug if profile else None,
         week=week,
         opens_by_channel=events.opens_by_channel(session, artisan.id, since),
@@ -278,6 +333,7 @@ def home(
         new_enquiries=new_enquiries,
         # Festival calendar is Phase 2; dates must come from a vetted source.
         next_festival=None,
+        avatar_url=profile.profile_image_path if profile else None,
     )
 
 

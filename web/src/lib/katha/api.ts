@@ -89,6 +89,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(res.status, code, message);
   }
   if (res.status === 204) return undefined as T;
+  if (res.headers.get("content-type")?.startsWith("audio/")) return (await res.blob()) as T;
   return res.json() as Promise<T>;
 }
 
@@ -168,12 +169,15 @@ export type Post = {
 
 export type Home = {
   name: string;
+  /** Her name in her own script ("सुनीता"); greet her with it unless the screen is in English. */
+  name_local?: string | null;
   slug?: string;
   week: Record<string, number>;
   opens_by_channel: Record<string, number>;
   pending_approvals: Post[];
   kits: Kit[];
   new_enquiries: number;
+  avatar_url?: string | null;
 };
 
 export type Profile = {
@@ -195,6 +199,7 @@ export type Profile = {
   wage_per_hour?: number;
   is_verified: boolean;
   page_url?: string;
+  avatar_url?: string | null;
 };
 
 export type Enquiry = {
@@ -256,6 +261,7 @@ export type PublicMaker = {
   story_hi?: string;
   story_local?: string;
   is_verified: boolean;
+  avatar_url?: string | null;
   gi_craft: boolean;
   followers: number;
   products: PublicProduct[];
@@ -292,6 +298,12 @@ export const api = {
   home: () => request<Home>("/home"),
   profile: () => request<Profile>("/profile"),
   finishOnboarding: () => request<Profile>("/onboarding/done", { method: "POST" }),
+  /** Keeps her photo and draws her avatar from it. Takes up to a minute or two. */
+  uploadProfilePhoto: (photo: File) => {
+    const fd = new FormData();
+    fd.append("photo", photo);
+    return request<Profile>("/profile/photo", { method: "POST", body: fd, signal: AbortSignal.timeout(150_000) });
+  },
   updateProfile: (body: Partial<Profile> & { name?: string }) =>
     request<Profile>("/profile", { method: "PATCH", body: json(body) }),
   /** One spoken answer to one question. `followUpAsked`: this answers our follow-up. */
@@ -303,6 +315,9 @@ export const api = {
     if (opts.followUpAsked) fd.append("follow_up_asked", "true");
     return request<VoiceAnswer>("/voice/answer", { method: "POST", body: fd, signal: AbortSignal.timeout(60_000) });
   },
+  /** A line read aloud, for a language the device has no voice for. */
+  speak: (text: string, language: string) =>
+    request<Blob>("/i18n/speak", { method: "POST", body: json({ text, language }), signal: AbortSignal.timeout(60_000) }),
   profileFromVoice: (audio: Blob) => {
     const fd = new FormData();
     fd.append("audio", audio, "intro.wav");

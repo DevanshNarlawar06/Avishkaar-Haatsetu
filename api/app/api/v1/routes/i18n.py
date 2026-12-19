@@ -5,11 +5,13 @@ signed in. Kept cheap and bounded: a cap on lines and characters per call, a
 per-address limit, and the service caches every line it has translated.
 """
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
+from app.api.deps import CurrentUser, SessionDep
 from app.api.v1.routes.public import _limit
 from app.core.errors import AppError
+from app.services.i18n import speech
 from app.services.i18n import translate as tx
 from app.services.i18n.languages import BY_CODE, LANGUAGES
 
@@ -37,6 +39,11 @@ class TranslateIn(BaseModel):
     texts: list[str] = Field(max_length=MAX_LINES)
 
 
+class SpeakIn(BaseModel):
+    language: str = Field(max_length=8)
+    text: str = Field(min_length=1, max_length=1000)
+
+
 class TranslateOut(BaseModel):
     target: str
     texts: list[str]
@@ -62,3 +69,17 @@ def translate(body: TranslateIn, request: Request) -> TranslateOut:
     _limit(request, "i18n", per_minute=30)
     texts = tx.translate_many(body.texts, body.target, body.source)
     return TranslateOut(target=body.target, texts=texts)
+
+
+@router.post("/speak", response_class=Response)
+def speak(body: SpeakIn, request: Request, user: CurrentUser, session: SessionDep) -> Response:
+    """A WAV of the text. Signed in only: speech has a small daily allowance."""
+    text = body.text.strip()
+    if body.language not in BY_CODE or not text:
+        raise AppError("Unknown language or empty text").as_http()
+    _limit(request, f"speak:{user.id}", per_minute=20)
+    try:
+        audio = speech.speak(session, text, body.language)
+    except AppError as exc:
+        raise exc.as_http() from exc
+    return Response(audio, media_type="audio/wav")

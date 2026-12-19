@@ -572,3 +572,43 @@ def test_a_name_in_her_script_is_stored_in_english_too(ctx, monkeypatch):
     body = {"name": "Lakshmi", "name_local": "లక్ష్మి", "spoken_language": "te"}
     p = client.patch("/api/v1/profile", json=body, headers=h).json()
     assert (p["name"], p["name_local"]) == ("Lakshmi", "లక్ష్మి")
+
+
+def test_profile_photo_becomes_her_avatar(ctx, monkeypatch, tmp_path):
+    from app.services.images import avatar
+
+    monkeypatch.setattr(avatar, "draw", lambda photo: PNG)
+    client, headers = ctx["client"], ctx["auth"]("meena")
+
+    def send(who):
+        return client.post(
+            "/api/v1/profile/photo", headers=who, files={"photo": ("me.png", PNG, "image/png")}
+        )
+
+    r = send(headers)
+    assert r.status_code == 200, r.text
+    assert "/avatar-" in r.json()["avatar_url"]
+    assert len(list(tmp_path.glob("media/avatars/*/photo-*.jpg"))) == 1
+    assert client.get("/api/v1/profile", headers=headers).json()["avatar_url"]
+    assert send(ctx["auth"]("sita")).status_code == 403
+
+
+def test_changing_her_name_replaces_the_old_script_form(ctx, monkeypatch):
+    from app.services.ai import answers
+
+    monkeypatch.setattr(answers, "to_latin", lambda text, language=None: "Kavita")
+    client = ctx["client"]
+    phone = "+919800011144"
+    client.post("/api/v1/auth/otp/request", json={"phone": phone})
+    token = client.post("/api/v1/auth/otp/verify", json={"phone": phone, "code": "123456"}).json()
+    h = {"Authorization": f"Bearer {token['access_token']}"}
+    client.patch("/api/v1/profile", json={"name": "Sunita", "name_local": "सुनीता"}, headers=h)
+
+    # The profile page sends the box as it reads, with the old name_local still around.
+    body = {"name": "कविता", "name_local": "सुनीता"}
+    p = client.patch("/api/v1/profile", json=body, headers=h).json()
+    assert (p["name"], p["name_local"]) == ("Kavita", "कविता")
+    assert client.get("/api/v1/home", headers=h).json()["name_local"] == "कविता"
+
+    p = client.patch("/api/v1/profile", json={"name": "Meera"}, headers=h).json()
+    assert (p["name"], p["name_local"]) == ("Meera", None)

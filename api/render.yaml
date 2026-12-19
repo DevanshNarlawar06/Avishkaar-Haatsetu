@@ -22,11 +22,18 @@ services:
         generateValue: true
       - key: GEMINI_API_KEY
         sync: false
+      - key: SARVAM_API_KEY   # hears every voice note, reads 11 languages aloud
+        sync: false
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_API_KEY_FALLBACK
         sync: false
       - key: GEMINI_LISTING_API_KEY
+        sync: false
+      # Draws the profile avatar from her photo at onboarding (free plan).
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
         sync: false
       # Database is the Supabase project "haatsetu" (Mumbai). Use the session
       # pooler URL with the haatsetu_api role (see docs/deploy.md); Render has

@@ -137,6 +137,7 @@ def profile_out(session: Session, user: User) -> ProfileOut:
         is_verified=bool(profile and profile.is_verified),
         page_url=f"{settings.PUBLIC_WEB_URL.rstrip('/')}/m/{slug}" if slug else None,
         onboarded=is_onboarded(user),
+        avatar_url=profile.profile_image_path if profile else None,
     )
 
 

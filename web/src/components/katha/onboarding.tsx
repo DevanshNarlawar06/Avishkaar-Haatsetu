@@ -8,15 +8,17 @@
  *   3. Sign in with the phone (the studio layout's SignIn).
  *   4. About you: name, village, district, craft, years. One question per
  *      screen, by voice or by typing, with a follow-up when we did not get it.
- *   5. Your wage: the number the fair-price floor is built on.
+ *   5. Your photo (optional): painted into an avatar, her profile picture.
+ *   6. Your wage: the number the fair-price floor is built on.
  *
- * Steps 1 and 2 are remembered on the phone; 4 and 5 on her account
+ * Steps 1 and 2 are remembered on the phone; 4 to 6 on her account
  * (POST /onboarding/done), so a new phone does not ask her again.
  */
 import { ArrowRight, BadgeCheck, Check, Hand, IndianRupee, Loader2, Mic } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { LanguageGrid, LanguagePicker } from "@/components/katha/language-picker";
+import { PhotoStep } from "@/components/katha/photo-step";
 import { Bi, ErrorNote, Shell, Wordmark, useBilingual, vars } from "@/components/katha/ui";
 import { setLang, useLang } from "@/i18n/client";
 import { api, getSession, saveSession, type Profile } from "@/lib/katha/api";
@@ -146,7 +148,7 @@ export function Story({ onDone }: { onDone: () => void }) {
   );
 }
 
-/* ---------- 4 and 5. About you, then your wage ---------- */
+/* ---------- 4 to 6. About you, your photo, your wage ---------- */
 
 type Form = { name: string; village: string; district: string; craft: string; years_experience: string; wage_per_hour: string };
 
@@ -160,7 +162,8 @@ const ABOUT: { field: keyof Form; hi: string; en: string; optional?: boolean; nu
 
 export function AboutYou({ onDone }: { onDone: () => void }) {
   const lang = useLang();
-  const [step, setStep] = useState<"about" | "wage">("about");
+  const [step, setStep] = useState<"about" | "photo" | "wage">("about");
+  const [avatar, setAvatar] = useState<string | null>(null);
   const [qi, setQi] = useState(0);
   const [form, setForm] = useState<Form>({ name: "", village: "", district: "", craft: "", years_experience: "", wage_per_hour: "" });
   const [busy, setBusy] = useState(false);
@@ -176,7 +179,8 @@ export function AboutYou({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     api
       .profile()
-      .then((p: Profile) =>
+      .then((p: Profile) => {
+        setAvatar(p.avatar_url ?? null);
         setForm((f) => ({
           ...f,
           name: p.name === "New artisan" ? "" : p.name_local || p.name,
@@ -185,8 +189,8 @@ export function AboutYou({ onDone }: { onDone: () => void }) {
           craft: p.craft ?? "",
           years_experience: p.years_experience ? String(p.years_experience) : "",
           wage_per_hour: p.wage_per_hour ? String(p.wage_per_hour) : "",
-        })),
-      )
+        }));
+      })
       .catch(() => {});
   }, []);
 
@@ -211,7 +215,7 @@ export function AboutYou({ onDone }: { onDone: () => void }) {
         years_experience: form.years_experience ? Number(form.years_experience) : undefined,
         preferred_language: lang,
       } as Partial<Profile>);
-      setStep("wage");
+      setStep("photo");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -235,9 +239,19 @@ export function AboutYou({ onDone }: { onDone: () => void }) {
     }
   }
 
+  if (step === "photo") {
+    return (
+      <PhotoStep
+        initial={avatar}
+        onBack={() => { setQi(ABOUT.length - 1); setStep("about"); }}
+        onNext={(a) => { setAvatar(a); setStep("wage"); }}
+      />
+    );
+  }
+
   if (step === "wage") {
     return (
-      <Shell onBack={() => { setQi(ABOUT.length - 1); setStep("about"); }} right={<LanguagePicker />}>
+      <Shell onBack={() => setStep("photo")} right={<LanguagePicker />}>
         <div className="flex min-h-[calc(100dvh-9rem)] flex-col justify-between">
           <div>
             <span className="kh-rise grid h-16 w-16 place-items-center rounded-full bg-[var(--haldi-soft)] text-[var(--clay)]">

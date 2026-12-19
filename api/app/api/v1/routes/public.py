@@ -123,6 +123,7 @@ def maker_page(
     ).one()
     return PublicMaker(
         slug=profile.slug,
+        avatar_url=profile.profile_image_path,
         name=user.name,
         village=profile.village,
         district=profile.district,

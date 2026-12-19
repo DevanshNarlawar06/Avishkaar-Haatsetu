@@ -39,6 +39,7 @@ class ProfileOut(BaseModel):
     is_verified: bool = False
     page_url: str | None = None
     onboarded: bool = True
+    avatar_url: str | None = None
 
 
 class ProfileUpdate(BaseModel):
@@ -169,6 +170,8 @@ class AuditOut(BaseModel):
 
 class HomeOut(BaseModel):
     name: str
+    # Her name in her own script, for the greeting when her screen is not in English.
+    name_local: str | None = None
     slug: str | None = None
     week: dict[str, int]
     opens_by_channel: dict[str, int]
@@ -176,6 +179,7 @@ class HomeOut(BaseModel):
     kits: list[KitOut]
     new_enquiries: int
     next_festival: dict | None = None
+    avatar_url: str | None = None
 
 
 class HelperInviteOut(BaseModel):
@@ -278,6 +282,7 @@ class PublicProduct(BaseModel):
 
 class PublicMaker(BaseModel):
     slug: str
+    avatar_url: str | None = None
     name: str
     village: str | None = None
     district: str | None = None

@@ -10,6 +10,7 @@ import { BrandWordmark } from "@/components/brand-wordmark";
 import { LogoMark } from "@/components/shell/wordmark";
 import type { Step } from "@/lib/katha/api";
 import { BRAND } from "@/lib/brand";
+import { useReadAloud } from "@/lib/katha/speech";
 import { useLang, useTranslation, useTranslator } from "@/i18n/client";
 
 type CSSVars = React.CSSProperties & Record<`--${string}`, string | number>;
@@ -70,7 +71,6 @@ export function Shell({
   listen?: { hi: string; en: string };
 }) {
   const say = useSay();
-  const inHindi = useLang() === "hi";
   return (
     <div className="kh-desk flex min-h-dvh justify-center sm:py-6">
       <div className="relative flex w-full max-w-[460px] flex-col overflow-clip bg-[var(--paper)] sm:min-h-[calc(100dvh-3rem)] sm:rounded-[36px] sm:border sm:border-[var(--line)] sm:shadow-[var(--shadow-lg)]">
@@ -99,7 +99,7 @@ export function Shell({
                 </p>
               )}
             </div>
-            {listen && <Listen text={inHindi ? listen.hi : listen.en} lang={inHindi ? "hi-IN" : "en-IN"} />}
+            {listen && <HeaderListen {...listen} />}
             {right}
           </header>
         )}
@@ -113,6 +113,11 @@ export function Shell({
       </div>
     </div>
   );
+}
+
+/** Its own component, so a screen's spoken line is translated only where it has one. */
+function HeaderListen({ hi, en }: { hi: string; en: string }) {
+  return <Listen text={useBilingual(hi, en)[0]} lang={useLang()} />;
 }
 
 const TABS = [
@@ -420,34 +425,22 @@ export function ToastHost({ children }: { children: React.ReactNode }) {
 
 /* ---------- Read aloud ---------- */
 
-/** Speaks the given text with the phone's own voice. Hidden where the browser has no speech engine. */
-// The text passed in is usually Hindi, so the voice stays Hindi unless the
-// caller says otherwise (onboarding passes the reader's own language).
-export function Listen({ text, lang = "hi-IN", label }: { text: string; lang?: string; label?: boolean }) {
+/** Says so when a line could not be read aloud, instead of staying silent. */
+export function useCantRead() {
+  const toast = useToast();
+  const say = useSay();
+  const message = say("अभी सुना नहीं सकते, थोड़ी देर में कोशिश करें · Can't read this aloud right now. Try again in a minute.");
+  return useCallback(() => toast(message), [toast, message]);
+}
+
+/** Reads the text aloud. `lang` is the language the text is in (an app code such as "mr"). */
+export function Listen({ text, lang, label }: { text: string; lang: string; label?: boolean }) {
   const [l1, l2] = useBilingual("सुनिए", "Listen");
   const [s1, s2] = useBilingual("रोकें", "Stop");
   const listenLabel = l2 ? `${l1} · ${l2}` : l1;
   const stopLabel = s2 ? `${s1} · ${s2}` : s1;
-  const [ok, setOk] = useState(false);
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setOk("speechSynthesis" in window), 0);
-    return () => {
-      clearTimeout(t);
-      if ("speechSynthesis" in window) speechSynthesis.cancel();
-    };
-  }, []);
-  if (!ok) return null;
-  function toggle() {
-    speechSynthesis.cancel();
-    if (on) return setOn(false);
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = lang;
-    u.rate = 0.92;
-    u.onend = u.onerror = () => setOn(false);
-    setOn(true);
-    speechSynthesis.speak(u);
-  }
+  const { on, toggle: read } = useReadAloud(useCantRead());
+  const toggle = () => read(text, lang);
   const name = on ? stopLabel : listenLabel;
   return label ? (
     <button type="button" className="kh-btn kh-btn-ghost kh-btn-sm" onClick={toggle} aria-pressed={on}>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { KeepAwake } from "@/components/katha/keep-awake";
 import { BRAND } from "@/lib/brand";
 
 import "./katha.css";
@@ -11,5 +12,10 @@ export const metadata: Metadata = {
 };
 
 export default function KathaLayout({ children }: { children: React.ReactNode }) {
-  return <div className="katha">{children}</div>;
+  return (
+    <div className="katha">
+      <KeepAwake />
+      {children}
+    </div>
+  );
 }

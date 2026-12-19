@@ -53,10 +53,14 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | End-to-end fixes: speech language, studio photo, lasting media, retry | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | done, needs review |
 | Marketplace web app (`marketplace/`, https://haatsetu-bazaar.vercel.app): shop, makers, bag, checkout, orders, swipe Explore | Sarthak (with Claude) | `feat/languages-onboarding-supabase` | live, needs review |
 | Studio photo: second look for hard backgrounds, retry button with a reason | Sarthak (with Claude) | `fix/studio-retry` | in review |
-| Android app: kits/posts endpoints + Mitti tokens, new logo, landing-film animations | Devansh (with Claude) | `app/kits-flow` | done, merged (PR #1) |
-| Voice: answers in her own script (Marathi name shows as मराठी, stored in English too), Whisper language prompt for Telugu and others; **migration** `c4d0_name_local` | Devansh (with Claude) | `fix/voice-native-script` | done, merged (PR #11) |
-| Android app 3.0: opens the live web app (same screens as `haathsetu.vercel.app`), offline page, phone read-aloud for Listen | Devansh (with Claude) | `fix/voice-native-script` | done, merged (PR #11) |
+| Android app: kits/posts endpoints + Mitti tokens, new logo, landing-film animations | Devansh | `app/kits-flow` | done, merged (PR #1) |
+| Voice: answers in her own script (Marathi name shows as मराठी, stored in English too), Whisper language prompt for Telugu and others; **migration** `c4d0_name_local` | Devansh | `fix/voice-native-script` | done, merged (PR #11) |
+| Android app 3.0: opens the live web app (same screens as `haathsetu.vercel.app`), offline page, phone read-aloud for Listen | Devansh | `fix/voice-native-script` | done, merged (PR #11) |
+| Android app 3.1: reel videos and voice files from the phone, downloads to Downloads, Share button; greeting and profile in her own script | Devansh | `app/apk-3.0-check` | done, merged |
 | English mode shows English only (studio, maker page, passport, errors); reel captions stay in frame | Sarthak (with Claude) | `fix/english-mode` | done |
+| Onboarding: optional photo painted into a profile avatar | Sarthak (with Claude) | `feat/profile-avatar` | done, merged |
+| Listen works in every language (server speech when the phone has no voice), Render keep-awake, Android 3.2 | Devansh | `fix/listen-all-languages` | done, merged |
+| Sarvam hears every voice note (22 languages) and reads 11 aloud; Groq and Gemini back it up | Devansh | `fix/listen-all-languages` | done, merged |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
 
@@ -64,6 +68,10 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-19 · Sarthak · New: `POST /profile/photo` (form: `photo`), artisan only, saves the photo and returns `ProfileOut` with a generated avatar; needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (free Workers AI). Changed (additive): `ProfileOut`, `HomeOut` and `PublicMaker` gain `avatar_url`. No migration (uses the existing `artisan_profiles.profile_image_path`). Old clients are unaffected.
+- 2026-12-19 · Devansh · No request or response shape changed. With `SARVAM_API_KEY` set, Sarvam hears every voice note first, then Groq, then Gemini, and `POST /i18n/speak` uses Sarvam for en, hi, mr, te, ta, bn, gu, kn, ml, pa and or. `GET /health` `voice` now lists who hears, in order.
+- 2026-12-19 · Devansh · New, signed in only: `POST /i18n/speak` `{language, text}` (text up to 1,000 characters, 20 calls a minute) returns a WAV, or 503 when no speech model answers. Clips are kept in `media_files` under `tts/`. New optional settings `GEMINI_TTS_MODELS` and `KEEP_AWAKE` (on by default; only acts on Render). Additive.
+- 2026-12-16 · Devansh · Changed (additive): `GET /home` gains `name_local` (her name in her own script). `PATCH /profile`: a `name` in a non-Latin script now always becomes `name_local` (an old `name_local` sent alongside is ignored), and a new English `name` with no `name_local` clears the old one. Old clients are unaffected.
 - 2026-12-16 · Sarthak · No shape changes. A buyer message's `lang` is now the language it was written in (it was the language of their page), and reply drafts use it. `reel_lines` and the reel title follow the language she spoke, so an English kit gets English captions.
 - 2026-12-16 · Devansh · Changed: `POST /voice/answer` gains `value_en` and `language`. For `name`, `village`, `district` and `craft`, when `language` has its own script (hi, mr, te, ta, bn, gu, kn, ml, pa, ...), `value` is now in that script (देवांश) and `value_en` is the English form (Devansh); before, `value` was in Latin letters. For every other field and for English, `value_en` equals `value`. Transcripts in Latin letters for such a language are rewritten into its script. `PATCH /profile` takes optional `name_local` and `spoken_language`; a `name` sent in a non-Latin script is kept as `name_local` and `name` becomes its English form. `ProfileOut` gains `name_local` and `spoken_language`. Migration `c4d0_name_local` adds two nullable columns to `users`. Old clients that save `value` as the name still end up with an English `name`.
 - 2026-12-15 · Sarthak · New: `POST /kits/{id}/studio` (form, all optional: `photo`, `keep_background`, `artisan_id`) redoes only the studio photo of a ready kit, live or not, and returns `{kit, job, reused}`; poll the job (kind `kit_studio`, one step `studio`), then read the kit again. Changed (additive): `KitOut` gains `studio: {method, clean, reason} | null`, where `reason` is `unsure`, `unsure_again`, `flat`, `kept` or `unknown`; the `studio` job step may carry the same `reason`. Old clients ignore them.
@@ -91,6 +99,28 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 
 Newest first.
 
+### 2026-12-19 (later) · Devansh · Sarvam, on `fix/listen-all-languages`
+
+- **Done:** `api/app/services/ai/ears.py` is the one place that decides who hears a voice note. `sarvam.py` uses Saaras v4 (all 22 languages and English) and Bulbul v4 Flash (10 languages and English; Gemini reads the other 12). Sarvam takes 30 s a call, so longer WAVs are cut at a pause and joined.
+- **To do by hand:** add `SARVAM_API_KEY` to Render. Without it the live API keeps using Groq and Gemini.
+- **Cost:** ₹0.49 a minute heard, ₹2 per 1,000 characters read, before GST. The free ₹100 is roughly 110 listings. When credits run out the log says `sarvam_out_of_credits` and Groq and Gemini take over.
+- **Checked live:** speech made by Sarvam in all 11 languages and heard back. Not tried yet: real makers' recordings, or the 12 other languages.
+
+### 2026-12-19 · Devansh · `fix/listen-all-languages`
+
+- **Problem:** Listen used only the device's voices. With no voice for the language (Marathi and Telugu on most laptops, and sometimes Hindi) it stayed silent and said nothing.
+- **Done:** `web/src/lib/katha/speech.ts` uses the device's voice when it has one, else `POST /i18n/speak` (Gemini speech, each clip made once and kept), else shows a message. The header speaker button now reads the reader's own language instead of English.
+- **Render:** the API visits its own `/health` every 10 minutes (`api/app/core/keep_awake.py`), and the web knocks on it when the app opens. Running all month uses about 744 of Render's 750 free hours, which are shared by every free service in the workspace.
+- **Android 3.2:** tells the page which voices the phone has, so it uses those and saves the Gemini allowance. Includes the 3.1 work from `app/apk-3.0-check`.
+- **Watch out:** Gemini's free speech allowance is small (one model ran out after about ten clips in testing). Billing on the key, or Bhashini's speech once approved, removes that limit. Santali failed in the one test made. Not tried on a real phone.
+
+### 2026-12-16 (night) · Devansh · `app/apk-3.0-check`
+
+- **Android 3.1** (`mobile_app/src/.../MainActivity.java`): the web app's file inputs now work in the APK. `accept="video/*"` (reel shots) opens the video camera or gallery, `audio/*` opens a sound recorder or files, photos as before; `capture` opens the camera straight away. Download links (`?download=1`, `.mp4`, `/qr.svg`, photos under `/media/`) save to Downloads/HaatSetu. `navigator.share` opens Android's share sheet. versionCode 9.
+- **Walked the whole app at phone size** against `dev_local.py`: onboarding in Hindi, home, new piece (typed answers, a photo, 40 h, ₹2,500), kit page, share (page live, WhatsApp step), passport, reel page, questions, profile, public maker page. All worked; no console errors besides a 401 on `/auth/me` before sign-in.
+- **Small web fixes (Sarthak's folder):** the studio greeting and the profile name box show `name_local` when the screen is not English; the WhatsApp "Photo" button uses `downloadUrl()` so it saves instead of opening.
+- **Not tested:** on a real phone (no emulator here), and a rendered reel (reels are off on `dev_local.py`).
+
 ### 2026-12-16 · Sarthak (Claude) · Reel upload no longer restarts the server
 - Saving raw 4K clips to the database inside the async upload route froze the server; Render's health check restarted it mid-upload.
 - Raw clips are no longer stored (`reels.clip_urls` stays empty; nothing read it), and the route runs on a worker thread. Old stored clips (~145 MB) are still in `media_files`.
@@ -115,7 +145,7 @@ Newest first.
 - Reel captions wrap to two lines and shrink to fit (`_fit` in `services/reels/render.py`).
 - Checked on a local copy in English (every studio screen, maker page, passport, 404), Hindi and Tamil; a reel with long captions was rendered. Not checked: a new kit recorded in English from start to finish.
 
-### 2026-12-16 · Devansh (Claude) · `fix/voice-native-script`
+### 2026-12-16 · Devansh · `fix/voice-native-script`
 
 - **Problem:** a Marathi speaker saying her name saw it in English letters, and Telugu was often misheard. Sarvam is paid and Bhashini is not approved yet, so this stays on Groq Whisper (then Gemini).
 - **Done:** Whisper now gets the language plus a short prompt in that script (`api/app/services/ai/script.py`), which keeps Telugu and Marathi in their own script. A Latin-letter transcript is rewritten into the script. Name, village, district and craft come back twice: her script for the screen, English for the record. The web onboarding shows her script and saves both; `users.name_local` and `users.spoken_language` are new.
@@ -260,19 +290,19 @@ Earlier the same day:
   - Not ported: the Android app's offline demo mode, its server-address setting, and its ONDC/B2B switches. The kit API has no ONDC or B2B channel yet.
 
 
-### 2026-12-14 · Devansh (Claude) · `app/kits-flow`
+### 2026-12-14 · Devansh · `app/kits-flow`
 - Merged `main` (HaatSetu rebrand) into `app/kits-flow`. The Android app is back to **HaatSetu** (label, wordmark, `logo.svg`, launcher icon), version 2.1.
 - New `mobile_app/assets/mitti.css`, loaded after `app.css`: Mitti tokens from `katha.css`, pill buttons, white cards, sunrise glow, and the kattha + gold passport. Old token names map onto Mitti, so the screens didn't need rewriting.
 - New `mobile_app/assets/motion.js`, based on the launch film and using its craft tiles (`assets/crafts/`): tiles gather round the piece on the welcome screen, a ring of tiles turns while the kit is made, tiles burst out when it goes live, the passport seal stamps in, and the wordmark writes on. `prefers-reduced-motion` turns all of it off.
 - Repo renamed on GitHub to `Tech-4-Bharat-Haathsetu`. Old URLs redirect. Update your remote with `git remote set-url origin https://github.com/DevanshNarlawar06/Tech-4-Bharat-Haathsetu.git`.
 
-### 2026-12-13 · Devansh (Claude) · `app/kits-flow`
+### 2026-12-13 · Devansh · `app/kits-flow`
 - Merged `feat/haath-katha-backend` into `app/kits-flow` and matched the app to the real shapes: `POST /kits` → `{kit, job, reused}`, step `upload`, listing and price band from `kit.product`, channel `whatsapp_chat` (was `whatsapp_catalog`), price set with `PATCH /kits/{id}`, then `POST /posts {kit_id, channels, approve:false}`, and sharing uses the post's `share_payload`.
 - Tested against `dev_local.py`: kit, job polling, posts, approve, confirm-shared and `/home` all work.
 - **Bug for Sarthak:** `POST /posts/{id}/approve` returns 500 for every share channel (WhatsApp, Instagram, Facebook). `publisher_for()` hands `ShareIntentPublisher` a plain string, so `self.channel.value` fails at `posts.py:187`. Fix: `ShareIntentPublisher(Channel(channel))` at line 206. Not changed here, since it's your file.
 - Not checked: the server refusing a below-floor approve (the test kit had no floor because the demo AI skipped pricing). The `/kits` endpoints are still not deployed on Render, so the APK uses the stand-in until they are.
 
-### 2026-12-09 · Devansh (Claude) · `app/kits-flow`
+### 2026-12-09 · Devansh · `app/kits-flow`
 - **Done:** the Android app now runs the Haath-Katha flow: Speak → Photos (up to 3) → Making (job steps) → Kit (reel preview, story EN/HI, captions per channel, editable listing) → Price → Post. Posting asks "Post this to N places at ₹X?" and nothing goes out until she taps Yes. The maker page goes live on approval; WhatsApp Status, WhatsApp catalogue, Instagram and Facebook open that app's share sheet (new `shareTo` bridge), then the app calls `confirm-shared`. App renamed to Haath-Katha 2.0 (package name unchanged).
 - **How it talks to the API** (`mobile_app/assets/kits.js`): live mode calls `POST /kits` (multipart: `audio`, repeated `photos`, `client_id`, `language`) → polls `GET /jobs/{id}` every 2 s → `GET /kits/{id}`; then `POST /posts {kit_id, channels[], scheduled_for, price}` → `POST /posts/{id}/approve` per post → `POST /posts/{id}/confirm-shared`. If an endpoint answers 404/405 (today, on Render), the app builds the same kit from `/listings/generate`, `/images/enhance` and local templates, and signs the passport through the old `/passports/{id}/issue`. Demo mode always uses that stand-in.
 - **Shapes the app expects (Sarthak, please check):** kit `id`, `product_id`, `listing`, `story_en/hi/local`, `captions` (object keyed by channel or a list of `{channel, text, hashtags}`), `reel_url`, `reel_spec {shots, voice_over, end_card}`, `studio_images` (or `post_image_url`), `price {floor, p10, p50, p90, breakdown}`, `passport {qr_content, id}`. Job `status` done/succeeded/failed with `steps [{key, state}]`, keys `listen, studio, story, price, reel, passport`. Post `{id, channel, state, short_url}`. Channel keys: `page, whatsapp_status, whatsapp_catalog, instagram, facebook`. Anything different is a one-line change in `normalize()`.
