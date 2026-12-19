@@ -64,6 +64,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Questions read themselves and the mic opens on its own (onboarding, new piece) | Devansh | `feat/auto-listen` | in review |
 | AI price suggestion: Lyzr agents research the market, our code sets the price; **migration** `d5e0_market_research` | Devansh | `feat/pricing-agents` | in review |
 | Second Sarvam key that takes over when the first runs out | Sarthak (with Claude) | `api/sarvam-fallback-key` | done, merged |
+| "Decoding failed" after a spoken answer: record in one piece, plain message | Sarthak (with Claude) | `web/recording-decode` | done, merged |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
 
