@@ -104,6 +104,10 @@ class Settings(BaseSettings):
     # configured and files are served from MEDIA_DIR instead.
     PUBLIC_API_URL: str = "http://localhost:8000"
     MEDIA_DIR: str = "data/media"
+    # Set by Render itself. With KEEP_AWAKE on, the server visits this address
+    # every ten minutes so the free plan does not put it to sleep.
+    RENDER_EXTERNAL_URL: str = ""
+    KEEP_AWAKE: bool = True
 
     # Reel rendering. ffmpeg must be on PATH (it is in the Docker image). The
     # font must cover Devanagari or captions render as boxes.

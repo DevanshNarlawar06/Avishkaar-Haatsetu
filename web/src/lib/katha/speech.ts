@@ -52,8 +52,8 @@ function onDevice(text: string, speech: string, voice: SpeechSynthesisVoice | nu
     };
     const t = setTimeout(() => {
       if (started) return;
-      speechSynthesis.cancel();
       end(false);
+      speechSynthesis.cancel();
     }, START_MS);
     u.onstart = () => {
       started = true;

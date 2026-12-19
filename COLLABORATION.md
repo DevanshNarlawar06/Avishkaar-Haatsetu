@@ -58,6 +58,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Android app 3.0: opens the live web app (same screens as `haathsetu.vercel.app`), offline page, phone read-aloud for Listen | Devansh (with Claude) | `fix/voice-native-script` | done, merged (PR #11) |
 | Android app 3.1: reel videos and voice files from the phone, downloads to Downloads, Share button; greeting and profile in her own script | Devansh (with Claude) | `app/apk-3.0-check` | done, not pushed |
 | English mode shows English only (studio, maker page, passport, errors); reel captions stay in frame | Sarthak (with Claude) | `fix/english-mode` | done |
+| Listen works in every language (server speech when the phone has no voice), Render keep-awake, Android 3.2 | Devansh (with Claude) | `fix/listen-all-languages` | in review |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
 
@@ -65,6 +66,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-19 · Devansh · New, signed in only: `POST /i18n/speak` `{language, text}` (text up to 1,000 characters, 20 calls a minute) returns a WAV, or 503 when no speech model answers. Clips are kept in `media_files` under `tts/`. New optional settings `GEMINI_TTS_MODELS` and `KEEP_AWAKE` (on by default; only acts on Render). Additive.
 - 2026-12-16 · Devansh · Changed (additive): `GET /home` gains `name_local` (her name in her own script). `PATCH /profile`: a `name` in a non-Latin script now always becomes `name_local` (an old `name_local` sent alongside is ignored), and a new English `name` with no `name_local` clears the old one. Old clients are unaffected.
 - 2026-12-16 · Sarthak · No shape changes. A buyer message's `lang` is now the language it was written in (it was the language of their page), and reply drafts use it. `reel_lines` and the reel title follow the language she spoke, so an English kit gets English captions.
 - 2026-12-16 · Devansh · Changed: `POST /voice/answer` gains `value_en` and `language`. For `name`, `village`, `district` and `craft`, when `language` has its own script (hi, mr, te, ta, bn, gu, kn, ml, pa, ...), `value` is now in that script (देवांश) and `value_en` is the English form (Devansh); before, `value` was in Latin letters. For every other field and for English, `value_en` equals `value`. Transcripts in Latin letters for such a language are rewritten into its script. `PATCH /profile` takes optional `name_local` and `spoken_language`; a `name` sent in a non-Latin script is kept as `name_local` and `name` becomes its English form. `ProfileOut` gains `name_local` and `spoken_language`. Migration `c4d0_name_local` adds two nullable columns to `users`. Old clients that save `value` as the name still end up with an English `name`.
@@ -92,6 +94,14 @@ Newest first. One line each: date, who, what changed, and whether old clients br
 ## Handoff notes
 
 Newest first.
+
+### 2026-12-19 · Devansh (Claude) · `fix/listen-all-languages`
+
+- **Problem:** Listen used only the device's voices. With no voice for the language (Marathi and Telugu on most laptops, and sometimes Hindi) it stayed silent and said nothing.
+- **Done:** `web/src/lib/katha/speech.ts` uses the device's voice when it has one, else `POST /i18n/speak` (Gemini speech, each clip made once and kept), else shows a message. The header speaker button now reads the reader's own language instead of English.
+- **Render:** the API visits its own `/health` every 10 minutes (`api/app/core/keep_awake.py`), and the web knocks on it when the app opens. Running all month uses about 744 of Render's 750 free hours, which are shared by every free service in the workspace.
+- **Android 3.2:** tells the page which voices the phone has, so it uses those and saves the Gemini allowance. Includes the 3.1 work from `app/apk-3.0-check`.
+- **Watch out:** Gemini's free speech allowance is small (one model ran out after about ten clips in testing). Billing on the key, or Bhashini's speech once approved, removes that limit. Santali failed in the one test made. Not tried on a real phone.
 
 ### 2026-12-16 (night) · Devansh (Claude) · `app/apk-3.0-check`
 

@@ -53,16 +53,18 @@ def _gemini(text: str, language: str) -> bytes:
     from google import genai
     from google.genai import types
 
-    # The speech models are only on the beta API; the SDK's default (v1)
-    # refuses `speech_config`.
-    client = genai.Client(
-        api_key=settings.listing_api_key,
-        http_options=types.HttpOptions(timeout=25_000, api_version="v1beta"),
-    )
     voice = types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=VOICE))
     prompt = f"Read aloud in {BY_CODE[language].english}, warmly and clearly: {text}"
+    models = [m.strip() for m in settings.GEMINI_TTS_MODELS.split(",") if m.strip()]
+    # The daily allowance is per key and model, so a used-up pair hands over.
+    keys = dict.fromkeys(k for k in (settings.listing_api_key, settings.GEMINI_API_KEY) if k)
     last = "no speech model is set"
-    for model in [m.strip() for m in settings.GEMINI_TTS_MODELS.split(",") if m.strip()]:
+    for model, key in [(m, k) for m in models for k in keys]:
+        # The speech models are only on the beta API; the SDK's default (v1)
+        # refuses `speech_config`.
+        client = genai.Client(
+            api_key=key, http_options=types.HttpOptions(timeout=25_000, api_version="v1beta")
+        )
         try:
             response = client.models.generate_content(
                 model=model,

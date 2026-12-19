@@ -116,7 +116,9 @@ public class MainActivity extends Activity {
 
         tts = new TextToSpeech(this, status -> ttsReady = status == TextToSpeech.SUCCESS);
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-            @Override public void onStart(String id) { }
+            @Override public void onStart(String id) {
+                runOnUiThread(() -> web.evaluateJavascript("window.__hsStarted && window.__hsStarted()", null));
+            }
             @Override public void onDone(String id) { spoke(); }
             @Override public void onError(String id) { spoke(); }
         });
@@ -149,12 +151,14 @@ public class MainActivity extends Activity {
      */
     static final String SPEECH_SHIM =
         "(function(){if(window.__hsShim||!window.HaatSetuNative)return;window.__hsShim=1;var cur=null;" +
-        "window.SpeechSynthesisUtterance=function(t){this.text=t||'';this.lang='hi-IN';this.rate=1;this.onend=null;this.onerror=null;};" +
+        "window.SpeechSynthesisUtterance=function(t){this.text=t||'';this.lang='hi-IN';this.rate=1;this.onstart=null;this.onend=null;this.onerror=null;};" +
+        "window.__hsStarted=function(){if(cur&&cur.onstart)try{cur.onstart({})}catch(e){}};" +
         "window.__hsSpoke=function(){var u=cur;cur=null;if(u&&u.onend)try{u.onend({})}catch(e){}};" +
         "var s={speaking:false,pending:false,paused:false," +
         "speak:function(u){cur=u;HaatSetuNative.speak(u.text,u.lang||'hi-IN');}," +
         "cancel:function(){var u=cur;cur=null;HaatSetuNative.stopSpeaking();if(u&&u.onend)try{u.onend({})}catch(e){}}," +
-        "getVoices:function(){return[]},pause:function(){},resume:function(){}," +
+        // The page picks the phone's voice only for languages listed here.
+        "getVoices:function(){var l=HaatSetuNative.voices();return l?l.split(',').map(function(x){return{lang:x,name:x,localService:true}}):[]},pause:function(){},resume:function(){}," +
         "addEventListener:function(){},removeEventListener:function(){}};" +
         "try{Object.defineProperty(window,'speechSynthesis',{value:s,configurable:true});}catch(e){window.speechSynthesis=s;}" +
         // WebView has no Web Share either: hand it to Android's share sheet.
@@ -442,6 +446,19 @@ public class MainActivity extends Activity {
         /** True once the phone's text-to-speech engine is ready. */
         @JavascriptInterface
         public boolean canSpeak() { return ttsReady; }
+
+        /** Languages the phone can really read aloud now, e.g. "hi-IN,mr-IN" (voices not downloaded are left out). */
+        @JavascriptInterface
+        public String voices() {
+            java.util.TreeSet<String> tags = new java.util.TreeSet<>();
+            try {
+                if (ttsReady && tts.getVoices() != null)
+                    for (android.speech.tts.Voice v : tts.getVoices())
+                        if (v.getFeatures() == null || !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))
+                            tags.add(v.getLocale().toLanguageTag());
+            } catch (RuntimeException ignored) { }   // some phone makers' speech engines throw here
+            return String.join(",", tags);
+        }
 
         /** Reads text aloud. lang is a BCP 47 tag such as "hi-IN" or "en-IN". */
         @JavascriptInterface
