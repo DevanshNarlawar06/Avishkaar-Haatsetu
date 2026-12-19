@@ -13,7 +13,6 @@ import { ArrowRight, Loader2, MessageCircleQuestion, Mic, Square } from "lucide-
 import { useState } from "react";
 
 import { Bi, ErrorNote, Listen, useBilingual } from "@/components/katha/ui";
-import { langInfo } from "@/i18n/languages";
 import { useLang } from "@/i18n/client";
 import { api } from "@/lib/katha/api";
 import { type Recorder, startRecording, useReleaseMic } from "@/lib/katha/audio";
@@ -117,7 +116,7 @@ export function VoiceQuestion({
         <Bi hi={hi} en={en} />
       </h1>
       <div className="mt-2">
-        <Listen text={q} lang={langInfo(lang)?.speech} label />
+        <Listen text={q} lang={lang} label />
       </div>
 
       {followUp && (
@@ -126,7 +125,7 @@ export function VoiceQuestion({
           <div>
             <p className="text-[1.05rem] font-medium leading-snug">{followUp}</p>
             <div className="mt-2">
-              <Listen text={followUp} lang={langInfo(lang)?.speech} label />
+              <Listen text={followUp} lang={lang} label />
             </div>
           </div>
         </div>

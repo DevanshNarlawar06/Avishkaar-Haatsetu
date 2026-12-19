@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     GROQ_API_KEY_FALLBACK: str = ""
     GROQ_STT_MODELS: str = "whisper-large-v3,whisper-large-v3-turbo"
     # Small text step after the transcript (pull out profile fields).
+    # Reads a screen aloud when the phone has no voice for the language.
+    GEMINI_TTS_MODELS: str = "gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts"
     GROQ_TEXT_MODELS: str = "openai/gpt-oss-120b,openai/gpt-oss-20b"
 
     # Image studio. The primary path is generative: Gemini redraws the piece on

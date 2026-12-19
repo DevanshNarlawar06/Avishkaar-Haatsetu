@@ -89,6 +89,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError(res.status, code, message);
   }
   if (res.status === 204) return undefined as T;
+  if (res.headers.get("content-type")?.startsWith("audio/")) return (await res.blob()) as T;
   return res.json() as Promise<T>;
 }
 
@@ -303,6 +304,9 @@ export const api = {
     if (opts.followUpAsked) fd.append("follow_up_asked", "true");
     return request<VoiceAnswer>("/voice/answer", { method: "POST", body: fd, signal: AbortSignal.timeout(60_000) });
   },
+  /** A line read aloud, for a language the device has no voice for. */
+  speak: (text: string, language: string) =>
+    request<Blob>("/i18n/speak", { method: "POST", body: json({ text, language }), signal: AbortSignal.timeout(60_000) }),
   profileFromVoice: (audio: Blob) => {
     const fd = new FormData();
     fd.append("audio", audio, "intro.wav");
