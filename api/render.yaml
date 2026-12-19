@@ -22,6 +22,8 @@ services:
         generateValue: true
       - key: GEMINI_API_KEY
         sync: false
+      - key: SARVAM_API_KEY   # hears every voice note, reads 11 languages aloud
+        sync: false
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_API_KEY_FALLBACK

@@ -1,11 +1,12 @@
 """Read a line aloud in any of the app's languages.
 
 Phones and laptops rarely carry a Marathi or Telugu voice, and a browser asked
-for a voice it lacks stays silent. So the server speaks those lines with
-Gemini's speech models.
+for a voice it lacks stays silent. So the server speaks those lines: Sarvam in
+its eleven languages, Gemini in the rest and whenever Sarvam cannot.
 
-Speech has a small daily allowance, and the same questions are read to
-everyone, so each clip is kept in `media_files` and made only once.
+Sarvam costs credits and Gemini's daily allowance is small, and the same
+questions are read to everyone, so each clip is kept in `media_files` and made
+only once.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from app.core.config import settings
 from app.core.errors import ProviderUnavailableError
 from app.core.logging import get_logger
 from app.models.marketing import MediaFile
+from app.services.ai import sarvam
 from app.services.i18n.languages import BY_CODE
 
 log = get_logger(__name__)
@@ -29,10 +31,10 @@ log = get_logger(__name__)
 VOICE = "Kore"
 
 
-def _path(text: str, language: str) -> str:
+def _path(text: str, language: str, voice: str = VOICE) -> str:
     # Keyed with the server's secret: /media is public, and the address of a
     # clip must not be guessable from the words in it.
-    words = f"{VOICE}|{language}|{text}".encode()
+    words = f"{voice}|{language}|{text}".encode()
     digest = hmac.new(settings.SECRET_KEY.encode(), words, hashlib.sha256).hexdigest()
     return f"tts/{language}/{digest}.wav"
 
@@ -83,15 +85,30 @@ def _gemini(text: str, language: str) -> bytes:
     raise ProviderUnavailableError(f"Could not read this aloud: {last}")
 
 
+def _make(makers, text: str, language: str) -> tuple[str, bytes]:
+    """The first maker that can, and the voice it used. Raises the last failure."""
+    *others, (last_voice, last) = makers
+    for voice, make in others:
+        try:
+            return voice, make(text, language)
+        except ProviderUnavailableError as exc:
+            log.warning("speech_fell_back", language=language, error=str(exc)[:200])
+    return last_voice, last(text, language)
+
+
 def speak(session: Session, text: str, language: str) -> bytes:
     """A WAV of `text`. Raises ProviderUnavailableError."""
-    path = _path(text, language)
-    kept = session.get(MediaFile, path)
-    if kept is not None:
-        return kept.data
+    makers = [(VOICE, _gemini)]
+    if sarvam.speaks(language):
+        makers.insert(0, (sarvam.VOICES[language], sarvam.say))
+    for voice, _ in makers:
+        kept = session.get(MediaFile, _path(text, language, voice))
+        if kept is not None:
+            return kept.data
     # Give the connection back while the model works: it takes a few seconds.
     session.commit()
-    audio = _gemini(text, language)
+    voice, audio = _make(makers, text, language)
+    path = _path(text, language, voice)
     try:
         session.merge(MediaFile(path=path, content_type="audio/wav", data=audio))
         session.commit()

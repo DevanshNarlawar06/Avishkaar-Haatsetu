@@ -61,10 +61,12 @@ class Settings(BaseSettings):
     BHASHINI_ULCA_API_KEY: str = ""
     BHASHINI_PIPELINE_ID: str = "64392f96daac500b55c543cd"
 
+    # Sarvam hears every voice note first and reads eleven languages aloud. Paid
+    # from credits; without a key, or when they run out, Groq and Gemini do it.
     SARVAM_API_KEY: str = ""
 
-    # Groq hears every voice note (Whisper), so audio never spends the Gemini
-    # allowance. Two keys from two Groq accounts: when the first is rate
+    # Groq hears a voice note (Whisper) when Sarvam cannot, so audio rarely
+    # spends the Gemini allowance. Two keys from two Groq accounts: when the first is rate
     # limited or refused, the second is tried, then Gemini as before.
     GROQ_API_KEY: str = ""
     GROQ_API_KEY_FALLBACK: str = ""
