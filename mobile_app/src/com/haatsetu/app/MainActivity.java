@@ -3,6 +3,7 @@ package com.haatsetu.app;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -13,6 +14,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
@@ -20,6 +22,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
+import android.webkit.URLUtil;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -50,13 +53,14 @@ public class MainActivity extends Activity {
     static final String DEFAULT_WEB = "https://haathsetu.vercel.app";
     private String webUrl = DEFAULT_WEB;
     private String webOrigin = DEFAULT_WEB;
-    static final int REQ_MEDIA = 7, REQ_FILE = 8;
+    static final int REQ_MEDIA = 7, REQ_FILE = 8, REQ_CAMERA_FOR_FILE = 9;
 
     private WebView web;
     private SharedPreferences prefs;
     private PermissionRequest pendingPermission;
     private ValueCallback<Uri[]> fileCallback;
     private Uri cameraUri;
+    private WebChromeClient.FileChooserParams pendingChooser;
     private TextToSpeech tts;
     private volatile boolean ttsReady;
 
@@ -85,6 +89,8 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         web.addJavascriptInterface(new Bridge(), "HaatSetuNative");
+        // "Download reel" / "Download QR": save to the phone's Downloads, not a blank page.
+        web.setDownloadListener((url, agent, disposition, mime, length) -> download(url, disposition, mime));
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#FBF7F2"));
@@ -150,7 +156,10 @@ public class MainActivity extends Activity {
         "cancel:function(){var u=cur;cur=null;HaatSetuNative.stopSpeaking();if(u&&u.onend)try{u.onend({})}catch(e){}}," +
         "getVoices:function(){return[]},pause:function(){},resume:function(){}," +
         "addEventListener:function(){},removeEventListener:function(){}};" +
-        "try{Object.defineProperty(window,'speechSynthesis',{value:s,configurable:true});}catch(e){window.speechSynthesis=s;}})();";
+        "try{Object.defineProperty(window,'speechSynthesis',{value:s,configurable:true});}catch(e){window.speechSynthesis=s;}" +
+        // WebView has no Web Share either: hand it to Android's share sheet.
+        "if(!navigator.share){navigator.share=function(d){d=d||{};" +
+        "HaatSetuNative.share([d.text,d.url].filter(Boolean).join('\\n'));return Promise.resolve();};}})();";
 
     private class Client extends WebViewClient {
         @Override
@@ -172,6 +181,7 @@ public class MainActivity extends Activity {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
             String url = req.getUrl().toString();
+            if (isFile(req.getUrl())) { download(url, null, null); return true; }
             if (bundled(url)) return false;
             String scheme = req.getUrl().getScheme() == null ? "" : req.getUrl().getScheme();
             if (scheme.equals("http") || scheme.equals("https") || scheme.equals("tel") || scheme.equals("mailto")
@@ -220,37 +230,119 @@ public class MainActivity extends Activity {
             });
         }
 
-        /** <input type="file" accept="image/*">: offer the camera and the gallery. */
+        /**
+         * <input type="file">: photos, videos (reel shots) or voice files, as the page asks.
+         * `capture` opens the camera (or sound recorder) straight away; otherwise a chooser offers
+         * the camera and the gallery. Shots taken here are also kept in the phone's own gallery.
+         */
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
             if (fileCallback != null) fileCallback.onReceiveValue(null);
             fileCallback = callback;
-            cameraUri = null;
-            Intent pick = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
-            Intent chooser = Intent.createChooser(pick, "Product photo");
-            if (has(Manifest.permission.CAMERA)) {
-                try {
-                    ContentValues cv = new ContentValues();
-                    cv.put(MediaStore.Images.Media.DISPLAY_NAME, "haatsetu_" + System.currentTimeMillis() + ".jpg");
-                    cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
-                    if (Build.VERSION.SDK_INT >= 29) cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/HaatSetu");
-                    cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
-                    if (cameraUri != null) {
-                        Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, cameraUri)
-                                .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                        chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
-                    }
-                } catch (Exception ignored) { cameraUri = null; }
-            } else {
-                requestPermissions(new String[]{Manifest.permission.CAMERA}, 0);
+            if (!"audio".equals(kindOf(params)) && !has(Manifest.permission.CAMERA)) {
+                // Ask once, then open; without the camera she still gets the gallery.
+                pendingChooser = params;
+                requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA_FOR_FILE);
+                return true;
             }
-            try {
-                startActivityForResult(chooser, REQ_FILE);
-            } catch (ActivityNotFoundException e) {
-                fileCallback = null;
-                return false;
+            return openChooser(params);
+        }
+    }
+
+    /** "image", "video" or "audio", from the input's accept list. */
+    static String kindOf(WebChromeClient.FileChooserParams params) {
+        StringBuilder all = new StringBuilder();
+        if (params != null && params.getAcceptTypes() != null)
+            for (String t : params.getAcceptTypes()) all.append(t == null ? "" : t.toLowerCase(Locale.ROOT)).append(',');
+        String a = all.toString();
+        if (a.contains("video")) return "video";
+        if (a.contains("audio") && !a.contains("image")) return "audio";
+        return "image";
+    }
+
+    boolean openChooser(WebChromeClient.FileChooserParams params) {
+        String kind = kindOf(params);
+        cameraUri = null;
+        Intent capture = null;
+        try {
+            if ("audio".equals(kind)) {
+                capture = new Intent(MediaStore.Audio.Media.RECORD_SOUND_ACTION);
+            } else if (has(Manifest.permission.CAMERA)) {
+                boolean video = "video".equals(kind);
+                ContentValues cv = new ContentValues();
+                String stamp = "haatsetu_" + System.currentTimeMillis();
+                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, stamp + (video ? ".mp4" : ".jpg"));
+                cv.put(MediaStore.MediaColumns.MIME_TYPE, video ? "video/mp4" : "image/jpeg");
+                if (Build.VERSION.SDK_INT >= 29)
+                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, (video ? "Movies" : "Pictures") + "/HaatSetu");
+                cameraUri = getContentResolver().insert(
+                        video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                if (cameraUri != null) {
+                    capture = new Intent(video ? MediaStore.ACTION_VIDEO_CAPTURE : MediaStore.ACTION_IMAGE_CAPTURE)
+                            .putExtra(MediaStore.EXTRA_OUTPUT, cameraUri)
+                            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    if (video) capture.putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 1);
+                }
             }
+        } catch (Exception ignored) { capture = null; cameraUri = null; }
+
+        Intent target;
+        if (params != null && params.isCaptureEnabled() && capture != null
+                && capture.resolveActivity(getPackageManager()) != null) {
+            target = capture;
+        } else {
+            Intent pick = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(kind + "/*");
+            String title = "video".equals(kind) ? "Reel video" : "audio".equals(kind) ? "Voice note" : "Product photo";
+            target = Intent.createChooser(pick, title);
+            if (capture != null) target.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{capture});
+        }
+        try {
+            startActivityForResult(target, REQ_FILE);
             return true;
+        } catch (ActivityNotFoundException e) {
+            dropCameraFile();
+            if (fileCallback != null) fileCallback.onReceiveValue(null);
+            fileCallback = null;
+            return false;
+        }
+    }
+
+    void dropCameraFile() {
+        if (cameraUri == null) return;
+        try { getContentResolver().delete(cameraUri, null, null); } catch (Exception ignored) { }
+        cameraUri = null;
+    }
+
+    /** A link to a file (a reel, a QR code) rather than a page. */
+    static boolean isFile(Uri u) {
+        String path = u.getPath() == null ? "" : u.getPath().toLowerCase(Locale.ROOT);
+        String q = u.getQuery() == null ? "" : u.getQuery();
+        return q.contains("download=1") || path.endsWith(".mp4") || path.endsWith("/qr.svg") || path.endsWith(".pdf")
+                // A photo opened on its own (the "Photo" button next to WhatsApp) is for saving, not viewing.
+                || (path.contains("/media/") && (path.endsWith(".jpg") || path.endsWith(".jpeg")
+                        || path.endsWith(".png") || path.endsWith(".webp")));
+    }
+
+    /** Saves a file to Downloads with Android's own download manager. */
+    void download(String url, String disposition, String mime) {
+        Uri u = Uri.parse(url);
+        String sc = u.getScheme() == null ? "" : u.getScheme();
+        if (!sc.equals("https") && !(sc.equals("http") && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0)) {
+            Toast.makeText(this, "This file cannot be saved from here.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            String name = URLUtil.guessFileName(url, disposition, mime);
+            if (name.endsWith(".bin")) name = name.substring(0, name.length() - 4) + (url.contains(".mp4") ? ".mp4" : "");
+            DownloadManager.Request r = new DownloadManager.Request(u)
+                    .setTitle(name)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "HaatSetu/" + name);
+            if (mime != null && !mime.isEmpty()) r.setMimeType(mime);
+            ((DownloadManager) getSystemService(DOWNLOAD_SERVICE)).enqueue(r);
+            Toast.makeText(this, "Saving to Downloads · डाउनलोड हो रहा है", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException ignored) { }
         }
     }
 
@@ -259,6 +351,12 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == REQ_CAMERA_FOR_FILE) {
+            WebChromeClient.FileChooserParams params = pendingChooser;
+            pendingChooser = null;
+            if (!openChooser(params) && fileCallback != null) { fileCallback.onReceiveValue(null); fileCallback = null; }
+            return;
+        }
         if (code != REQ_MEDIA || pendingPermission == null) return;
         PermissionRequest req = pendingPermission;
         pendingPermission = null;
@@ -276,11 +374,13 @@ public class MainActivity extends Activity {
         if (code != REQ_FILE || fileCallback == null) return;
         Uri[] out = null;
         if (result == RESULT_OK) {
-            if (data != null && data.getData() != null) out = new Uri[]{data.getData()};
+            Uri picked = data == null ? null : data.getData();
+            if (picked != null && !picked.equals(cameraUri)) { dropCameraFile(); out = new Uri[]{picked}; }
             else if (cameraUri != null) out = new Uri[]{cameraUri};
-        } else if (cameraUri != null) {
-            try { getContentResolver().delete(cameraUri, null, null); } catch (Exception ignored) { }
+        } else {
+            dropCameraFile();
         }
+        cameraUri = null;
         fileCallback.onReceiveValue(out);
         fileCallback = null;
     }

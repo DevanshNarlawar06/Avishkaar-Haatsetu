@@ -847,7 +847,7 @@ function PostRow({ post, productId, onChange, onToast }: { post: Post; productId
             </button>
           )}
           {sp.media_urls?.[0] ? (
-            <a href={sp.media_urls[0]} download className="kh-btn kh-btn-ghost kh-btn-sm" target="_blank" rel="noreferrer">
+            <a href={downloadUrl(sp.media_urls[0])} download className="kh-btn kh-btn-ghost kh-btn-sm" target="_blank" rel="noreferrer">
               <Download size={15} /> {sp.media_urls[0].endsWith(".mp4") ? "Reel" : "Photo"}
             </a>
           ) : (

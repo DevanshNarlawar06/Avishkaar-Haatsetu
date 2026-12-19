@@ -171,10 +171,14 @@ def update_profile(
     if spoken:
         artisan.spoken_language = spoken
     if name and not script.is_latin(name):
-        # Typed or heard in her own script with no English form: keep it as
-        # hers, and store the English form as the main name.
-        name_local = name_local or name
+        # Typed or heard in her own script: that is her name as she writes
+        # it, and the English form becomes the main name.
+        name_local = name
         name = answers.to_latin(name, spoken or artisan.preferred_language) or name
+    elif name and not name_local and name != artisan.name:
+        # She changed her name and wrote it in English: the old own-script
+        # form no longer matches.
+        artisan.name_local = None
     if name:
         artisan.name = name
     if name_local:
@@ -270,6 +274,7 @@ def home(
     profile = get_profile(session, artisan.id)
     return HomeOut(
         name=artisan.name,
+        name_local=artisan.name_local,
         slug=profile.slug if profile else None,
         week=week,
         opens_by_channel=events.opens_by_channel(session, artisan.id, since),

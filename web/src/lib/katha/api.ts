@@ -169,6 +169,8 @@ export type Post = {
 
 export type Home = {
   name: string;
+  /** Her name in her own script ("सुनीता"); greet her with it unless the screen is in English. */
+  name_local?: string | null;
   slug?: string;
   week: Record<string, number>;
   opens_by_channel: Record<string, number>;
