@@ -81,6 +81,14 @@ class Settings(BaseSettings):
     GEMINI_IMAGE_MODEL: str = "gemini-3-pro-image"
     IMAGE_ASPECT_RATIO: str = "1:1"
     REMBG_MODEL: str = "isnet-general-use"
+
+    # Profile avatar drawn from her own photo at onboarding, on Cloudflare
+    # Workers AI. The Free plan gives 10,000 neurons a day (about 90 avatars)
+    # and stops there rather than billing. Blank means no avatar: her photo is
+    # still saved.
+    CLOUDFLARE_ACCOUNT_ID: str = ""
+    CLOUDFLARE_API_TOKEN: str = ""
+    AVATAR_MODEL: str = "@cf/black-forest-labs/flux-2-klein-4b"
     REPLICATE_API_TOKEN: str = ""
 
     # Supabase. Storage uses the service role key, which must never reach the

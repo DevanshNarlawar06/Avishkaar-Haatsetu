@@ -174,6 +174,7 @@ export type Home = {
   pending_approvals: Post[];
   kits: Kit[];
   new_enquiries: number;
+  avatar_url?: string | null;
 };
 
 export type Profile = {
@@ -195,6 +196,7 @@ export type Profile = {
   wage_per_hour?: number;
   is_verified: boolean;
   page_url?: string;
+  avatar_url?: string | null;
 };
 
 export type Enquiry = {
@@ -256,6 +258,7 @@ export type PublicMaker = {
   story_hi?: string;
   story_local?: string;
   is_verified: boolean;
+  avatar_url?: string | null;
   gi_craft: boolean;
   followers: number;
   products: PublicProduct[];
@@ -292,6 +295,12 @@ export const api = {
   home: () => request<Home>("/home"),
   profile: () => request<Profile>("/profile"),
   finishOnboarding: () => request<Profile>("/onboarding/done", { method: "POST" }),
+  /** Keeps her photo and draws her avatar from it. Takes up to a minute or two. */
+  uploadProfilePhoto: (photo: File) => {
+    const fd = new FormData();
+    fd.append("photo", photo);
+    return request<Profile>("/profile/photo", { method: "POST", body: fd, signal: AbortSignal.timeout(150_000) });
+  },
   updateProfile: (body: Partial<Profile> & { name?: string }) =>
     request<Profile>("/profile", { method: "PATCH", body: json(body) }),
   /** One spoken answer to one question. `followUpAsked`: this answers our follow-up. */

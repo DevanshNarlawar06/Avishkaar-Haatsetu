@@ -91,9 +91,14 @@ function Maker({ slug, item, channel }: { slug: string; item?: string; channel?:
 
         {/* The maker */}
         <section className="flex flex-col items-center pt-8 text-center">
-          <span className="kh-pop display grid h-24 w-24 place-items-center rounded-full bg-[var(--ink)] text-[2.4rem] text-[var(--paper)] shadow-[var(--shadow-lg)]">
-            {maker.name.slice(0, 1)}
-          </span>
+          {maker.avatar_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={maker.avatar_url} alt="" className="kh-pop h-32 w-32 rounded-full object-cover shadow-[var(--shadow-lg)]" />
+          ) : (
+            <span className="kh-pop display grid h-24 w-24 place-items-center rounded-full bg-[var(--ink)] text-[2.4rem] text-[var(--paper)] shadow-[var(--shadow-lg)]">
+              {maker.name.slice(0, 1)}
+            </span>
+          )}
           <p className="kh-rise eyebrow mt-6" style={vars({ "--i": 1 })}>
             {maker.craft ?? "Handmade"}
             {maker.gi_craft && " · GI craft"}

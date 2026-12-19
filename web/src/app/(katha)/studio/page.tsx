@@ -39,9 +39,14 @@ export default function StudioHome() {
         en: "Welcome! Made something new? Tap the big microphone and tell us about it. Your pieces are below. Questions from buyers are in the Messages tab.",
       }}>
       <header className="flex items-center gap-3 pt-5">
-        <span className="display grid h-11 w-11 place-items-center rounded-full bg-[var(--ink)] text-lg text-[var(--paper)]">
-          {(firstName ?? "H").slice(0, 1)}
-        </span>
+        {home?.avatar_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={home.avatar_url} alt="" className="h-11 w-11 rounded-full object-cover" />
+        ) : (
+          <span className="display grid h-11 w-11 place-items-center rounded-full bg-[var(--ink)] text-lg text-[var(--paper)]">
+            {(firstName ?? "H").slice(0, 1)}
+          </span>
+        )}
         <p className="kh-fade min-w-0 flex-1 text-[1.05rem] leading-tight">
           {/* Only the greeting is translated: a name must never go through the translator. */}
           <Bi hi="नमस्ते" en="Welcome back" />

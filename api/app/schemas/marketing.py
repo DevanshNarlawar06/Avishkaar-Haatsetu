@@ -39,6 +39,7 @@ class ProfileOut(BaseModel):
     is_verified: bool = False
     page_url: str | None = None
     onboarded: bool = True
+    avatar_url: str | None = None
 
 
 class ProfileUpdate(BaseModel):
@@ -176,6 +177,7 @@ class HomeOut(BaseModel):
     kits: list[KitOut]
     new_enquiries: int
     next_festival: dict | None = None
+    avatar_url: str | None = None
 
 
 class HelperInviteOut(BaseModel):
@@ -278,6 +280,7 @@ class PublicProduct(BaseModel):
 
 class PublicMaker(BaseModel):
     slug: str
+    avatar_url: str | None = None
     name: str
     village: str | None = None
     district: str | None = None

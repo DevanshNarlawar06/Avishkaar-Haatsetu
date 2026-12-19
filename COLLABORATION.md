@@ -57,6 +57,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 | Voice: answers in her own script (Marathi name shows as मराठी, stored in English too), Whisper language prompt for Telugu and others; **migration** `c4d0_name_local` | Devansh (with Claude) | `fix/voice-native-script` | done, merged (PR #11) |
 | Android app 3.0: opens the live web app (same screens as `haathsetu.vercel.app`), offline page, phone read-aloud for Listen | Devansh (with Claude) | `fix/voice-native-script` | done, merged (PR #11) |
 | English mode shows English only (studio, maker page, passport, errors); reel captions stay in frame | Sarthak (with Claude) | `fix/english-mode` | done |
+| Onboarding: optional photo painted into a profile avatar | Sarthak (with Claude) | `feat/profile-avatar` | done, needs review |
 | Supervisor agent (plan-to-win item 1) | _open_ | | |
 | Field pilot (plan-to-win item 4) | _open_ | | |
 
@@ -64,6 +65,7 @@ Status: `claimed` → `in progress` → `in review` (PR open) → `done`.
 
 Newest first. One line each: date, who, what changed, and whether old clients break.
 
+- 2026-12-19 · Sarthak · New: `POST /profile/photo` (form: `photo`), artisan only, saves the photo and returns `ProfileOut` with a generated avatar; needs `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (free Workers AI). Changed (additive): `ProfileOut`, `HomeOut` and `PublicMaker` gain `avatar_url`. No migration (uses the existing `artisan_profiles.profile_image_path`). Old clients are unaffected.
 - 2026-12-16 · Sarthak · No shape changes. A buyer message's `lang` is now the language it was written in (it was the language of their page), and reply drafts use it. `reel_lines` and the reel title follow the language she spoke, so an English kit gets English captions.
 - 2026-12-16 · Devansh · Changed: `POST /voice/answer` gains `value_en` and `language`. For `name`, `village`, `district` and `craft`, when `language` has its own script (hi, mr, te, ta, bn, gu, kn, ml, pa, ...), `value` is now in that script (देवांश) and `value_en` is the English form (Devansh); before, `value` was in Latin letters. For every other field and for English, `value_en` equals `value`. Transcripts in Latin letters for such a language are rewritten into its script. `PATCH /profile` takes optional `name_local` and `spoken_language`; a `name` sent in a non-Latin script is kept as `name_local` and `name` becomes its English form. `ProfileOut` gains `name_local` and `spoken_language`. Migration `c4d0_name_local` adds two nullable columns to `users`. Old clients that save `value` as the name still end up with an English `name`.
 - 2026-12-15 · Sarthak · New: `POST /kits/{id}/studio` (form, all optional: `photo`, `keep_background`, `artisan_id`) redoes only the studio photo of a ready kit, live or not, and returns `{kit, job, reused}`; poll the job (kind `kit_studio`, one step `studio`), then read the kit again. Changed (additive): `KitOut` gains `studio: {method, clean, reason} | null`, where `reason` is `unsure`, `unsure_again`, `flat`, `kept` or `unknown`; the `studio` job step may carry the same `reason`. Old clients ignore them.

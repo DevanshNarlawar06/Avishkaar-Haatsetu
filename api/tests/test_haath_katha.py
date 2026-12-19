@@ -572,3 +572,22 @@ def test_a_name_in_her_script_is_stored_in_english_too(ctx, monkeypatch):
     body = {"name": "Lakshmi", "name_local": "లక్ష్మి", "spoken_language": "te"}
     p = client.patch("/api/v1/profile", json=body, headers=h).json()
     assert (p["name"], p["name_local"]) == ("Lakshmi", "లక్ష్మి")
+
+
+def test_profile_photo_becomes_her_avatar(ctx, monkeypatch, tmp_path):
+    from app.services.images import avatar
+
+    monkeypatch.setattr(avatar, "draw", lambda photo: PNG)
+    client, headers = ctx["client"], ctx["auth"]("meena")
+
+    def send(who):
+        return client.post(
+            "/api/v1/profile/photo", headers=who, files={"photo": ("me.png", PNG, "image/png")}
+        )
+
+    r = send(headers)
+    assert r.status_code == 200, r.text
+    assert "/avatar-" in r.json()["avatar_url"]
+    assert len(list(tmp_path.glob("media/avatars/*/photo-*.jpg"))) == 1
+    assert client.get("/api/v1/profile", headers=headers).json()["avatar_url"]
+    assert send(ctx["auth"]("sita")).status_code == 403
